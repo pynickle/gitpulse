@@ -135,17 +135,21 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
   if (route === 'issues' || route === 'pulls') {
     if (routeSegments.length > 0) return null;
 
-    const state = url.searchParams.get('state');
+    const normalized = normalizeGitHubRepoIssuePrLaunchQuery({
+      kind: route,
+      rawQuery: url.searchParams.get('q'),
+      rawState: url.searchParams.get('state'),
+    });
+
     return {
       type: 'repository',
       data: {
         owner,
         repo,
         section: route,
-        repoState:
-          state === 'closed' || state === 'all' || (route === 'pulls' && state === 'merged')
-            ? state
-            : undefined,
+        repoState: normalized.repoState,
+        repoSort: normalized.repoSort,
+        repoQuery: normalized.repoQuery,
       },
     };
   }

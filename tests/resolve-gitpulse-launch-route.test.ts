@@ -1,16 +1,29 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 
-import { parseDashboardUrlTarget } from '../app/utils/dashboardUrlNavigationUtils';
-import { resolveNavigationEntryRoute } from '../app/utils/navigationEntryRouting';
-import { resolveGitPulseLaunchRoute } from '../app/utils/resolveGitPulseLaunchRoute';
+import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
+
+mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+
+const { parseDashboardUrlTarget } = await import('../app/utils/dashboardUrlNavigationUtils');
+const { resolveNavigationEntryRoute } = await import('../app/utils/navigationEntryRouting');
+const { normalizeGitHubRepoIssuePrLaunchQuery } =
+  await import('../app/utils/repoIssuePrSearchQuery');
+const { resolveGitPulseLaunchRoute } = await import('../app/utils/resolveGitPulseLaunchRoute');
 
 const globals = globalThis as unknown as Record<string, unknown>;
 const originals = {
   parseDashboardUrlTarget: globals.parseDashboardUrlTarget,
   resolveNavigationEntryRoute: globals.resolveNavigationEntryRoute,
+  normalizeGitHubRepoIssuePrLaunchQuery: globals.normalizeGitHubRepoIssuePrLaunchQuery,
 };
 
-beforeAll(() => Object.assign(globals, { parseDashboardUrlTarget, resolveNavigationEntryRoute }));
+beforeAll(() =>
+  Object.assign(globals, {
+    parseDashboardUrlTarget,
+    resolveNavigationEntryRoute,
+    normalizeGitHubRepoIssuePrLaunchQuery,
+  })
+);
 afterAll(() => Object.assign(globals, originals));
 
 describe('resolveGitPulseLaunchRoute', () => {
@@ -79,6 +92,63 @@ describe('resolveGitPulseLaunchRoute', () => {
     expect(resolveGitPulseLaunchRoute('https://github.com/orgs/octo/packages')).toEqual({
       path: '/dashboard/profile',
       query: { user: 'octo', tab: 'packages' },
+      hash: undefined,
+    });
+  });
+
+  test('normalizes GitHub ?q= search queries on repository issue and pull request URLs', () => {
+    expect(
+      resolveGitPulseLaunchRoute(
+        'https://github.com/octo/widgets/issues?q=is%3Aissue+state%3Aopen+label%3Abug'
+      )
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'issues',
+        repoPage: undefined,
+        repoState: undefined,
+        repoSort: undefined,
+        repoQuery: 'label:bug',
+      },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute(
+        'https://github.com/octo/widgets/pulls?q=is%3Apr+is%3Aclosed+sort%3Acomments-desc+author%3Aalice'
+      )
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'pulls',
+        repoPage: undefined,
+        repoState: 'closed',
+        repoSort: 'comments-desc',
+        repoQuery: 'author:alice',
+      },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute('https://github.com/octo/widgets/issues?q=memory+leak')
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'issues',
+        repoPage: undefined,
+        repoState: 'all',
+        repoSort: undefined,
+        repoQuery: 'memory leak',
+      },
       hash: undefined,
     });
   });

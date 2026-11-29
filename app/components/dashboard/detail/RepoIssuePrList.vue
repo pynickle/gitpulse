@@ -8,17 +8,19 @@ import Button from '~/components/ui/Button.vue';
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
 import type { RepoIssuePrKind } from '~/utils/repoIssuePrSearchQuery';
 
-defineProps<{
+const { hasActiveSearch = false } = defineProps<{
   kind: RepoIssuePrKind;
   items: DashboardIssuePrEntity[];
   loading: boolean;
   error: string;
   emptyMessage: string;
+  hasActiveSearch?: boolean;
 }>();
 
 const emit = defineEmits<{
   select: [item: DashboardIssuePrEntity];
   retry: [];
+  'clear-search': [];
   'linked-pull-request-count-click': [payload: LinkedPullRequestCountClickPayload];
   'sub-issues-open': [issue: SubIssueIdentity];
 }>();
@@ -60,7 +62,15 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
 
     <template v-else>
       <div v-if="items.length === 0" class="repo-issue-pr-list__empty">
-        {{ emptyMessage }}
+        <p class="repo-issue-pr-list__empty-message">{{ emptyMessage }}</p>
+        <Button
+          v-if="hasActiveSearch"
+          variant="secondary"
+          size="small"
+          @click="emit('clear-search')"
+        >
+          {{ t('repoDetail.searchClear') }}
+        </Button>
       </div>
 
       <div v-else class="repo-issue-pr-list__items">
@@ -122,6 +132,10 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
 .repo-issue-pr-list__error-message {
   margin: 0 0 0.5rem;
   max-width: 28rem;
+}
+
+.repo-issue-pr-list__empty-message {
+  margin: 0;
 }
 
 .repo-issue-pr-list__items {

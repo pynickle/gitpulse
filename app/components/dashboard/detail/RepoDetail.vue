@@ -31,6 +31,7 @@ import DetailSidebarColumn from '~/components/dashboard/detail/DetailSidebarColu
 import RepoCommitList from '~/components/dashboard/detail/RepoCommitList.vue';
 import RepoContributorsCard from '~/components/dashboard/detail/RepoContributorsCard.vue';
 import RepoIssuePrList from '~/components/dashboard/detail/RepoIssuePrList.vue';
+import RepoIssuePrSearchBar from '~/components/dashboard/detail/RepoIssuePrSearchBar.vue';
 import RepoLatestCommitBar from '~/components/dashboard/detail/RepoLatestCommitBar.vue';
 import RepoPanelNav, { type RepoPanelNavTab } from '~/components/dashboard/detail/RepoPanelNav.vue';
 import SubIssuePickerModal from '~/components/dashboard/issue/SubIssuePickerModal.vue';
@@ -85,9 +86,16 @@ const detailOverlayChrome = useDetailOverlayChrome();
 const {
   activePanel,
   listState,
+  listSort,
+  listQuery,
+  listStateOverridden,
+  listSortOverridden,
   listKind,
   selectPanel,
   selectListState,
+  selectListSort,
+  submitListQuery,
+  clearListQuery,
   repoDefaultBranch,
   repoCurrentBranch,
   canonicalBranch,
@@ -232,7 +240,15 @@ const stateFilterOptions = computed<RepoStateFilterOption[]>(() => {
   return [openOption, closedOption, allOption];
 });
 
+const hasActiveListSearch = computed(() => listQuery.value.trim().length > 0);
+
 const listEmptyMessage = computed(() => {
+  if (hasActiveListSearch.value) {
+    return listKind.value === 'pulls'
+      ? t('repoDetail.pullsSearchEmpty')
+      : t('repoDetail.issuesSearchEmpty');
+  }
+
   const state = listState.value;
   if (listKind.value === 'pulls') {
     if (state === 'closed') return t('repoDetail.pullsEmptyClosed');
@@ -258,7 +274,9 @@ const viewAllCommits = () => {
 const handleStateFilterTablistKeydown = (event: KeyboardEvent) => {
   handleRovingTablistKeydown(event, {
     itemCount: stateFilterOptions.value.length,
-    activeIndex: stateFilterOptions.value.findIndex((option) => option.value === listState.value),
+    activeIndex: listStateOverridden.value
+      ? 0
+      : stateFilterOptions.value.findIndex((option) => option.value === listState.value),
     onSelect: (index) => {
       const option = stateFilterOptions.value[index];
       if (option) void selectListState(option.value);
@@ -881,6 +899,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                 <div v-else class="repo-detail-list-toolbar">
                   <ScrollArea
                     class="repo-detail-state-filters"
+                    :class="{ 'repo-detail-state-filters--overridden': listStateOverridden }"
                     role="tablist"
                     :aria-label="t('repoDetail.stateFilter')"
                     @keydown="handleStateFilterTablistKeydown"
@@ -888,17 +907,25 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                     content-class="repo-detail-state-filters__flow"
                   >
                     <button
-                      v-for="option in stateFilterOptions"
+                      v-for="(option, optionIndex) in stateFilterOptions"
                       :key="option.value"
                       type="button"
                       role="tab"
                       class="repo-detail-state-filters__option"
-                      :class="{ 'is-active': listState === option.value }"
-                      :aria-selected="listState === option.value"
-                      :tabindex="listState === option.value ? 0 : -1"
+                      :class="{
+                        'is-active': !listStateOverridden && listState === option.value,
+                      }"
+                      :aria-selected="!listStateOverridden && listState === option.value"
+                      :tabindex="
+                        (!listStateOverridden ? listState === option.value : optionIndex === 0)
+                          ? 0
+                          : -1
+                      "
                       :disabled="listLoading"
                       :style="
-                        listState === option.value ? { '--state-color': option.color } : undefined
+                        !listStateOverridden && listState === option.value
+                          ? { '--state-color': option.color }
+                          : undefined
                       "
                       @click="selectListState(option.value)"
                     >
@@ -974,18 +1001,33 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
               @retry="commitsRefresh"
             />
 
-            <RepoIssuePrList
-              v-else
-              :kind="listKind"
-              :items="listItems"
-              :loading="listLoading"
-              :error="listError"
-              :empty-message="listEmptyMessage"
-              @select="handleIssuePrSelect"
-              @retry="listRefresh"
-              @linked-pull-request-count-click="handleLinkedPullRequestCountClick"
-              @sub-issues-open="openSubIssuePicker"
-            />
+            <template v-else>
+              <RepoIssuePrSearchBar
+                :kind="listKind"
+                :query="listQuery"
+                :sort="listSort"
+                :sort-overridden="listSortOverridden"
+                :loading="listLoading"
+                :total-count="listPagination.totalCount"
+                @submit="submitListQuery"
+                @clear="clearListQuery"
+                @update:sort="selectListSort"
+              />
+
+              <RepoIssuePrList
+                :kind="listKind"
+                :items="listItems"
+                :loading="listLoading"
+                :error="listError"
+                :empty-message="listEmptyMessage"
+                :has-active-search="hasActiveListSearch"
+                @select="handleIssuePrSelect"
+                @retry="listRefresh"
+                @clear-search="clearListQuery"
+                @linked-pull-request-count-click="handleLinkedPullRequestCountClick"
+                @sub-issues-open="openSubIssuePicker"
+              />
+            </template>
           </div>
         </section>
       </div>
@@ -1561,6 +1603,10 @@ html.dark .repo-detail-section__chrome {
   flex: 1 1 auto;
   /* Keep first option off the chrome edge (active/hover fill needs breathing room). */
   padding: 0 0.1rem 0 0.2rem;
+
+  &--overridden {
+    opacity: 0.65;
+  }
 }
 
 :deep(.repo-detail-state-filters__flow) {

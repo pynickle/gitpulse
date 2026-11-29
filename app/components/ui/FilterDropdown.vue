@@ -16,8 +16,8 @@
     >
       <span class="filter-dropdown-trigger-content">
         <component
-          v-if="selectedOption?.icon"
-          :is="selectedOption.icon"
+          v-if="selectedOption?.icon || placeholderIcon"
+          :is="selectedOption?.icon ?? placeholderIcon"
           :size="14"
           class="filter-dropdown-trigger-icon"
         />
@@ -134,6 +134,7 @@ const {
   options: FilterItem[];
   modelValue?: string;
   placeholder?: string;
+  placeholderIcon?: Component;
   disabled?: boolean;
   contentWidth?: boolean;
   ariaLabel?: string;
@@ -183,18 +184,19 @@ function updatePanelPosition() {
   const minWidth = Math.round(rect.width);
   let panelWidth = minWidth;
   if (contentWidth && panelRef.value) {
-    // SimpleBar's positioned wrappers don't contribute intrinsic width. Include
-    // the full label overflow instead of measuring only the clipped panel.
-    const overflow = Math.max(
-      0,
-      ...[...panelRef.value.querySelectorAll<HTMLElement>('.filter-dropdown-option-label')].map(
-        (label) => label.scrollWidth - label.clientWidth
-      )
-    );
-    panelWidth = Math.max(
-      minWidth,
-      Math.ceil(panelRef.value.getBoundingClientRect().width + overflow)
-    );
+    // SimpleBar's positioned wrappers don't contribute intrinsic width, and a
+    // narrow icon trigger (e.g. 40px) can clamp option chrome before labels get
+    // any width. Measure each option's full scroll width plus label overflow.
+    const currentPanelWidth = panelRef.value.getBoundingClientRect().width;
+    const neededOptionWidths = [
+      ...panelRef.value.querySelectorAll<HTMLElement>('.filter-dropdown-option'),
+    ].map((option) => {
+      const label = option.querySelector<HTMLElement>('.filter-dropdown-option-label');
+      const labelOverflow = label ? Math.max(0, label.scrollWidth - label.clientWidth) : 0;
+      const panelChrome = Math.max(0, currentPanelWidth - option.clientWidth);
+      return panelChrome + option.scrollWidth + labelOverflow;
+    });
+    panelWidth = Math.max(minWidth, Math.ceil(Math.max(currentPanelWidth, ...neededOptionWidths)));
   }
   const left = Math.round(
     Math.min(

@@ -81,6 +81,16 @@ export interface DashboardNavigationEntry {
      * meaningful for `section: 'issues' | 'pulls'`.
      */
     repoState?: RepoDetailListState;
+    /**
+     * Issue/PR list sort preset. Omitted when `updated-desc` (the default).
+     * Only meaningful for `section: 'issues' | 'pulls'`.
+     */
+    repoSort?: RepoDetailListSort;
+    /**
+     * Additive GitHub search query for the Issues/PRs list. Omitted when empty.
+     * Only meaningful for `section: 'issues' | 'pulls'`.
+     */
+    repoQuery?: string;
     releaseRef?: ReleaseDashboardRef;
     user?: string;
     packageType?: string;
@@ -95,8 +105,23 @@ export type RepoDetailSection = 'commits' | 'issues' | 'pulls';
 /** Issue/PR list filter state inside repository detail (URL `repoState=`). */
 export type RepoDetailListState = 'open' | 'closed' | 'merged' | 'all';
 
+/** Issue/PR list sort preset inside repository detail (URL `repoSort=`). */
+export type RepoDetailListSort =
+  | 'updated-desc'
+  | 'created-desc'
+  | 'created-asc'
+  | 'comments-desc'
+  | 'reactions-desc';
+
 const REPO_DETAIL_SECTIONS = new Set<string>(['commits', 'issues', 'pulls']);
 const REPO_DETAIL_LIST_STATES = new Set<string>(['open', 'closed', 'merged', 'all']);
+const REPO_DETAIL_LIST_SORTS = new Set<string>([
+  'updated-desc',
+  'created-desc',
+  'created-asc',
+  'comments-desc',
+  'reactions-desc',
+]);
 
 /** Parse `section` for repository detail; default Files panel yields `undefined`. */
 export function parseRepoDetailSection(value: unknown): RepoDetailSection | undefined {
@@ -129,30 +154,56 @@ export function parseRepoDetailListState(value: unknown): RepoDetailListState | 
   return raw as RepoDetailListState;
 }
 
+/** Parse `repoSort`; `updated-desc` / missing / invalid yield `undefined`. */
+export function parseRepoDetailListSort(value: unknown): RepoDetailListSort | undefined {
+  const raw = getQueryParamValue(value)?.trim();
+  if (!raw || raw === 'updated-desc' || !REPO_DETAIL_LIST_SORTS.has(raw)) {
+    return undefined;
+  }
+  return raw as RepoDetailListSort;
+}
+
+/** Parse `repoQuery`; blank / missing values yield `undefined`. */
+export function parseRepoDetailListQuery(value: unknown): string | undefined {
+  const raw = getQueryParamValue(value)?.trim();
+  return raw || undefined;
+}
+
 /** Serialize repository panel location into dashboard query keys. */
 export function buildRepoDetailPanelQuery(options: {
   section?: RepoDetailSection;
   repoPage?: number;
   repoState?: RepoDetailListState;
+  repoSort?: RepoDetailListSort;
+  repoQuery?: string;
 }): LocationQueryRaw {
   const section = options.section;
+  const isListSection = section === 'issues' || section === 'pulls';
   const repoPage =
     typeof options.repoPage === 'number' &&
     Number.isSafeInteger(options.repoPage) &&
     options.repoPage >= 2
       ? String(options.repoPage)
       : undefined;
-  const repoState =
-    section === 'issues' || section === 'pulls'
-      ? options.repoState && options.repoState !== 'open'
-        ? options.repoState
-        : undefined
-      : undefined;
+  const repoState = isListSection
+    ? options.repoState && options.repoState !== 'open'
+      ? options.repoState
+      : undefined
+    : undefined;
+  const repoSort = isListSection
+    ? options.repoSort && options.repoSort !== 'updated-desc'
+      ? options.repoSort
+      : undefined
+    : undefined;
+  const trimmedQuery = options.repoQuery?.trim();
+  const repoQuery = isListSection && trimmedQuery ? trimmedQuery : undefined;
 
   return {
     section: section || undefined,
     repoPage,
     repoState,
+    repoSort,
+    repoQuery,
   };
 }
 
@@ -178,6 +229,8 @@ export function clearDashboardDetailQuery(query: LocationQueryRaw): LocationQuer
     section: undefined,
     repoPage: undefined,
     repoState: undefined,
+    repoSort: undefined,
+    repoQuery: undefined,
   };
 }
 
@@ -353,6 +406,8 @@ export function buildDashboardQueryFromNavigationEntry(
         section: data.section,
         repoPage: data.repoPage,
         repoState: data.repoState,
+        repoSort: data.repoSort,
+        repoQuery: data.repoQuery,
       }),
     };
   }

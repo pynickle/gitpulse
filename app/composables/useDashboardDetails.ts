@@ -325,6 +325,8 @@ export function useDashboardDetails(currentRouteTab: Ref<string>) {
           section: getQueryParamValue(route.query.section) || undefined,
           repoPage: getQueryParamValue(route.query.repoPage) || undefined,
           repoState: getQueryParamValue(route.query.repoState) || undefined,
+          repoSort: getQueryParamValue(route.query.repoSort) || undefined,
+          repoQuery: getQueryParamValue(route.query.repoQuery) || undefined,
         })
       );
       return true;

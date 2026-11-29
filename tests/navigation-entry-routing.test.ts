@@ -264,6 +264,54 @@ describe('routeToNavigationEntry', () => {
       repoState: 'closed',
     });
 
+    const searchedEntry = derive('/dashboard', {
+      tab: 'repos',
+      repo: 'octo/repo',
+      section: 'pulls',
+      repoState: 'closed',
+      repoSort: 'comments-desc',
+      repoQuery: 'author:alice',
+    });
+
+    expect(searchedEntry).toEqual({
+      type: 'repository',
+      data: {
+        owner: 'octo',
+        repo: 'repo',
+        branch: undefined,
+        tab: 'repos',
+        section: 'pulls',
+        repoPage: undefined,
+        repoState: 'closed',
+        repoSort: 'comments-desc',
+        repoQuery: 'author:alice',
+      },
+    });
+
+    expect(resolveNavigationEntryRoute(searchedEntry!).query).toEqual({
+      tab: 'repos',
+      repo: 'octo/repo',
+      branch: undefined,
+      section: 'pulls',
+      repoPage: undefined,
+      repoState: 'closed',
+      repoSort: 'comments-desc',
+      repoQuery: 'author:alice',
+    });
+
+    expect(
+      isSameNavigationEntry(searchedEntry, {
+        ...searchedEntry!,
+        data: { ...searchedEntry!.data, repoQuery: 'author:bob' },
+      })
+    ).toBe(false);
+    expect(
+      isSameNavigationEntry(searchedEntry, {
+        ...searchedEntry!,
+        data: { ...searchedEntry!.data, repoSort: 'reactions-desc' },
+      })
+    ).toBe(false);
+
     expect(
       resolveNavigationEntryRoute({
         type: 'repository',

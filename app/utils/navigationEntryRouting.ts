@@ -6,6 +6,8 @@ import {
   clearDashboardDetailQuery,
   parseDashboardDetailTarget,
   parseDashboardReleaseQuery,
+  parseRepoDetailListQuery,
+  parseRepoDetailListSort,
   parseRepoDetailListState,
   parseRepoDetailPage,
   parseRepoDetailSection,
@@ -225,11 +227,11 @@ export function routeToNavigationEntry(
 
     const section = parseRepoDetailSection(query.section);
     const repoPage = parseRepoDetailPage(query.repoPage);
-    // State only applies to issue/PR lists; ignore for files/commits.
-    const repoState =
-      section === 'issues' || section === 'pulls'
-        ? parseRepoDetailListState(query.repoState)
-        : undefined;
+    const isListSection = section === 'issues' || section === 'pulls';
+    // List state/sort/query only apply to issue/PR lists; ignore for files/commits.
+    const repoState = isListSection ? parseRepoDetailListState(query.repoState) : undefined;
+    const repoSort = isListSection ? parseRepoDetailListSort(query.repoSort) : undefined;
+    const repoQuery = isListSection ? parseRepoDetailListQuery(query.repoQuery) : undefined;
 
     return {
       type: 'repository',
@@ -241,6 +243,8 @@ export function routeToNavigationEntry(
         section,
         repoPage,
         repoState,
+        repoSort,
+        repoQuery,
       },
     };
   }
@@ -290,6 +294,8 @@ export function isSameNavigationEntry(
     left.data?.section === right.data?.section &&
     left.data?.repoPage === right.data?.repoPage &&
     left.data?.repoState === right.data?.repoState &&
+    left.data?.repoSort === right.data?.repoSort &&
+    left.data?.repoQuery === right.data?.repoQuery &&
     left.data?.releaseRef?.kind === right.data?.releaseRef?.kind &&
     getReleaseRefValue(left) === getReleaseRefValue(right) &&
     left.data?.user === right.data?.user &&
