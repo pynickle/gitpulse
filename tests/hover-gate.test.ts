@@ -91,8 +91,8 @@ test('the gate query is the one the stylesheet mixin emits', () => {
 
 test('a hover rule inside @layer stays inside its layer when gated', async () => {
   const css = await run(`
-    @layer reset, bulma;
-    @layer bulma {
+    @layer reset, vendor;
+    @layer vendor {
       .button:hover, .button:focus-visible { background: blue; }
       @media ${HOVER_QUERY} { .tag:hover { color: green; } }
     }
@@ -100,31 +100,31 @@ test('a hover rule inside @layer stays inside its layer when gated', async () =>
 
   const root = postcss.parse(css);
   const layerDeclarations: string[] = [];
-  const bulmaLayers: AtRule[] = [];
+  const vendorLayers: AtRule[] = [];
 
   root.walkAtRules('layer', (atRule) => {
     if (!atRule.nodes || atRule.nodes.length === 0) {
       layerDeclarations.push(atRule.params.trim());
-    } else if (atRule.params.trim() === 'bulma') {
-      bulmaLayers.push(atRule);
+    } else if (atRule.params.trim() === 'vendor') {
+      vendorLayers.push(atRule);
     }
   });
 
-  expect(layerDeclarations).toEqual(['reset, bulma']);
-  expect(bulmaLayers).toHaveLength(1);
+  expect(layerDeclarations).toEqual(['reset, vendor']);
+  expect(vendorLayers).toHaveLength(1);
 
-  const bulmaLayer = bulmaLayers[0]!;
+  const vendorLayer = vendorLayers[0]!;
   const gatedInsideLayer: string[] = [];
   const ungatedInsideLayer: string[] = [];
   let mediaCount = 0;
 
-  bulmaLayer.walkAtRules('media', (media) => {
+  vendorLayer.walkAtRules('media', (media) => {
     if (media.params === HOVER_QUERY) {
       mediaCount += 1;
     }
   });
 
-  bulmaLayer.walkRules((rule) => {
+  vendorLayer.walkRules((rule) => {
     const parent = rule.parent;
     const isGated =
       parent?.type === 'atrule' &&
@@ -140,9 +140,9 @@ test('a hover rule inside @layer stays inside its layer when gated', async () =>
   expect(css).not.toMatch(/@media[^}]*@media/);
 });
 
-test('a nested @layer inside @layer bulma preserves layer membership when gating :hover', async () => {
+test('a nested @layer inside @layer vendor preserves layer membership when gating :hover', async () => {
   const css = await run(`
-    @layer bulma {
+    @layer vendor {
       @layer components {
         .tabs a:hover { color: red; }
       }
@@ -165,5 +165,5 @@ test('a nested @layer inside @layer bulma preserves layer membership when gating
     }
   });
 
-  expect(hoverAncestors).toEqual([`@media ${HOVER_QUERY}`, '@layer components', '@layer bulma']);
+  expect(hoverAncestors).toEqual([`@media ${HOVER_QUERY}`, '@layer components', '@layer vendor']);
 });

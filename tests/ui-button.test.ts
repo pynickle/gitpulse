@@ -54,7 +54,7 @@ function classListOf(element: Element): string[] {
 }
 
 describe('ui/Button.vue (#201)', () => {
-  test('renders a semantic <button> by default without Bulma classes', () => {
+  test('renders a semantic <button> by default', () => {
     const root = mountButton();
     const button = root.querySelector('button');
 

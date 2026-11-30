@@ -219,7 +219,7 @@ const HostWithRealFrame = await compileVue(
   }
 );
 
-test('DashboardOverlayFrame disables outer ScrollArea via contentClipped without Bulma helper classes', async () => {
+test('DashboardOverlayFrame disables outer ScrollArea via contentClipped', async () => {
   const dom = createDom();
   const clipped = shallowRef(false);
   const unpadded = shallowRef(false);

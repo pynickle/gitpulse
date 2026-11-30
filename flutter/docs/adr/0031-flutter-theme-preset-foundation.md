@@ -113,20 +113,14 @@ type roles still read them when it lands, and converge onto this vocabulary in l
 changes here is what a reader sees — the palette, the Accent, the page tone and the type are the
 product's from the moment it merges — and what later work has to read instead.
 
-## What of ADR 0019 stands
+## Interaction tint
 
-ADR 0019's tonal interaction tint stands, and so does every rule around it: no surface sets its own
-overlay colour, ink sits below a surface's children (which is why the Release Timeline card paints its
-own surface through `Ink`), the Release Asset rows open a download from the whole row, the notes and
-the asset module are separated by a boundary rather than a nested card, and download sizes stay
-humanised. ADR 0023's rule — a press paints nothing, hover and keyboard focus paint the one
-half-strength tint — stands unchanged, and its consequences still describe the behaviour.
-
-What no longer stands is the tint's _tone_: ADR 0019 defined it as the seeded scheme's highest surface
-container at half strength. That role is now the preset's active step, so the tint is the Accent's own
-wash laid on lightly, which is what keeps a hover or a focus ring visible on a white card. The ink
-contract itself — nothing on press, one tint on hover and focus — is unchanged, and the existing theme
-test that asserts it through the framework passes without an edit.
+No surface sets its own overlay colour. Ink sits below a surface's children, which is why the Release
+Timeline card paints its own surface through `Ink`. The press contract is ADR 0032: a press paints
+nothing, and hover and keyboard focus paint the one half-strength tint. The tint's tone is the preset's
+active step, so it is the Accent's own wash laid on lightly, which keeps a hover or a focus ring visible
+on a white card. The existing theme test that asserts the ink contract through the framework passes
+without an edit.
 
 ## Consequences
 

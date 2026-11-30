@@ -25,7 +25,7 @@ the fold row having done nothing at all.
   folding the module away returns to the same rendered page at the same reading position instead of
   rendering the document again. The module paints its own `Material` in the sheet's surface tone, so
   it reads as part of the surface rather than as a second container inside it — and ink features paint
-  above a `Material`'s fill, so an asset row still answers a press (ADR 0019).
+  above a `Material`'s fill, so an asset row still answers a press (ADR 0032).
 - **What fades is never the platform view.** ADR 0029's rule stands, and its amendment is this change:
   an opacity layer over a platform view is the path that already flashed once, so the layer here sits
   above the document and holds only Flutter content; the notes are a sibling beneath it and are never

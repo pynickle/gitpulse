@@ -115,7 +115,7 @@ table. Concretely:
 
 ## The interaction contract, restated
 
-This record now owns the rule ADR 0019 introduced and ADR 0023 narrowed. In one sentence: **a press
+This record owns the press contract. In one sentence: **a press
 paints no background, hover and keyboard focus paint the one half-strength tint, and a filled or
 tonal surface keeps an answer to a press.**
 
@@ -139,15 +139,15 @@ tonal surface keeps an answer to a press.**
   did nothing at all under the finger reads as broken rather than as calm.
 - **A control paints its own fill.** Ink is drawn below a `Material`'s child, so a control with a
   visible fill paints that fill through its own `Material` rather than through a container above the
-  ink — the same failure ADR 0019 found in the Release Timeline card. The filled button is built
+  ink — the failure a Release Timeline card shows when its surface is painted above the ink. The filled button is built
   that way; the toggles paint their track, box and thumb through `Ink` on the ink layer for the same
   reason, so the app's one tint reads over a switch's track exactly as it reads over a card. The
   bar's selected destination is the one place the fill is not the destination's: the active step is
   the bar's own drawing, placed below the destinations' ink layers, so a press, a hover and the
   keyboard's focus still read over it exactly as they read over the bar (ADR 0034).
 - **No surface sets its own overlay colour**, and nothing reintroduces a pressed tint. The
-  sanctioned remedy if a press ever reads as dead is still the one ADR 0023 named: a pressed surface
-  moves its hairline toward the Accent, and that needs its own record.
+  sanctioned remedy if a press ever reads as dead is a pressed surface
+  moving its hairline toward the Accent, and that needs its own record.
 
 The theme installs that overlay on the two Material families a retained control still draws —
 `IconButton`, which the bar's back affordance and the date picker's calendar/input toggle are, and
@@ -304,10 +304,6 @@ is respected because every assertion is about what rendered.
 
 ## Consequences
 
-- **ADR 0019 and ADR 0023 are superseded by this record.** Their bodies stay: the tone the tint is
-  made of, the ink-below-content failure, the Release Asset row, the notes/assets boundary, the
-  humanised download sizes, and the reasons a press paints nothing are all still true and are
-  inherited here.
 - **The page is the shared canvas tone, not the shell's.** `scaffoldBackgroundColor` reads the
   palette's `page-bg`, so the client and the web app put every page on the same slate; the shell step
   becomes what it is on the web — the well a field, an avatar disc or a floating action is cut into.

@@ -1,24 +1,22 @@
 # AGENTS.md — GitPulse Flutter native client
 
 > Only what the code cannot tell you. Contracts behind these lines:
-> `../docs/flutter-release-timeline-spec.md` (window semantics),
+> `../docs/flutter-release-timeline-spec.md` (original brief; an ADR wins where they disagree),
 > `../docs/flutter-timeline-cache.md` (cache, retention, offline startup),
 > `../docs/flutter-follows-navigation-spec.md` (discovery navigation),
 > `../docs/flutter-release.md` (signing, packaging, device acceptance),
-> `../docs/adr/` (every visual rule and why it is that rule).
+> `docs/adr/` for a decision that binds only this client, and `../docs/adr/` when it also binds the server or the Web app.
+> The repository document layout is declared in the root `AGENTS.md`.
 
 ## Verify
 
 From `flutter/` — the root `bun run lint` / `fmt:check` skip this tree, so the Flutter toolchain is
 the only check:
 
-- Match the run to the work, in this order: `flutter analyze` during edits (seconds), then
+- Match the run to the work, in this order: `flutter analyze` during edits, then
   `dart format --output=none --set-exit-if-changed lib test`, then the narrowest tests that cover
-  what you changed — `flutter test test/timeline/timeline_cache_test.dart`, or `--name <test name>`
-  for one case — and the whole suite once, at the end, before handing the change over.
-- Spend full runs sparingly: `flutter test` with no argument recompiles and reloads 66 files to run
-  663 tests, about two minutes warm and longer cold, while one file lands in seconds. Re-run the
-  slice after each edit, and let the full suite be the last run rather than the loop.
+  what you changed — one file, or `--name <test name>` for one case — and the whole suite once, at
+  the end, before handing the change over.
 - `flutter test` needs **Bun** on the host: the contract tests run real local Nitro handlers with
   separate browser and app cookie jars, so only external GitHub success is simulated.
 - One `flutter test` at a time. A `flutter_tester` left over from an interrupted run holds
@@ -93,8 +91,6 @@ and `gitpulse_theme.dart`; a surface that shows the ink beneath it says `GitPuls
 
 ## Traps
 
-- `build_runner` 2.17.x resolves `build` 5 / `build_config` 1.4 and the pinned generators run on it
-  (`dart run build_runner build` writes all outputs); the previous 2.16.x pin is no longer needed.
 - Android release builds need the private release identity, which is deliberately absent from the
   repo. Debug signing is never a release fallback.
 - Touching `tool/document_viewer/src/` or its pins means rebuilding and committing

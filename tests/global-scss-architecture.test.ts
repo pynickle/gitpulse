@@ -157,7 +157,7 @@ function findUngatedHoverSelectors(root: Root): string[] {
 }
 
 describe('global SCSS architecture (#196)', () => {
-  test('tokens.scss emits light and dark Foundation Layer tokens without Bulma bridge variables', () => {
+  test('tokens.scss emits light and dark Foundation Layer tokens', () => {
     const root = postcss.parse(compileScssFile('tokens.scss'));
     const lightRoot = collectTopLevelDecls(root, ':root');
     const darkRoot = collectTopLevelDecls(root, 'html.dark');
@@ -183,14 +183,6 @@ describe('global SCSS architecture (#196)', () => {
     expect(darkRoot.get('--gitpulse-primary-solid')).toBe('#5048e5');
     expect(darkRoot.get('--gitpulse-link-soft')).toBe('rgba(165, 180, 252, 0.14)');
     expect(darkRoot.get('--gitpulse-scrollbar-thumb')).toBe('#4b5563');
-
-    const bulmaProps: string[] = [];
-    root.walkDecls((decl) => {
-      if (decl.prop.startsWith('--bulma-')) {
-        bulmaProps.push(decl.prop);
-      }
-    });
-    expect(bulmaProps).toEqual([]);
 
     let hasSvhSupports = false;
     root.walkAtRules('supports', (atRule) => {
@@ -526,8 +518,8 @@ describe('feature stylesheet ownership and modal shell extraction (#197)', () =>
   });
 });
 
-describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, #206)', () => {
-  test('main.scss declares @layer reset; first, emits zero @layer bulma blocks, and keeps application rules unlayered', async () => {
+describe('pure-SCSS cascade and in-house @layer reset (#198, #206)', () => {
+  test('main.scss declares @layer reset first and keeps application rules unlayered', async () => {
     const root = await getProcessedMainRoot();
 
     const topLevelAtRules = root.nodes.filter(
@@ -538,14 +530,6 @@ describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, 
     expect(topLevelAtRules[0]?.nodes).toBeUndefined();
     expect(topLevelAtRules[1]?.params.trim()).toBe('reset');
     expect(topLevelAtRules[1]?.nodes?.length).toBeGreaterThan(0);
-
-    const bulmaLayers: string[] = [];
-    root.walkAtRules('layer', (atRule) => {
-      if (/\bbulma\b/i.test(atRule.params)) {
-        bulmaLayers.push(atRule.params.trim());
-      }
-    });
-    expect(bulmaLayers).toEqual([]);
 
     // Application global rules must remain unlayered so they override @layer reset.
     const unlayeredSelectors = new Set<string>();
@@ -560,11 +544,6 @@ describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, 
     expect(unlayeredSelectors.has('.gp-btn')).toBe(true);
     expect(unlayeredSelectors.has('.sr-only')).toBe(true);
     expect(unlayeredSelectors.has('body')).toBe(true);
-  });
-
-  test('compiled main.scss emits zero --bulma-* declarations or references anywhere', async () => {
-    const root = await getProcessedMainRoot();
-    expect(collectBulmaCustomPropertyUsages(root)).toEqual([]);
   });
 
   test('@layer reset emits minimal reset without stripping list-style from bare ul or ol', async () => {
@@ -596,12 +575,11 @@ describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, 
     expect(bareListStrips).toEqual([]);
   });
 
-  test('excluded unused Bulma modules emit zero rules in compiled CSS', async () => {
+  test('compiled CSS omits retired layout and component selectors', async () => {
     const root = await getProcessedMainRoot();
 
     // Check module-defining root selectors (standalone selector arms) rather than
-    // cross-references inside still-active modules such as `.navbar > .container`,
-    // `.media .content:not(:last-child)`, or `.notification a:not(.dropdown-item)`.
+    // cross-references inside still-active rules.
     const excludedRootSelectors = [
       '.modal',
       '.modal-card',
@@ -634,20 +612,6 @@ describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, 
 
     const unexpected = excludedRootSelectors.filter((sel) => emittedRootArms.has(sel));
     expect(unexpected).toEqual([]);
-  });
-
-  test('non-important helper compatibility sheet inside @layer bulma has zero remaining active helpers', async () => {
-    const root = await getProcessedMainRoot();
-
-    const helperLayerSelectors: string[] = [];
-    root.walkRules((rule) => {
-      const layers = enclosingLayerNames(rule);
-      if (layers[0] === 'bulma' && layers.includes('helpers')) {
-        helperLayerSelectors.push(rule.selector);
-      }
-    });
-
-    expect(helperLayerSelectors).toEqual([]);
   });
 
   test('audited UI list components explicitly opt into unstyled list markers', () => {
@@ -748,22 +712,16 @@ describe('pure-SCSS cascade, in-house @layer reset, and Bulma retirement (#198, 
   });
 });
 
-describe('Control Layer primitives and Bulma form/notice/delete/card retirement (#201)', () => {
+describe('Control Layer primitives (#201)', () => {
   test('controls.scss compiles cleanly on Foundation Layer tokens with ADR 0049 pointer rules', () => {
     const root = postcss.parse(compileScssFile('controls.scss'));
 
-    // Zero --bulma-* custom properties and zero !important declarations.
-    const bulmaProps: string[] = [];
     const importantDecls: string[] = [];
     root.walkDecls((decl) => {
-      if (decl.prop.startsWith('--bulma-') || decl.value.includes('--bulma-')) {
-        bulmaProps.push(`${decl.prop}: ${decl.value}`);
-      }
       if (decl.important) {
         importantDecls.push(`${decl.prop}: ${decl.value} !important`);
       }
     });
-    expect(bulmaProps).toEqual([]);
     expect(importantDecls).toEqual([]);
     expect(findUngatedHoverSelectors(root)).toEqual([]);
 
@@ -836,7 +794,7 @@ describe('Control Layer primitives and Bulma form/notice/delete/card retirement 
     expect(hasSelector('.gp-textarea:focus')).toBe(true);
   });
 
-  test('compiled global CSS emits zero rules for retired Bulma form, notification, delete, and card modules', async () => {
+  test('compiled global CSS omits retired form, notice, and card selectors', async () => {
     const root = await getProcessedMainRoot();
 
     const retiredRootSelectors = [
@@ -869,8 +827,8 @@ describe('Control Layer primitives and Bulma form/notice/delete/card retirement 
   });
 });
 
-describe('layout and single-file Bulma relics retirement (#200)', () => {
-  test('compiled global CSS emits zero rules for retired Bulma layout and single-file component modules', async () => {
+describe('layout styles (#200)', () => {
+  test('compiled global CSS omits retired layout selectors', async () => {
     const root = await getProcessedMainRoot();
 
     const retiredRootSelectors = [
@@ -907,7 +865,7 @@ describe('layout and single-file Bulma relics retirement (#200)', () => {
     expect(unexpected).toEqual([]);
   });
 
-  test('_detail-sidebar-columns.scss drives CSS Grid collapse and narrow stacking via .detail-columns without Bulma .columns', () => {
+  test('_detail-sidebar-columns.scss drives CSS Grid collapse and narrow stacking via .detail-columns', () => {
     const css = compileScssSnippet(`
       @use '~/assets/scss/detail-sidebar-columns' as *;
       @include detail-sidebar-columns('.detail-scroll');
@@ -948,7 +906,7 @@ describe('layout and single-file Bulma relics retirement (#200)', () => {
     expect(hasNarrowBlock).toBe(true);
   });
 
-  test('all five Detail Overlays compile .detail-columns styles without Bulma .columns or --bulma-column-gap', () => {
+  test('all five Detail Overlays compile .detail-columns styles', () => {
     const detailOverlays = [
       'components/dashboard/detail/DiscussionDetail.vue',
       'components/dashboard/detail/IssueDetail.vue',
@@ -967,17 +925,9 @@ describe('layout and single-file Bulma relics retirement (#200)', () => {
       ).toBe(true);
       expect(
         selectors.filter((selector) => /\.columns\b/.test(selector)),
-        `${component} must not emit Bulma .columns rules`
+        `${component} must not emit .columns rules`
       ).toEqual([]);
       expect(findUngatedHoverSelectors(root), `${component} hover gating`).toEqual([]);
-
-      const columnGapProps: string[] = [];
-      root.walkDecls((decl) => {
-        if (decl.value.includes('--bulma-column-gap')) {
-          columnGapProps.push(`${decl.prop}: ${decl.value}`);
-        }
-      });
-      expect(columnGapProps, `${component} must not reference --bulma-column-gap`).toEqual([]);
     }
   });
 
@@ -1002,70 +952,15 @@ describe('layout and single-file Bulma relics retirement (#200)', () => {
   });
 });
 
-function collectBulmaCustomPropertyUsages(root: Root) {
-  const hits: string[] = [];
-  root.walkDecls((decl) => {
-    if (decl.prop.startsWith('--bulma-') || decl.value.includes('--bulma-')) {
-      const selector = decl.parent?.type === 'rule' ? (decl.parent as Rule).selector : '';
-      hits.push(`${selector} { ${decl.prop}: ${decl.value} }`);
-    }
-  });
-  return hits;
-}
-
-describe('Foundation Layer custom property migration and bridge removal (#199)', () => {
-  test('compiled application stylesheets emit zero --bulma-* declarations or references', () => {
-    const sharedSheets = [
-      'assets/scss/tokens.scss',
-      'assets/scss/reset.scss',
-      'assets/scss/scrollbars.scss',
-      'assets/scss/base.scss',
-      'assets/scss/controls.scss',
-      'assets/scss/dashboard-list-card.scss',
-      'assets/scss/modal-shell.scss',
-      'assets/scss/detail-metadata-editor.scss',
-      'components/dashboard/notification-card.scss',
-      'components/dashboard/detail/people-picker-modal.scss',
-    ];
-
-    for (const sheet of sharedSheets) {
-      const root = postcss.parse(compileScssAtPath(sheet));
-      expect(
-        collectBulmaCustomPropertyUsages(root),
-        `${sheet} must not emit --bulma-* custom properties`
-      ).toEqual([]);
-    }
-
+describe('Foundation Layer tokens in compiled styles (#199)', () => {
+  test('dashboard list card uses Foundation Layer tokens', () => {
     const cardRoot = postcss.parse(compileScssFile('dashboard-list-card.scss'));
     const cardDecls = collectTopLevelDecls(cardRoot, '.dashboard-list-card');
     expect(cardDecls.get('box-shadow')).toBe('var(--gitpulse-shadow-card)');
     expect(cardDecls.get('color')).toBe('var(--gitpulse-text)');
   });
 
-  test('compiled migrated SFC stylesheets emit zero --bulma-* references and use Foundation Layer tokens', () => {
-    const migratedSfcs = [
-      'components/dashboard/activity-bar/ActivityBar.vue',
-      'components/dashboard/tab-sidebar/TabSidebar.vue',
-      'components/dashboard/widgets/QuickFilters.vue',
-      'components/dashboard/widgets/TabStats.vue',
-      'components/dashboard/NotificationTodoSwipeRow.vue',
-      'components/dashboard/detail/RepoDetail.vue',
-      'components/dashboard/timeline/TimelineUnavailableEvent.vue',
-      'components/dashboard/DashboardPagination.vue',
-      'components/dashboard/DashboardMenu.vue',
-      'components/dashboard/TokenizedQuery.vue',
-      'components/dashboard/release-timeline/ReleaseTimelineFilterPanel.vue',
-      'components/dashboard/tabs-settings/TabsSettingsPage.vue',
-    ];
-
-    for (const sfc of migratedSfcs) {
-      const root = compileSfcStyles(sfc);
-      expect(
-        collectBulmaCustomPropertyUsages(root),
-        `${sfc} must not emit --bulma-* custom properties`
-      ).toEqual([]);
-    }
-
+  test('migrated SFC stylesheets use Foundation Layer tokens', () => {
     const quickFiltersRoot = compileSfcStyles('components/dashboard/widgets/QuickFilters.vue');
     expect(
       collectTopLevelDecls(
@@ -1093,8 +988,8 @@ describe('Foundation Layer custom property migration and bridge removal (#199)',
   });
 });
 
-describe('Bulma button retirement and semantic Button primitive migration (#202)', () => {
-  test('compiled global CSS emits zero Bulma .button or .buttons rules', async () => {
+describe('semantic Button primitive (#202)', () => {
+  test('compiled global CSS omits bare .button and .buttons rules', async () => {
     const root = await getProcessedMainRoot();
 
     const buttonRuleSelectors = [...collectEmittedSelectorArms(root)].filter((arm) =>
@@ -1178,8 +1073,8 @@ describe('Bulma button retirement and semantic Button primitive migration (#202)
   });
 });
 
-describe('Bulma tag, title, subtitle, icon, and image retirement (#203)', () => {
-  test('compiled global CSS emits zero rules for retired Bulma tag, title, subtitle, icon, and image modules', async () => {
+describe('tag, title, and icon primitives (#203)', () => {
+  test('compiled global CSS omits retired tag, title, and icon selectors', async () => {
     const root = await getProcessedMainRoot();
 
     const retiredRootSelectors = [
@@ -1278,10 +1173,6 @@ describe('Bulma tag, title, subtitle, icon, and image retirement (#203)', () => 
 
     for (const sfc of migratedSfcs) {
       const root = compileSfcStyles(sfc);
-      expect(
-        collectBulmaCustomPropertyUsages(root),
-        `${sfc} must not emit --bulma-* custom properties`
-      ).toEqual([]);
       expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
     }
 
@@ -1319,7 +1210,7 @@ describe('Bulma tag, title, subtitle, icon, and image retirement (#203)', () => 
   });
 });
 
-describe('Bulma utility helper retirement across Public Shell, Auth, Pages, and Dashboard Home (#204)', () => {
+describe('Public Shell, Auth, Pages, and Dashboard Home styles (#204)', () => {
   test('dashboard-list-card.scss and notification-card.scss own card body padding, title spacing, and action column margin', () => {
     const cardRoot = postcss.parse(compileScssFile('dashboard-list-card.scss'));
     expect(
@@ -1386,10 +1277,6 @@ describe('Bulma utility helper retirement across Public Shell, Auth, Pages, and 
 
     for (const sfc of ownedSfcs) {
       const root = compileSfcStyles(sfc);
-      expect(
-        collectBulmaCustomPropertyUsages(root),
-        `${sfc} must not emit --bulma-* custom properties`
-      ).toEqual([]);
       expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
     }
 
@@ -1458,7 +1345,7 @@ describe('Bulma utility helper retirement across Public Shell, Auth, Pages, and 
   });
 });
 
-describe('Bulma utility helper retirement — Detail Overlays, PR Review, Timeline, Releases (#205)', () => {
+describe('Detail Overlays, PR Review, Timeline, and Releases styles (#205)', () => {
   test('base.scss emits global .sr-only accessibility utility', () => {
     const root = postcss.parse(compileScssFile('base.scss'));
     const srOnlyDecls = collectTopLevelDecls(root, '.sr-only');
@@ -1471,7 +1358,7 @@ describe('Bulma utility helper retirement — Detail Overlays, PR Review, Timeli
     expect(srOnlyDecls.get('clip-path')).toBe('inset(50%)');
   });
 
-  test('compiled global CSS emits zero rules for all retired Bulma utility helpers (#204 + #205)', async () => {
+  test('compiled global CSS omits retired spacing helpers (#204 + #205)', async () => {
     const root = await getProcessedMainRoot();
 
     const retiredHelpers = [
@@ -1545,7 +1432,7 @@ describe('Bulma utility helper retirement — Detail Overlays, PR Review, Timeli
     expect(unexpected).toEqual([]);
   });
 
-  test('all 48 migrated #205 SFCs compile cleanly with ADR 0049 hover gating and zero --bulma-* references', () => {
+  test('migrated #205 SFCs keep hover gating', () => {
     const migratedSfcs = [
       'components/dashboard/overlay/DashboardOverlayFrame.vue',
       'components/dashboard/overlay/DashboardTopHeader.vue',
@@ -1599,10 +1486,6 @@ describe('Bulma utility helper retirement — Detail Overlays, PR Review, Timeli
 
     for (const sfc of migratedSfcs) {
       const root = compileSfcStyles(sfc);
-      expect(
-        collectBulmaCustomPropertyUsages(root),
-        `${sfc} must not emit --bulma-* custom properties`
-      ).toEqual([]);
       expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
     }
   });

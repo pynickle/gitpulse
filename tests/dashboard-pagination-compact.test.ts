@@ -448,7 +448,7 @@ test('clicking the total while the field is open selects the page number again',
   expect(page.pageInput().selectionEnd).toBe(1);
 });
 
-test('wide pagination renders semantic controls and emits page changes without Bulma classes', async () => {
+test('wide pagination renders semantic controls and emits page changes', async () => {
   const page = harness({
     page: 5,
     perPage: 30,

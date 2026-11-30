@@ -35,7 +35,6 @@ The subsequent user correction removes the pencil and its reserved space. The
 shared integer-field width for page navigation and Settings retention is 56dp,
 reduced from 72dp; page labels may still grow the indicator to fit their text.
 
-This supersedes ADR 0026's shared border, cell dividers, and 32dp pill exception.
-The new footer uses the existing compact control floor, grows for larger text,
+The footer uses the existing compact control floor, grows for larger text,
 and retains the management entry. Remove the obsolete Pill implementation and
 its geometry tokens rather than retaining an unused control family.

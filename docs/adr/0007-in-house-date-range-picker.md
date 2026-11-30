@@ -2,7 +2,7 @@
 
 The Release Timeline Filter needs a published-date range control, and GitPulse hand-builds it as
 `FilterDateRange.vue` instead of adopting a third-party date library. Every filter control in the
-project (FilterMultiSelect, FilterAutocomplete, FilterDropdown) is already hand-built on Bulma,
+project (FilterMultiSelect, FilterAutocomplete, FilterDropdown) is already hand-built with
 CSS custom properties, `@lucide/vue`, and `dayjs`, and the timeline only needs a single-month
 calendar with range selection — a fraction of what a library provides. The app is
 also statically exported (`nuxt generate`), so any SSR/CSR hydration pitfalls of a third-party

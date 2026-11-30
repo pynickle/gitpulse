@@ -36,8 +36,7 @@ the slide it makes from and back to the bottom edge, the rounded sheet surface a
 a sheet body decides only its content and height. Two copies of that scaffold could disagree — the
 drawers' copy had no entry animation and the filter panel's copy re-declared the surface — and the
 deletion test settles the shape: removing the module puts five decisions back into every overlay. As
-one surface, the filter sheet takes `GitPulseRadius.sheetTop` like the release sheet, where ADR 0019
-had named 12dp for a panel that also opened at the window's right edge.
+one surface, the filter sheet takes `GitPulseRadius.sheetTop` like the release sheet.
 
 **A sheet moves; it never fades.** Arriving and leaving are one translation of the sheet by its own
 height over `gitPulseSheetTransition`; the barrier still fades, but nothing on the sheet does, and the

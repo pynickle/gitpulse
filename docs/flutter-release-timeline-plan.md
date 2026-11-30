@@ -1,10 +1,10 @@
 # Flutter Release Timeline implementation plan
 
-> Partly superseded: [ADR 0029](adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document records the original brief.
+> Partly superseded: [ADR 0029](../flutter/docs/adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document records the original brief.
 
-Status: synthesized into the published implementation specification, [GitHub issue #95](https://github.com/pynickle/gitpulse/issues/95), labelled ready-for-agent. The product and major library choices below are accepted; explicitly proposed engineering defaults/supporting dependencies retain their recommendation status in the published specification. This specification task has not started application implementation or production deployment.
+Status: the client has shipped. This file keeps the original plan. Where it and an ADR disagree, the ADR wins. Product and major library choices below were accepted; engineering defaults that the code has since replaced are not instructions.
 
-Decision history: [interview specification](flutter-release-timeline-spec.md). Architecture decisions: [client boundary](adr/0015-flutter-release-timeline-client-boundary.md), [cache reconnection](adr/0016-flutter-timeline-cache-reconnection.md), [native authentication](adr/0017-flutter-cookie-session-browser-handoff.md).
+Decision history: [interview specification](flutter-release-timeline-spec.md). Architecture decisions: [client boundary](adr/0015-flutter-release-timeline-client-boundary.md), [cache reconnection](../flutter/docs/adr/0016-flutter-timeline-cache-reconnection.md), [native authentication](adr/0017-flutter-cookie-session-browser-handoff.md).
 
 ## Accepted product
 
@@ -61,7 +61,7 @@ Supporting direct dependencies proposed for the final profile:
 | drift_dev, build_runner                            | Required generation tools, selected as a compatible set                                                              |
 | SDK flutter_test and standard Flutter lint tooling | Behavioral/widget tests and static analysis                                                                          |
 
-Use Drift's native opener with an application-support path; drift_flutter is a viable optional helper but unnecessary for the proposed path/lifecycle ownership. Do not add Freezed, riverpod_generator, get_it/Provider, experimental Riverpod persistence, an editor, a persistent image-cache library, or native Shiki engines as part of this agreed profile. The document WebView is the one exception, scoped by [ADR 0028](adr/0028-flutter-document-webview-boundary.md).
+Use Drift's native opener with an application-support path; drift_flutter is a viable optional helper but unnecessary for the proposed path/lifecycle ownership. Do not add Freezed, riverpod_generator, get_it/Provider, experimental Riverpod persistence, an editor, a persistent image-cache library, or native Shiki engines as part of this agreed profile. The document WebView is the one exception, scoped by [ADR 0028](../flutter/docs/adr/0028-flutter-document-webview-boundary.md).
 
 A real observed generator conflict exists: build_runner 2.17.1 requires build 5 while current drift_dev/json_serializable require build 4. The complete project must be resolved rather than copying every independent newest version. Sources and the existing-SDK checks are in [dependency research](research/flutter-release-timeline-dependencies.md) and [highlighting research](research/flutter-syntax-highlighting.md).
 

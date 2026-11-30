@@ -105,9 +105,8 @@ compact string; the raw count only selects the singular, so one download does no
   front of the reader.
 - A reader loses the exact tag of a release without opening it. The Release Drawer's chrome row still
   names it, and this surface trades that for the name having the whole title line.
-- The shared `GitPulseStatusBadge` becomes the one shape for a state in the app, which leaves ADR 0019
-  and ADR 0023 without the filled badge they once described; both files record that the rule outlived
-  its instance.
+- The shared `GitPulseStatusBadge` becomes the one shape for a state in the app. The press contract
+  outlived the filled badge it was first seen on.
 - The download count is shown where it was already fetched, so no server or payload change is
   involved.
 - Compact counts trade exactness for a short row: a reader who needs the precise number opens the
