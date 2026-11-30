@@ -8,7 +8,7 @@ Track and manage notifications, issues, PRs, and more in a centralized workspace
 
 ---
 
-## Features
+## 🌟 Features
 
 ### ✨ Custom Views
 
@@ -32,32 +32,32 @@ Fully supports dark mode and defaults to following your system theme.
 
 ---
 
-## FAQ
+## 📱 Mobile
 
-### Does GitPulse store my token?
+The [Flutter app](flutter/README.md) keeps the Release Timeline on your phone. Follow the repositories you care about and their releases land in one feed, newest first – open a repository or a release to read the changelog and browse the assets. Sign in at [gitpulse.euphony.ink](https://gitpulse.euphony.ink) or your own server, and install the Android build from [Releases](https://github.com/pynickle/gitpulse/releases).
+
+---
+
+## ❓ FAQ
+
+### 🔑 Does GitPulse store my token?
 
 No. Your token is kept in an encrypted server-side session cookie – it is never written to a database or stored on the server.
 
 ---
 
-## Self-hosting
+## 🖥️ Self-hosting
 
 For details, see the [Self-hosting Guide](docs/self-hosted.md).
 
 ---
 
-## Mobile Release Timeline app
-
-We also offer a standalone [Flutter app](flutter/README.md) for keeping up with releases on the go. You can view the Release Timeline, follow releases, and open repository and release details. The app is Android-first, with iOS support also available in the codebase.
-
----
-
-## Acknowledgements
+## 🙏 Acknowledgements
 
 This project was shared and promoted on [LINUX DO](https://linux.do).
 
 ---
 
-## License
+## ⚖️ License
 
 GNU Affero General Public License v3.0 – see [LICENSE](LICENSE) for details.
