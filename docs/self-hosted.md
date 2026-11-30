@@ -107,3 +107,19 @@ NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER=upstash
 UPSTASH_REDIS_REST_URL=...
 UPSTASH_REDIS_REST_TOKEN=...
 ```
+
+### Auth Rate Limiting & Proxy Trust
+
+Anonymous authentication endpoints enforce built-in rate limits and return `429 Too Many Requests` with a `Retry-After` header when exceeded:
+
+- `POST /auth/unlock`: 5 failed passwords per 15 minutes per IP (cleared on successful password unlock) and 30 failures per 15 minutes globally. Empty-body remember-device probes (`400`) are not counted.
+- `POST /auth/native/create`: 10 requests per 10 minutes per IP and 120 requests per 10 minutes globally.
+- `POST /auth/pat`: 10 requests per 10 minutes per IP.
+
+When `redis` or `upstash` storage is configured, rate-limit counters are shared via Redis atomic counters with native TTL and fall back to a bounded in-memory store (10,000-key cap) if Redis is transiently unreachable. Under `fs` storage, counters live only in that bounded in-memory store and are never written to disk.
+
+| Environment Variable        | Required | Default | Description                                                                                                                                                              |
+| --------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NUXT_GITPULSE_TRUST_PROXY` | No       | `false` | Set `true` only behind a trusted reverse proxy (Nginx, Caddy, Cloudflare) so rate limiting reads `cf-connecting-ip`, `x-real-ip`, or the rightmost `x-forwarded-for` IP. |
+
+When `NUXT_GITPULSE_TRUST_PROXY` is `false`, client-supplied forwarding headers are ignored and the socket remote address is used directly. On Vercel (`VERCEL=1`), the platform-overwritten `x-vercel-forwarded-for` header is read automatically.

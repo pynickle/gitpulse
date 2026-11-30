@@ -1,4 +1,5 @@
 import { resolveAuthProviderState } from '../../utils/auth-providers';
+import { consumePatAuthRateLimit } from '../../utils/auth-rate-limit-utils';
 import { parseTokenAuthBody } from '../../utils/auth-request-validation-utils';
 import {
   PERSISTENT_AUTH_SESSION_MAX_AGE_SECONDS,
@@ -29,6 +30,8 @@ export default defineEventHandler(async (event) => {
       statusMessage: 'Token authentication is disabled',
     });
   }
+
+  await consumePatAuthRateLimit(event);
 
   const token = parseTokenAuthBody(await readBody(event));
 

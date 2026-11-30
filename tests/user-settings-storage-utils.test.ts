@@ -39,6 +39,7 @@ class FakeRedisClient {
   values = new Map<string, string>();
   setCalls: Array<{ key: string; value: string; options?: RedisSetOptions }> = [];
   evalCalls: Array<{ script: string; options: RedisEvalOptions }> = [];
+  delCalls: string[] = [];
 
   async get(key: string) {
     return this.values.get(key) ?? null;
@@ -61,6 +62,12 @@ class FakeRedisClient {
       if (this.values.get(options.keys[0]!) !== options.arguments[0]) return 0;
       this.values.set(options.keys[1]!, options.arguments[1]!);
     } else this.values.delete(options.keys[0]!);
+    return 1;
+  }
+
+  async del(key: string) {
+    this.delCalls.push(key);
+    this.values.delete(key);
     return 1;
   }
 
@@ -258,4 +265,87 @@ test('late repository renames update current follows without resurrecting remove
     { id: 'B', owner: 'new', name: 'B' },
     { id: 'C', owner: 'octo', name: 'C' },
   ]);
+});
+
+describe('TTL and remove support', () => {
+  test('passes PX TTL on redis write/update and deletes keys on remove', async () => {
+    const redis = new FakeRedisClient();
+    const adapter = storageUtils.createRedisUserSettingsStorageAdapter<{ count: number }>({
+      base: 'gitpulse:test',
+      collection: 'native-login-handoff',
+      redis,
+    });
+
+    await adapter.write('attempt-1', { count: 1 }, { ttlMs: 900_000 });
+    expect(redis.setCalls[0]).toEqual({
+      key: 'gitpulse:test:collections:native-login-handoff:users:attempt-1',
+      value: JSON.stringify({ count: 1 }),
+      options: { PX: 900_000 },
+    });
+
+    await adapter.update('attempt-1', (current) => ({ count: (current?.count ?? 0) + 1 }), {
+      ttlMs: (next) => next.count * 60_000,
+    });
+    expect(redis.evalCalls[0]?.options.arguments[2]).toBe('120000');
+
+    await adapter.remove('attempt-1');
+    expect(redis.delCalls).toEqual([
+      'gitpulse:test:collections:native-login-handoff:users:attempt-1',
+    ]);
+    expect(await adapter.read('attempt-1')).toBeNull();
+  });
+
+  test('passes px TTL on upstash write/update and deletes keys on remove', async () => {
+    const values = new Map<string, unknown>();
+    const setCalls: Array<{ key: string; value: unknown; options?: unknown }> = [];
+    const evalCalls: Array<{ keys: string[]; args: string[] }> = [];
+    const delCalls: string[] = [];
+
+    const upstash = {
+      async get<T>(key: string) {
+        return (values.get(key) as T | undefined) ?? null;
+      },
+      async set(key: string, value: unknown, options?: { nx?: boolean; px?: number }) {
+        setCalls.push({ key, value, options });
+        if (options?.nx && values.has(key)) return null;
+        values.set(key, value);
+        return 'OK';
+      },
+      async eval(_script: string, keys: string[], args: string[]) {
+        evalCalls.push({ keys, args });
+        if (keys.length === 2) {
+          if (values.get(keys[0]!) !== args[0]) return 0;
+          values.set(keys[1]!, JSON.parse(args[1]!));
+        } else {
+          values.delete(keys[0]!);
+        }
+        return 1;
+      },
+      async del(key: string) {
+        delCalls.push(key);
+        values.delete(key);
+        return 1;
+      },
+    };
+
+    const adapter = storageUtils.createUpstashRedisUserSettingsStorageAdapter<{ count: number }>({
+      base: 'gitpulse:test',
+      collection: 'native-login-handoff',
+      redis: upstash as never,
+    });
+
+    await adapter.write('attempt-2', { count: 1 }, { ttlMs: 900_000 });
+    expect(setCalls[0]).toEqual({
+      key: 'gitpulse:test:collections:native-login-handoff:users:attempt-2',
+      value: { count: 1 },
+      options: { px: 900_000 },
+    });
+
+    await adapter.update('attempt-2', () => ({ count: 2 }), { ttlMs: 300_000 });
+    expect(evalCalls[0]?.args[2]).toBe('300000');
+
+    await adapter.remove('attempt-2');
+    expect(delCalls).toEqual(['gitpulse:test:collections:native-login-handoff:users:attempt-2']);
+    expect(await adapter.read('attempt-2')).toBeNull();
+  });
 });

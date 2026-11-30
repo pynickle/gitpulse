@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,9 @@ mock.module('#shared/utils/auth-return-route', () => authReturn);
 mock.module('#shared/utils/env-boolean', () => envBoolean);
 const { clearCachedUserSettingsStorageAdapterForTesting } =
   await import('../server/utils/user-settings-storage-utils');
+const { clearAuthRateLimitStateForTesting } = await import('../server/utils/auth-rate-limit-utils');
+const { clearNativeLoginSweepStateForTesting } =
+  await import('../server/utils/native-login-handoff');
 
 const sessionSecret = 'native-test-app-secret-at-least-32-characters';
 const origin = 'https://gitpulse.test';
@@ -59,12 +62,16 @@ beforeEach(async () => {
     return session.data;
   }) as typeof setUserSession;
   clearCachedUserSettingsStorageAdapterForTesting();
+  clearAuthRateLimitStateForTesting();
+  clearNativeLoginSweepStateForTesting();
   handle = await createNativeLoginTestHandler();
 });
 
 afterEach(async () => {
   Object.assign(globalThis, original);
   clearCachedUserSettingsStorageAdapterForTesting();
+  clearAuthRateLimitStateForTesting();
+  clearNativeLoginSweepStateForTesting();
   if (originalBase === undefined) delete process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE;
   else process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = originalBase;
   if (originalDriver === undefined) delete process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER;
@@ -493,3 +500,71 @@ test('two Nitro workers sharing filesystem storage cannot redeem case variants o
     await Promise.all(workers.map((worker) => worker.exited));
   }
 }, 15_000);
+
+test('POST /auth/native/create enforces per-IP rate limit and does not write storage when blocked', async () => {
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  for (let i = 0; i < 10; i++) {
+    const response = await request('/auth/native/create', { challenge, origin });
+    expect(response.status).toBe(200);
+  }
+
+  const usersDir = join(directory, 'collections', 'native-login-handoff', 'users');
+  const beforeCount = (await readdir(usersDir)).length;
+
+  const blocked = await request('/auth/native/create', { challenge, origin });
+  expect(blocked.status).toBe(429);
+  expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
+  expect((await readdir(usersDir)).length).toBe(beforeCount);
+});
+
+test('fs lazy sweep removes transactions past tombstone grace and stale lock files while keeping active ones', async () => {
+  const clock = spyOn(Date, 'now');
+  const start = 1_700_000_000_000;
+  clock.mockReturnValue(start);
+
+  try {
+    const expiredOld = await createAttempt();
+    const lockDir = join(directory, '.native-login-locks');
+    await mkdir(lockDir, { recursive: true });
+    const staleLockPath = join(lockDir, 'stale.lock');
+    await writeFile(staleLockPath, '');
+    const staleDate = new Date(start - 11 * 60 * 1000);
+    await utimes(staleLockPath, staleDate, staleDate);
+
+    // Advance past 10m lifetime + 5m tombstone grace (16m total)
+    clock.mockReturnValue(start + 16 * 60 * 1000);
+    const fresh = await createAttempt();
+
+    const usersDir = join(directory, 'collections', 'native-login-handoff', 'users');
+    const remainingFiles = await readdir(usersDir);
+    expect(remainingFiles).not.toContain(encodeURIComponent(expiredOld.id.toLowerCase()));
+    expect(remainingFiles).toContain(encodeURIComponent(fresh.id.toLowerCase()));
+
+    const remainingLocks = await readdir(lockDir);
+    expect(remainingLocks).not.toContain('stale.lock');
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('unexpired status polling stays read-only and does not rewrite the transaction file', async () => {
+  const attempt = await createAttempt();
+  const filePath = join(
+    directory,
+    'collections',
+    'native-login-handoff',
+    'users',
+    encodeURIComponent(attempt.id.toLowerCase())
+  );
+  const past = new Date(Date.now() - 10_000);
+  await utimes(filePath, past, past);
+  const beforeMtime = (await stat(filePath)).mtimeMs;
+
+  const response = await request(`/auth/native/status?id=${attempt.id}`, undefined, undefined, {
+    'x-native-verifier': verifier,
+    'x-native-origin': origin,
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ status: 'pending' });
+  expect((await stat(filePath)).mtimeMs).toBe(beforeMtime);
+});

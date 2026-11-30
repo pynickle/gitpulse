@@ -93,7 +93,8 @@
     "rememberDevice": "记住此设备",
     "unlock": "解锁",
     "unlocking": "解锁中...",
-    "invalidPassword": "密码无效，请重试。"
+    "invalidPassword": "密码无效，请重试。",
+    "rateLimited": "尝试次数过多，请稍后再试。"
   },
   "nativeLogin": {
     "pageTitle": "应用登录",

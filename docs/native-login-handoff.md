@@ -59,25 +59,36 @@ a WebView, a central callback service, or another session authority.
 
 ## Transactions and deployment
 
-Transactions expire after ten minutes. They use the existing configured storage
-adapter in the separate `native-login-handoff` collection, isolated from account
-settings. The browser proof is hashed. Approved grants are authenticated-encrypted
-with a key derived from the session encryption secret, and their decrypted payload
-is validated against the grant schema on redemption before it can become a session
+Transactions expire after ten minutes and keep a bounded five-minute tombstone
+grace window (15 minutes maximum retention) so late polls and replay attempts
+still observe `410` / `409` status semantics without accumulating unbounded
+records. They use the existing configured storage adapter in the separate
+`native-login-handoff` collection, isolated from account settings. The browser
+proof is hashed. Approved grants are authenticated-encrypted with a key derived
+from the session encryption secret, and their decrypted payload is validated
+against the grant schema on redemption before it can become a session
 (`server/utils/native-login-grant-utils.ts`); a payload that fails validation
-fails closed with no session written. Consumption, cancellation,
-and observed expiry remove the grant. Keep storage access restricted as for
-existing server sessions. Transaction records remain as tombstones; storage
-maintenance may remove records older than their expiry. No long-term credential
-is retained in the native pending-attempt state.
+fails closed with no session written. Consumption, cancellation, and observed
+expiry remove the grant immediately. Unexpired `GET /auth/native/status` polls
+stay read-only and do not rewrite storage. Keep storage
+access restricted as for existing server sessions. No long-term credential is
+retained in the native pending-attempt state.
+
+`POST /auth/native/create` is rate-limited per IP and globally to bound
+anonymous transaction creation. Redis and Upstash writes attach native
+millisecond TTLs (`PX`) so expired transactions and tombstones are evicted
+automatically. Filesystem deployments run a throttled lazy sweep during
+transaction creation to remove records past the tombstone grace window as well
+as stale `.native-login-locks/*.lock` files older than the ten-minute
+transaction lifetime.
 
 Redis/Upstash use the existing distributed commit fencing. Filesystem deployments
 also acquire an exclusive file lock for each transaction, so workers sharing one
 filesystem cannot both redeem a grant. If a worker crashes holding a lock, that
-attempt fails closed: start a new attempt. Old lock files may be removed after
-the transaction's ten-minute lifetime. Multiple hosts must share an appropriate
-storage authority; use Redis or Upstash for deployments without shared local
-storage. A stable session encryption key is required across workers/restarts.
+attempt fails closed: start a new attempt. Multiple hosts must share an
+appropriate storage authority; use Redis or Upstash for deployments without
+shared local storage. A stable session encryption key is required across
+workers/restarts.
 
 ## Verification
 

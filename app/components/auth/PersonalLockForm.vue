@@ -97,8 +97,10 @@ const handleUnlock = async () => {
 
     await fetchUserSession();
     await continueToReturnTarget();
-  } catch {
-    error.value = t('auth.invalidPassword');
+  } catch (unlockError) {
+    error.value = isRateLimitedError(unlockError)
+      ? t('auth.rateLimited')
+      : t('auth.invalidPassword');
   } finally {
     submitting.value = false;
   }

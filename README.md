@@ -42,7 +42,7 @@ The [Flutter app](flutter/README.md) keeps the Release Timeline on your phone. F
 
 ### 🔑 Does GitPulse store my token?
 
-No. Your token is kept in an encrypted server-side session cookie – it is never written to a database or stored on the server.
+No. Your token is kept in an encrypted server-side session cookie and is not written to a database. The only exception is during the Flutter app's browser sign-in (Native Login Handoff), where the approved grant is briefly staged in server storage as AES-256-GCM ciphertext for up to 10 minutes and cleared upon redemption, cancellation, or expiry.
 
 ---
 

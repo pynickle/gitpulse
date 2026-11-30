@@ -93,7 +93,8 @@
     "rememberDevice": "Remember this device",
     "unlock": "Unlock",
     "unlocking": "Unlocking...",
-    "invalidPassword": "Invalid password. Please try again."
+    "invalidPassword": "Invalid password. Please try again.",
+    "rateLimited": "Too many attempts. Please try again later."
   },
   "nativeLogin": {
     "pageTitle": "App sign-in",

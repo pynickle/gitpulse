@@ -154,6 +154,11 @@ const handlePatSubmit = async () => {
     await fetchUserSession();
     await continueToReturnTarget();
   } catch (error) {
+    if (isRateLimitedError(error)) {
+      tokenError.value = t('auth.rateLimited');
+      return;
+    }
+
     const statusMessage = getTokenLoginErrorMessage(error);
 
     tokenError.value =
