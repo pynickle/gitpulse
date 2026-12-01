@@ -1489,4 +1489,22 @@ describe('Detail Overlays, PR Review, Timeline, and Releases styles (#205)', () 
       expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
     }
   });
+
+  test('milestone SFCs compile cleanly with ADR 0049 hover gating', () => {
+    const milestoneSfcs = [
+      'pages/dashboard/milestones.vue',
+      'components/dashboard/milestones/MilestoneDetailView.vue',
+      'components/dashboard/milestones/MilestoneFormModal.vue',
+      'components/dashboard/milestones/MilestoneListCard.vue',
+      'components/dashboard/milestones/MilestoneProgressBar.vue',
+      'components/dashboard/detail/DetailMilestone.vue',
+      'components/dashboard/detail/RepoIssuePrSearchBar.vue',
+      'components/dashboard/ConfirmModal.vue',
+    ];
+
+    for (const sfc of milestoneSfcs) {
+      const root = compileSfcStyles(sfc);
+      expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
+    }
+  });
 });

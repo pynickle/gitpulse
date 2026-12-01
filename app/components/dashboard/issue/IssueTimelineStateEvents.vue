@@ -84,14 +84,16 @@
         ? 'added this issue to milestone'
         : 'removed this issue from milestone'
     }}
-    <a
-      :href="`https://github.com/${repoOwner}/${repoName}/milestone/${item.milestoneTitle}`"
-      target="_blank"
-      rel="noopener"
+    <NuxtLinkLocale
+      v-if="activeMilestoneRoute"
+      :to="activeMilestoneRoute"
       class="gp-tag gp-tag--activity gp-tag--primary"
     >
       {{ item.milestoneTitle }}
-    </a>
+    </NuxtLinkLocale>
+    <span v-else class="gp-tag gp-tag--activity gp-tag--primary">
+      {{ item.milestoneTitle }}
+    </span>
   </template>
 
   <template v-else-if="item.eventType === 'locked' || item.eventType === 'unlocked'">
@@ -289,6 +291,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import ProjectTag from '~/components/dashboard/timeline/ProjectTag.vue';
 import GitHubProfileLink from '~/components/ui/GitHubProfileLink.vue';
 import type { ProcessedIssueTimelineItem } from '~/composables/useIssueTimelineEvents';
@@ -300,13 +303,25 @@ import {
 import type { TimelineStateChange } from '~/composables/usePRTimelineEvents';
 import { getTextColorFromBackground } from '~/utils/getTextColorFromBackground';
 
-const { item } = defineProps<{
+const {
+  item,
+  repoOwner,
+  repoName,
+  activeMilestone = null,
+} = defineProps<{
   item: ProcessedIssueTimelineItem;
   repoOwner: string;
   repoName: string;
+  activeMilestone?: ActiveMilestoneRef | null;
 }>();
 
 const { t } = useI18n();
+
+const activeMilestoneRoute = computed(() =>
+  activeMilestone
+    ? resolveActiveMilestoneRoute(repoOwner, repoName, item.milestoneTitle, activeMilestone)
+    : null
+);
 const assigneeChanges = computed(() => item.assigneeChanges ?? []);
 const labelChanges = computed(() => item.labelChanges ?? []);
 const assigneeLabel = computed(() => item.assignee?.login || item.assignee?.name || '');

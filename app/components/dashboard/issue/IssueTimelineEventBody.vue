@@ -24,6 +24,7 @@
       :item="item"
       :repo-owner="repoOwner"
       :repo-name="repoName"
+      :active-milestone="activeMilestone"
     />
 
     <TimelineUnavailableEvent
@@ -50,6 +51,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import IssueTimelineReferenceEvents from '~/components/dashboard/issue/IssueTimelineReferenceEvents.vue';
 import IssueTimelineStateEvents from '~/components/dashboard/issue/IssueTimelineStateEvents.vue';
 import TimelineUnavailableEvent from '~/components/dashboard/timeline/TimelineUnavailableEvent.vue';
@@ -57,10 +59,15 @@ import GitHubProfileLink from '~/components/ui/GitHubProfileLink.vue';
 import { type ProcessedIssueTimelineItem } from '~/composables/useIssueTimelineEvents';
 import { formatDurationFromNow } from '~/utils/formatDurationFromNow';
 
-const { item, grouped = false } = defineProps<{
+const {
+  item,
+  grouped = false,
+  activeMilestone = null,
+} = defineProps<{
   item: ProcessedIssueTimelineItem;
   repoOwner: string;
   repoName: string;
+  activeMilestone?: ActiveMilestoneRef | null;
   grouped?: boolean;
 }>();
 

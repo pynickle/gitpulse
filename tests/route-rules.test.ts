@@ -45,6 +45,8 @@ const PATH_CASES: PathCase[] = [
   { path: '/zh-cn/dashboard', appLayout: 'dashboard', prerender: undefined },
   { path: '/dashboard/settings', appLayout: 'dashboard', prerender: undefined },
   { path: '/zh-cn/dashboard/settings', appLayout: 'dashboard', prerender: undefined },
+  { path: '/dashboard/milestones', appLayout: 'dashboard', prerender: undefined },
+  { path: '/zh-cn/dashboard/milestones', appLayout: 'dashboard', prerender: undefined },
   // No rule, so no layout: an unmatched path renders the error page, and a
   // non-locale prefix never inherits a locale-prefixed rule.
   { path: '/foo', appLayout: undefined, prerender: undefined },

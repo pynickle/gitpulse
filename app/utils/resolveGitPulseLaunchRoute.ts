@@ -1,5 +1,9 @@
 import type { LocationQueryRaw } from 'vue-router';
 
+import {
+  parseMilestoneRouteState,
+  parsePositiveMilestoneNumber,
+} from './dashboardUrlNavigationUtils';
 import { isGitHubWebHost } from './githubUrlUtils';
 
 const GITHUB_PACKAGE_TYPES = new Set(['npm', 'maven', 'rubygems', 'docker', 'nuget', 'container']);
@@ -176,6 +180,25 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
 
   if (route === 'releases' && routeSegments.length === 0) {
     return { type: 'releases-list', data: { owner, repo } };
+  }
+
+  if (route === 'milestones' && routeSegments.length === 0) {
+    const state = parseMilestoneRouteState(url.searchParams.get('state'));
+    return {
+      type: 'milestones-list',
+      data: { owner, repo, ...(state ? { state } : {}) },
+    };
+  }
+
+  if (route === 'milestone' && routeSegments.length === 1) {
+    const number = parsePositiveMilestoneNumber(routeSegments[0]);
+    if (number === null) return null;
+
+    const state = url.searchParams.get('closed') === '1' ? 'closed' : undefined;
+    return {
+      type: 'milestone-detail',
+      data: { owner, repo, number, ...(state ? { state } : {}) },
+    };
   }
 
   if (route === 'graphs' && routeSegments.length === 1 && routeSegments[0] === 'contributors') {

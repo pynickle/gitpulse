@@ -18,6 +18,7 @@ import {
   InfoIcon,
   LayoutGridIcon,
   LoaderCircleIcon,
+  MilestoneIcon,
   StarIcon,
   TagIcon,
   XIcon,
@@ -158,6 +159,7 @@ const copy = computed(() => ({
   language: t('repoDetail.language'),
   languages: t('repoDetail.languages'),
   license: t('repoDetail.license'),
+  milestones: t('repoDetail.milestones'),
   noDescription: t('repoDetail.noDescription'),
   notWatching: t('repoDetail.notWatching'),
   private: t('repoDetail.private'),
@@ -488,6 +490,13 @@ const aboutItems = computed(() => {
     }),
   });
 
+  items.push({
+    label: copy.value.milestones,
+    value: t('milestonesPage.viewMilestones'),
+    icon: MilestoneIcon,
+    to: milestonesRoute.value ?? undefined,
+  });
+
   // Only public wikis are readable: there is no wiki REST API, so the wiki
   // page scrapes the public wiki HTML and raw wiki host.
   if (repository.has_wiki && !repository.private) {
@@ -525,6 +534,15 @@ const aboutItems = computed(() => {
   });
 
   return items;
+});
+
+const milestonesRoute = computed(() => {
+  if (!owner || !repo) return null;
+  const resolved = resolveNavigationEntryRoute({
+    type: 'milestones-list',
+    data: { owner, repo },
+  });
+  return localePath({ path: resolved.path, query: resolved.query });
 });
 
 const stats = computed(() => [
@@ -1009,6 +1027,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                 :sort-overridden="listSortOverridden"
                 :loading="listLoading"
                 :total-count="listPagination.totalCount"
+                :milestones-to="milestonesRoute"
                 @submit="submitListQuery"
                 @clear="clearListQuery"
                 @update:sort="selectListSort"

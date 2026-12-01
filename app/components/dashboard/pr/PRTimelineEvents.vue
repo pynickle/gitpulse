@@ -59,6 +59,7 @@
             :item="item"
             :repo-owner="repoOwner"
             :repo-name="repoName"
+            :active-milestone="activeMilestone"
             @switch-issue="handleSwitchIssue"
             @switch-pull-request="handleSwitchPullRequest"
             @open-stack="openStack"
@@ -84,6 +85,7 @@
                   grouped
                   :repo-owner="repoOwner"
                   :repo-name="repoName"
+                  :active-milestone="activeMilestone"
                   @switch-issue="handleSwitchIssue"
                   @switch-pull-request="handleSwitchPullRequest"
                 />
@@ -97,6 +99,7 @@
               :item="item"
               :repo-owner="repoOwner"
               :repo-name="repoName"
+              :active-milestone="activeMilestone"
               @switch-issue="handleSwitchIssue"
               @switch-pull-request="handleSwitchPullRequest"
               @open-stack="openStack"
@@ -147,6 +150,7 @@ import { GitBranchIcon } from '@lucide/vue';
 import { shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import type { PullRequestStack } from '#shared/types/pulls';
 import PRStackDetail from '~/components/dashboard/pr/PRStackDetail.vue';
 import PRTimelineCommentCard from '~/components/dashboard/pr/PRTimelineCommentCard.vue';
@@ -167,6 +171,7 @@ const {
   repoName,
   pullNumber,
   stack = null,
+  activeMilestone = null,
 } = defineProps<{
   timeline: PRTimelineItem[];
   loading: boolean;
@@ -174,6 +179,7 @@ const {
   repoName: string;
   pullNumber: number;
   stack?: PullRequestStack | null;
+  activeMilestone?: ActiveMilestoneRef | null;
   hasNextPage?: boolean;
   loadingMore?: boolean;
   resolvingReviewThreadId?: string | null;

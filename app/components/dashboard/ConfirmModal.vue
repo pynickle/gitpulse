@@ -24,7 +24,7 @@
           </div>
 
           <ScrollArea
-            v-if="error || loadingLabel || options.length > 0 || emptyMessage"
+            v-if="error || description || loadingLabel || options.length > 0 || emptyMessage"
             class="label-editor-content"
           >
             <div v-if="error" class="label-editor-error">
@@ -38,6 +38,8 @@
                 <XIcon :size="12" />
               </button>
             </div>
+
+            <p v-if="description" class="confirm-modal-description">{{ description }}</p>
 
             <div v-if="loadingLabel" class="label-editor-loading">
               <LoaderCircleIcon class="spin-animation" :size="18" />
@@ -73,12 +75,16 @@
           </ScrollArea>
 
           <div class="label-editor-footer">
+            <div v-if="$slots['footer-start']" class="confirm-modal-footer-start">
+              <slot name="footer-start" />
+            </div>
             <button type="button" class="label-btn-cancel" :disabled="saving" @click="close">
               {{ cancelLabel }}
             </button>
             <button
               type="button"
               class="label-btn-save"
+              :class="{ 'confirm-modal-btn-danger': danger }"
               :disabled="!!loadingLabel || saving || confirmDisabled"
               @click="$emit('confirm')"
             >
@@ -102,13 +108,16 @@ const {
   isVisible,
   saving,
   options = [],
+  danger = false,
 } = defineProps<{
   isVisible: boolean;
   title: string;
+  description?: string;
   options?: { value: string; label: string; description?: string | null; color?: string }[];
   cancelLabel: string;
   confirmLabel: string;
   confirmDisabled?: boolean;
+  danger?: boolean;
   saving: boolean;
   loadingLabel?: string;
   emptyMessage?: string;
@@ -137,5 +146,34 @@ const { handleKeydown } = useModalLifecycle({
 </script>
 
 <style scoped lang="scss">
+@use '~/assets/scss/pointer' as *;
 @use '~/assets/scss/modal-shell';
+
+.confirm-modal-description {
+  margin: 4px 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gitpulse-text-muted);
+}
+
+.confirm-modal-footer-start {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+}
+
+.confirm-modal-btn-danger {
+  background: var(--gitpulse-danger);
+
+  @include hover-only {
+    &:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--gitpulse-danger) 85%, #000);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--gitpulse-danger) 25%, transparent);
+    }
+  }
+
+  &:active:not(:disabled) {
+    background: color-mix(in srgb, var(--gitpulse-danger) 80%, #000);
+  }
+}
 </style>

@@ -52,6 +52,8 @@ export interface DashboardNavigationEntry {
     | 'releases-list'
     | 'branches-list'
     | 'contributors-list'
+    | 'milestones-list'
+    | 'milestone-detail'
     | 'repository'
     | 'notification'
     | 'file'
@@ -91,6 +93,8 @@ export interface DashboardNavigationEntry {
      * Only meaningful for `section: 'issues' | 'pulls'`.
      */
     repoQuery?: string;
+    /** Non-default state filter (`closed` | `all`) for milestones list/detail routes. */
+    state?: MilestoneRouteState;
     releaseRef?: ReleaseDashboardRef;
     user?: string;
     packageType?: string;
@@ -122,6 +126,30 @@ const REPO_DETAIL_LIST_SORTS = new Set<string>([
   'comments-desc',
   'reactions-desc',
 ]);
+
+/** Non-default state filter serialized in `/dashboard/milestones` URLs (`open` is omitted). */
+export type MilestoneRouteState = 'closed' | 'all';
+
+const MILESTONE_ROUTE_STATES = new Set<string>(['closed', 'all']);
+
+/** Parse `state` for milestones list/detail; `open` / missing / invalid yield `undefined`. */
+export function parseMilestoneRouteState(value: unknown): MilestoneRouteState | undefined {
+  const raw = getQueryParamValue(value)?.trim();
+  if (!raw || raw === 'open' || !MILESTONE_ROUTE_STATES.has(raw)) {
+    return undefined;
+  }
+  return raw as MilestoneRouteState;
+}
+
+/** Parse a milestone number strictly as a positive safe integer; returns `null` otherwise. */
+export function parsePositiveMilestoneNumber(value: unknown): number | null {
+  const raw = getQueryParamValue(value)?.trim();
+  if (!raw || !/^\d+$/.test(raw)) {
+    return null;
+  }
+  const number = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(number) && number >= 1 ? number : null;
+}
 
 /** Parse `section` for repository detail; default Files panel yields `undefined`. */
 export function parseRepoDetailSection(value: unknown): RepoDetailSection | undefined {
@@ -459,6 +487,34 @@ export function buildChildPageRouteFromNavigationEntry(
     return {
       path: '/dashboard/contributors',
       query: { repo: serializeDashboardRepoTarget(data.owner, data.repo) },
+    };
+  }
+
+  if (entry.type === 'milestones-list' && data?.owner && data.repo) {
+    return {
+      path: '/dashboard/milestones',
+      query: {
+        repo: serializeDashboardRepoTarget(data.owner, data.repo),
+        ...(data.state ? { state: data.state } : {}),
+      },
+    };
+  }
+
+  if (
+    entry.type === 'milestone-detail' &&
+    data?.owner &&
+    data.repo &&
+    typeof data.number === 'number' &&
+    Number.isSafeInteger(data.number) &&
+    data.number >= 1
+  ) {
+    return {
+      path: '/dashboard/milestones',
+      query: {
+        repo: serializeDashboardRepoTarget(data.owner, data.repo),
+        milestone: String(data.number),
+        ...(data.state ? { state: data.state } : {}),
+      },
     };
   }
 

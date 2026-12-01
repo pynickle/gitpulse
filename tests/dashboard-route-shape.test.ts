@@ -18,6 +18,11 @@ describe('a dashboard child page that identifies its target is admissible', () =
     ['/dashboard/branches', { repo: 'octo/repo' }],
     ['/dashboard/releases', { repo: 'octo/repo' }],
     ['/dashboard/contributors', { repo: 'octo/repo' }],
+    ['/dashboard/milestones', { repo: 'octo/repo' }],
+    ['/dashboard/milestones', { repo: 'octo/repo', state: 'closed' }],
+    ['/dashboard/milestones', { repo: 'octo/repo', milestone: '4' }],
+    ['/dashboard/milestones', { repo: 'octo/repo', milestone: '4', state: 'all' }],
+    ['/zh-cn/dashboard/milestones', { repo: 'octo/repo', milestone: '12' }],
     ['/dashboard/package', { user: 'octo', type: 'npm', name: 'pkg' }],
     ['/zh-cn/dashboard/wiki', { repo: 'octo/repo' }],
     ['/dashboard/wiki/', { repo: 'octo/repo' }],
@@ -52,6 +57,7 @@ describe('a dashboard child page that identifies nothing is not admissible', () 
       '/dashboard/branches',
       '/dashboard/releases',
       '/dashboard/contributors',
+      '/dashboard/milestones',
     ]) {
       expect(isAdmissible(path)).toBe(false);
     }
@@ -60,6 +66,20 @@ describe('a dashboard child page that identifies nothing is not admissible', () 
   test('an unparseable ?repo= counts as no target', () => {
     expect(isAdmissible('/dashboard/wiki', { repo: 'not-a-repository' })).toBe(false);
     expect(isAdmissible('/dashboard/branches', { repo: '' })).toBe(false);
+    expect(isAdmissible('/dashboard/milestones', { repo: 'not-a-repository' })).toBe(false);
+  });
+
+  test('a milestones page rejects invalid ?milestone= values', () => {
+    expect(isAdmissible('/dashboard/milestones', { repo: 'octo/repo', milestone: '0' })).toBe(
+      false
+    );
+    expect(isAdmissible('/dashboard/milestones', { repo: 'octo/repo', milestone: '-3' })).toBe(
+      false
+    );
+    expect(isAdmissible('/dashboard/milestones', { repo: 'octo/repo', milestone: 'v1' })).toBe(
+      false
+    );
+    expect(isAdmissible('/dashboard/milestones', { repo: 'octo/repo', milestone: '' })).toBe(false);
   });
 
   test('a package page needs user, type and name', () => {
@@ -95,6 +115,10 @@ describe('every route the app builds for a child page is admissible', () => {
     { type: 'branches-list', data: { owner: 'octo', repo: 'repo' } },
     { type: 'releases-list', data: { owner: 'octo', repo: 'repo' } },
     { type: 'contributors-list', data: { owner: 'octo', repo: 'repo' } },
+    { type: 'milestones-list', data: { owner: 'octo', repo: 'repo' } },
+    { type: 'milestones-list', data: { owner: 'octo', repo: 'repo', state: 'closed' } },
+    { type: 'milestone-detail', data: { owner: 'octo', repo: 'repo', number: 4 } },
+    { type: 'milestone-detail', data: { owner: 'octo', repo: 'repo', number: 4, state: 'all' } },
     {
       type: 'package',
       data: { user: 'octo', packageType: 'npm', packageName: 'pkg', packageOrganization: true },

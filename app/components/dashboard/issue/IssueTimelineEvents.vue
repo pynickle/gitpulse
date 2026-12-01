@@ -57,6 +57,7 @@
                   grouped
                   :repo-owner="repoOwner"
                   :repo-name="repoName"
+                  :active-milestone="activeMilestone"
                   @switch-issue="switchToIssue"
                   @switch-pull-request="switchToPullRequest"
                 />
@@ -70,6 +71,7 @@
               :item="item"
               :repo-owner="repoOwner"
               :repo-name="repoName"
+              :active-milestone="activeMilestone"
               @switch-issue="switchToIssue"
               @switch-pull-request="switchToPullRequest"
             />
@@ -111,6 +113,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import IssueTimelineCommitCard from '~/components/dashboard/issue/IssueTimelineCommitCard.vue';
 import IssueTimelineEventBody from '~/components/dashboard/issue/IssueTimelineEventBody.vue';
 import IssueTimelineReferencedEventCard from '~/components/dashboard/issue/IssueTimelineReferencedEventCard.vue';
@@ -127,12 +130,19 @@ import {
 
 const { t } = useI18n();
 
-const { timeline, repoOwner, repoName, issueNumber } = defineProps<{
+const {
+  timeline,
+  repoOwner,
+  repoName,
+  issueNumber,
+  activeMilestone = null,
+} = defineProps<{
   timeline: IssueTimelineItem[];
   loading: boolean;
   repoOwner: string;
   repoName: string;
   issueNumber: number;
+  activeMilestone?: ActiveMilestoneRef | null;
   hasNextPage?: boolean;
   loadingMore?: boolean;
 }>();

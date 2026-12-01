@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDownIcon, CornerDownLeftIcon, SearchIcon, XIcon } from '@lucide/vue';
+import { ArrowUpDownIcon, CornerDownLeftIcon, MilestoneIcon, SearchIcon, XIcon } from '@lucide/vue';
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 
 import FilterDropdown, { type FilterItem } from '~/components/ui/FilterDropdown.vue';
@@ -18,6 +18,7 @@ const {
   sortOverridden = false,
   loading = false,
   totalCount = null,
+  milestonesTo = null,
 } = defineProps<{
   kind: RepoIssuePrKind;
   query: string;
@@ -25,6 +26,7 @@ const {
   sortOverridden?: boolean;
   loading?: boolean;
   totalCount?: number | null;
+  milestonesTo?: string | Record<string, unknown> | null;
 }>();
 
 const emit = defineEmits<{
@@ -181,23 +183,36 @@ const handleSortSelect = (value: string) => {
         </button>
       </form>
 
-      <div
-        class="repo-issue-pr-search__sort"
-        :class="{
-          'repo-issue-pr-search__sort--active': isNonDefaultSort,
-          'repo-issue-pr-search__sort--overridden': sortOverridden,
-        }"
-      >
-        <FilterDropdown
-          :model-value="sortDropdownValue"
-          :options="sortOptions"
-          :placeholder="t('repoDetail.sortLabel')"
-          :placeholder-icon="ArrowUpDownIcon"
-          :aria-label="t('repoDetail.sortLabel')"
-          :content-width="true"
-          :disabled="loading"
-          @update:model-value="handleSortSelect"
-        />
+      <div class="repo-issue-pr-search__controls">
+        <div
+          class="repo-issue-pr-search__sort"
+          :class="{
+            'repo-issue-pr-search__sort--active': isNonDefaultSort,
+            'repo-issue-pr-search__sort--overridden': sortOverridden,
+          }"
+        >
+          <FilterDropdown
+            :model-value="sortDropdownValue"
+            :options="sortOptions"
+            :placeholder="t('repoDetail.sortLabel')"
+            :placeholder-icon="ArrowUpDownIcon"
+            :aria-label="t('repoDetail.sortLabel')"
+            :content-width="true"
+            :disabled="loading"
+            @update:model-value="handleSortSelect"
+          />
+        </div>
+
+        <NuxtLink
+          v-if="milestonesTo"
+          :to="milestonesTo"
+          data-testid="repo-milestones-entry"
+          class="repo-issue-pr-search__milestones"
+          :title="t('repoDetail.milestones')"
+        >
+          <MilestoneIcon :size="14" aria-hidden="true" />
+          <span>{{ t('repoDetail.milestones') }}</span>
+        </NuxtLink>
       </div>
     </div>
 
@@ -222,8 +237,50 @@ const handleSortSelect = (value: string) => {
 .repo-issue-pr-search__row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.5rem;
   min-width: 0;
+}
+
+.repo-issue-pr-search__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+
+.repo-issue-pr-search__milestones {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.25rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--gitpulse-border);
+  border-radius: 8px;
+  background: var(--gitpulse-surface);
+  color: var(--gitpulse-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+
+  @include hover-only {
+    &:hover {
+      border-color: var(--gitpulse-border-strong);
+      background: var(--gitpulse-surface-hover);
+      color: var(--gitpulse-text-strong);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+    outline-offset: 1px;
+  }
 }
 
 .repo-issue-pr-search__form {
@@ -412,8 +469,13 @@ const handleSortSelect = (value: string) => {
 
 @media (max-width: 1024px) {
   .repo-issue-pr-search__form {
+    flex: 1 1 12rem;
     height: 2.5rem;
     padding: 0 0.25rem 0 0.625rem;
+  }
+
+  .repo-issue-pr-search__milestones {
+    height: 2.5rem;
   }
 
   .repo-issue-pr-search__count {

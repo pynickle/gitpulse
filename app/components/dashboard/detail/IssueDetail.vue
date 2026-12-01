@@ -49,6 +49,7 @@
             :repo-owner="resolvedRepoOwner"
             :repo-name="resolvedRepoName"
             :issue-number="currentIssue.number"
+            :active-milestone="activeMilestone"
             :has-next-page="hasNextTimelinePage"
             :loading-more="loadingMoreTimeline"
             @switch-issue="switchToIssue"
@@ -85,6 +86,14 @@
             @update:assignees="updateAssignees"
           />
 
+          <DetailMilestone
+            :milestone="currentIssue?.milestone ?? null"
+            :can-edit-milestone="canEditMilestone"
+            :number="currentIssue?.number || null"
+            :repo-info="repoInfo"
+            @update:milestone="updateMilestone"
+          />
+
           <IssueActions
             :is-locked="isLocked"
             :can-lock-issue="canLockIssue"
@@ -112,11 +121,13 @@ import { computed, ref, watch } from 'vue';
 import type { IssueAssigneeMutationResponse, IssueAssigneeUser } from '#shared/types/assignees';
 import type { IssueDetailPayload, IssueDuplicateTarget } from '#shared/types/issues';
 import type { RepositoryLabel } from '#shared/types/labels';
+import type { RepositoryMilestone } from '#shared/types/milestones';
 import type { DashboardNotification } from '#shared/types/notifications';
 import { resolveDetailSidebarMetadataCount } from '#shared/utils/detail-overlay-presentation';
 import { readSubIssueProgress, toSubIssueIdentity } from '#shared/utils/sub-issues';
 import DetailAssignees from '~/components/dashboard/detail/DetailAssignees.vue';
 import DetailLabels from '~/components/dashboard/detail/DetailLabels.vue';
+import DetailMilestone from '~/components/dashboard/detail/DetailMilestone.vue';
 import DetailSidebarColumn from '~/components/dashboard/detail/DetailSidebarColumn.vue';
 import IssueActions from '~/components/dashboard/issue/IssueActions.vue';
 import IssueHeader from '~/components/dashboard/issue/IssueHeader.vue';
@@ -234,6 +245,19 @@ const canEditAssignees = computed(() => {
   return repoPermissions.value.canEditAssignees;
 });
 
+const canEditMilestone = computed(() => {
+  return repoPermissions.value.canEditMilestone;
+});
+
+const activeMilestone = computed(() =>
+  currentIssue.value?.milestone
+    ? {
+        number: currentIssue.value.milestone.number,
+        title: currentIssue.value.milestone.title,
+      }
+    : null
+);
+
 const issueAssignees = computed<IssueAssigneeUser[]>(() => {
   if (Array.isArray(currentIssue.value?.assignees)) {
     return currentIssue.value.assignees;
@@ -262,6 +286,14 @@ const updateLabels = (labels: RepositoryLabel[]) => {
 
 const updateIssueType = (issueType: IssueDetailPayload['type']) => {
   currentIssue.value.type = issueType;
+};
+
+const updateMilestone = (milestone: RepositoryMilestone | null) => {
+  currentIssue.value = {
+    ...currentIssue.value,
+    milestone,
+  };
+  void fetchTimeline();
 };
 
 const updateAssignees = (assignees: IssueAssigneeUser[], issue?: IssueAssigneeMutationResponse) => {

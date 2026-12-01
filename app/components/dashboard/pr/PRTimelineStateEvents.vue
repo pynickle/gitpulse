@@ -228,7 +228,14 @@
         ? 'removed this PR from milestone'
         : 'added this PR to milestone'
     }}
-    <span class="gp-tag gp-tag--activity gp-tag--info pr-timeline-state__tag">{{
+    <NuxtLinkLocale
+      v-if="activeMilestoneRoute"
+      :to="activeMilestoneRoute"
+      class="gp-tag gp-tag--activity gp-tag--primary pr-timeline-state__tag"
+    >
+      {{ item.milestoneTitle }}
+    </NuxtLinkLocale>
+    <span v-else class="gp-tag gp-tag--activity gp-tag--info pr-timeline-state__tag">{{
       item.milestoneTitle
     }}</span>
   </template>
@@ -449,6 +456,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import GitHubProfileLink from '~/components/ui/GitHubProfileLink.vue';
 import {
   describeRequestedReviewer,
@@ -457,8 +465,16 @@ import {
 } from '~/composables/usePRTimelineEvents';
 import { getTextColorFromBackground } from '~/utils/getTextColorFromBackground';
 
-const { item } = defineProps<{
+const {
+  item,
+  repoOwner = '',
+  repoName = '',
+  activeMilestone = null,
+} = defineProps<{
   item: PRTimelineItem;
+  repoOwner?: string;
+  repoName?: string;
+  activeMilestone?: ActiveMilestoneRef | null;
 }>();
 
 const emit = defineEmits<{
@@ -466,6 +482,12 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+const activeMilestoneRoute = computed(() =>
+  activeMilestone
+    ? resolveActiveMilestoneRoute(repoOwner, repoName, item.milestoneTitle, activeMilestone)
+    : null
+);
 const reviewer = computed(() => describeRequestedReviewer(item.requestedReviewer));
 const assigneeChanges = computed(() => item.assigneeChanges ?? []);
 const labelChanges = computed(() => item.labelChanges ?? []);

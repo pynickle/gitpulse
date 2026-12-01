@@ -93,6 +93,7 @@
                 :repo-name="repoName"
                 :pull-number="currentPullRequest?.number || 0"
                 :stack="currentPullRequest?.stack ?? null"
+                :active-milestone="activeMilestone"
                 :has-next-page="hasNextTimelinePage"
                 :loading-more="loadingMoreTimeline"
                 :resolving-review-thread-id="resolvingReviewThreadId"
@@ -161,6 +162,14 @@
             :issue-number="currentPullRequest?.number || null"
             :repo-info="repoInfo"
             @update:assignees="updateAssignees"
+          />
+
+          <DetailMilestone
+            :milestone="currentPullRequest?.milestone ?? null"
+            :can-edit-milestone="canEditMilestone"
+            :number="currentPullRequest?.number || null"
+            :repo-info="repoInfo"
+            @update:milestone="updateMilestone"
           />
 
           <PRActions
@@ -239,6 +248,7 @@ import {
 
 import type { IssueAssigneeMutationResponse, IssueAssigneeUser } from '#shared/types/assignees';
 import type { RepositoryLabel } from '#shared/types/labels';
+import type { RepositoryMilestone } from '#shared/types/milestones';
 import type { DashboardNotification } from '#shared/types/notifications';
 import type { PullRequestDetailResponse, PullRequestDetailViewModel } from '#shared/types/pulls';
 import {
@@ -250,6 +260,7 @@ import { resolveDetailSidebarMetadataCount } from '#shared/utils/detail-overlay-
 import DashboardPagination from '~/components/dashboard/DashboardPagination.vue';
 import DetailAssignees from '~/components/dashboard/detail/DetailAssignees.vue';
 import DetailLabels from '~/components/dashboard/detail/DetailLabels.vue';
+import DetailMilestone from '~/components/dashboard/detail/DetailMilestone.vue';
 import DetailSidebarColumn from '~/components/dashboard/detail/DetailSidebarColumn.vue';
 import RepoCommitList from '~/components/dashboard/detail/RepoCommitList.vue';
 import PRActions from '~/components/dashboard/pr/PRActions.vue';
@@ -408,6 +419,17 @@ const repoInfo = computed(() => {
 const canEditLabels = computed(() => repoPermissions.value.canEditLabels);
 
 const canEditAssignees = computed(() => repoPermissions.value.canEditAssignees);
+
+const canEditMilestone = computed(() => repoPermissions.value.canEditMilestone);
+
+const activeMilestone = computed(() =>
+  currentPullRequest.value?.milestone
+    ? {
+        number: currentPullRequest.value.milestone.number,
+        title: currentPullRequest.value.milestone.title,
+      }
+    : null
+);
 
 const canRequestReviewers = computed(
   () =>
@@ -955,6 +977,12 @@ const updateLabels = (labels: RepositoryLabel[]) => {
   if (currentPullRequest.value) {
     currentPullRequest.value.labels = labels;
   }
+};
+
+const updateMilestone = (milestone: RepositoryMilestone | null) => {
+  if (!currentPullRequest.value) return;
+  currentPullRequest.value.milestone = milestone;
+  void fetchTimeline();
 };
 
 const updateAssignees = (assignees: IssueAssigneeUser[], issue?: IssueAssigneeMutationResponse) => {

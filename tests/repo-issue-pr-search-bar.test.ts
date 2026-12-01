@@ -69,6 +69,7 @@ const RepoIssuePrSearchBar = await compileVue(
     '@lucide/vue': {
       ArrowUpDownIcon: iconStub,
       CornerDownLeftIcon: iconStub,
+      MilestoneIcon: iconStub,
       SearchIcon: iconStub,
       XIcon: iconStub,
     },
@@ -323,6 +324,27 @@ describe('RepoIssuePrList empty search state', () => {
     await nextTick();
 
     expect(cleared).toBe(1);
+    view.unmount();
+  });
+
+  test('renders a milestones entry link next to sort controls when milestonesTo is provided', async () => {
+    const view = dom.mount(
+      defineComponent({
+        setup: () => () =>
+          h(RepoIssuePrSearchBar, {
+            kind: 'pulls',
+            query: '',
+            sort: 'updated-desc',
+            loading: false,
+            milestonesTo: '/dashboard/milestones?repo=acme/widgets',
+          }),
+      })
+    );
+    await nextTick();
+
+    const link = view.root.querySelector('[data-testid="repo-milestones-entry"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('repoDetail.milestones');
     view.unmount();
   });
 });

@@ -21,6 +21,9 @@
     <PRTimelineStateEvents
       v-else-if="item.eventType && stateEventTypes.has(item.eventType)"
       :item="item"
+      :repo-owner="repoOwner"
+      :repo-name="repoName"
+      :active-milestone="activeMilestone"
       @open-stack="emit('open-stack', $event)"
     />
 
@@ -48,6 +51,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import PRTimelineReferenceEvents from '~/components/dashboard/pr/PRTimelineReferenceEvents.vue';
 import PRTimelineStateEvents from '~/components/dashboard/pr/PRTimelineStateEvents.vue';
 import TimelineUnavailableEvent from '~/components/dashboard/timeline/TimelineUnavailableEvent.vue';
@@ -59,11 +63,13 @@ const {
   item,
   repoOwner,
   repoName,
+  activeMilestone = null,
   grouped = false,
 } = defineProps<{
   item: PRTimelineItem;
   repoOwner: string;
   repoName: string;
+  activeMilestone?: ActiveMilestoneRef | null;
   grouped?: boolean;
 }>();
 

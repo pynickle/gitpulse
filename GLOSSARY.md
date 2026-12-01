@@ -471,6 +471,14 @@ _Avoid_: watchers_count, Star Count
 **Language Share**:
 One language's percentage of a repository's bytes, as the repository Detail Sidebar lists it. A language whose share rounds to 0% is not listed; the listed shares still total 100%.
 
+**Repository Milestone List**:
+The milestones that belong to one repository, filtered by open or closed state, showing completion progress, due dates, and management actions for permitted readers.
+_Avoid_: milestones tab, milestone board
+
+**Milestone Detail**:
+The view of one repository milestone showing its completion progress, due date, description, and the unified list of issues and pull requests assigned to it.
+_Avoid_: milestone overlay, milestone issues page
+
 ## Detail Overlays
 
 **Detail Overlay**:
@@ -486,7 +494,7 @@ The persistent bar at the bottom of a narrow Detail Overlay that exposes primary
 _Avoid_: bottom nav, tab bar, Review Bottom Bar
 
 **Metadata Editor Modal**:
-The modal a Detail Sidebar card opens to change one metadata value of the subject — the labels card's editor or the issue type card's editor, which draw their shell (overlay, title, scrollable option list, Cancel/Save) from one stylesheet. The assignee card's picker is a different shell. The labels editor is one component serving both an issue and a pull request, because both attach labels through the same GitHub endpoint.
+The modal a **Detail Sidebar** card opens to change one metadata value of the subject — the labels card's editor, the issue type card's editor, or the milestone card's editor, which draw their shell (overlay, title, scrollable option list, Cancel/Save) from one stylesheet. The assignee card's picker is a different shell. The labels editor and the milestone editor each serve both an issue and a pull request from one component, because both attach labels and milestones through the same GitHub endpoint.
 _Avoid_: label editor when naming the shell, metadata dialog
 
 ## Release Follows
