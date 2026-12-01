@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A document takes no page zoom, and a flick is read under one finger
 
 A README or a release's notes is a reading surface drawn by the platform's browser engine (ADR 0028),

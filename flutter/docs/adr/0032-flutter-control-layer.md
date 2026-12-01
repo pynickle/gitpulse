@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The GitPulse client owns its control faces, and answers every press with the same contract
 
 Material is the client's runtime, not its design language (ADR 0031). The Foundation Layer now
@@ -40,78 +36,50 @@ eighth face of this decision and needs its own amendment.
 
 A replacement keeps the shape of the app's own surfaces rather than introducing a private geometry:
 the row, surface, pill and gutter tokens, the glyph measures, the one hairline and the one type
-table. Concretely:
+table. The measures, tones and shapes each face draws are stated in its own file — this record does
+not restate them, and a face that reads a literal instead of a token is the defect, not a reading of
+this page. What is decided here is the reasoning a reader would otherwise have to rediscover:
 
-- **The bar** is a surface standing on the page (`toneSurface`), told apart from it by one hairline
-  (`toneBorder`) and never by a shadow. It is a row of destinations, each inset by
-  `GitPulseSpace.rowInsetV` above and below, which makes it 67dp on a phone — taller than one
-  control, because a destination is a mark above its word. The selected destination is the only one
-  filled with the active step (`toneSurfaceActive`) and its mark and label are the Accent; the rest
-  are `toneTextMuted`. That is the same pairing ADR 0031 states for a selected row and a chosen
-  chip, so "where I am" needs no second colour and reads on both presentations. A screen reader
-  hears what Material's bar told it — the label, that it is a button, and whether it is selected —
-  from a `Semantics` node the bar now writes itself. The step itself is one block the bar draws and
-  moves between compartments rather than a fill a destination paints for itself; ADR 0034 owns that
-  block, its inset and the switch it animates.
-- **A button's label** is the type table's `labelMedium` row through `gitPulseTypeControlLabel`.
-  Emphasis comes from the tone a variant reads on, never from a larger size: filled reads
-  `toneOnAccent` on `toneAccent`, tonal reads the Accent on `toneAccentSoft`, outlined reads
-  `toneText` inside a `toneBorder` hairline, text reads the Accent with no shape at all. A disabled
-  control quiets to `toneTextSubtle` and keeps its place in the layout. The tap target is
-  `GitPulseHeight.compact` at its floor; an icon action is a `GitPulseHeight.standard` square, which
-  is the target Material's `IconButton` gave it, and the control owns its mark's tone and measure.
-  That face has three standings and knows all of them: on the page (the platform's square, a quiet
-  mark), inside a control (`dimension: GitPulseHeight.compact` for a field's clear mark, so the mark
-  never grows the field it sits in), and floating over content (`floating: true`, a shell-toned disc
-  inside one hairline — the app raises a surface with a boundary, never with a shadow).
-- **A control owns its mark's tone, and one status may overrule it.** The rule is the control's,
-  not the caller's: an `icon` handed to a button takes the variant's ink, so a button reads as one
-  control in whichever standing it is drawn. A caller may name a tone in exactly one situation, and
-  `GitPulseButton.statusMarkTone` exists for no other: when the mark **is** the status the action
-  reports rather than a picture of what it does, and no line of text carries that status — a Follow
-  set the app could not read or save, reported by the manage action's mark; a clear that landed,
-  reported by the check that stands in its bin's place. That argument takes a status tone
-  (`toneDanger`, `toneSuccess`) and never the Accent, which means the app is acting; a disabled
-  action quiets its mark with the rest of itself. Every ordinary action — a retry, a filter, a
-  share, a follow, a close — passes nothing. An icon action has the same rule in its own shape: its
-  mark is quiet on the page and floats in `toneText` on its own surface, and the two states it can
-  _be_ are `emphasized` (this is already applied) and `selected` (this is a mode the reader turned
-  on, which the control announces to a screen reader as selected rather than leaving a surface to
-  paint one half of the statement and forget the other).
-- **The switch** is a `gitPulseSwitchTrack` (52 × 32) pill inside a `GitPulseHeight.standard` target.
-  Off is the palette's active step (`toneSurfaceActive`) framed by one `toneBorderStrong` hairline,
-  under a `toneTextSubtle` thumb; on is the Accent with the thumb in `toneOnAccent`. The thumb crosses
-  the track over `gitPulseToggleTurn` and the two tones cross with it, and a disabled switch holds its
-  shape in `toneSurfaceMuted` and `toneTextSubtle`. It stands where Material's switch stood, so the
-  panel's row keeps its height.
-- **The checkbox** is a `GitPulseIconSize.inControl` (18dp) box at `GitPulseRadius.bar`: a
-  `toneBorderStrong` hairline with no fill while it is clear, the Accent with a `toneOnAccent` mark
-  while it is chosen, and the dash of the same mark when a tristate value is mixed. The mark is a
-  drawn path that fills in over `gitPulseToggleTurn`, not a Material glyph. `dimension` is the square it
-  answers a finger in; a box drawn at the end of a row takes the row's own remaining square (the
-  Timeline's Filter Panel passes `GitPulseHeight.rowMin` less its two insets), because there the row —
-  not the box — is the target, and the row keeps the rhythm it already had.
-- **The two indicators** are drawn, not skinned: three quarters of a circle in the Accent, turning
-  once every `gitPulseProgressTurn`, at a glyph's measure (20dp inline) or at the page state's
-  measure (32dp, the size a message view leads with). A Material spinner the theme cannot reach is a
-  spinner a Flutter upgrade can redraw — the M3 indicator has already changed shape once — so the
-  face is the app's own and only the animation stays the framework's.
-- **The dialog** is one function, the way `showGitPulseSheet` already owns every sheet: the route,
-  the barrier, the scrim, the surface tone, the shape, the measure, the space it is placed in and the
-  Escape key are decided in one place, and a body (`GitPulseDialog`) decides only its title, content
-  and actions. The surface is `toneSurface` at `GitPulseRadius.surface`; the measure is
-  `GitPulseWidth.dialog` (420dp), taken out of the page by the gutter, so a confirmation and a form
-  arrive the same size; the space it is placed in is what the keyboard leaves, because a body may
-  hold a field and a dialog centred on the whole screen answers a raised keyboard by standing half
-  behind it; the barrier is
-  `toneScrim` — the scheme's own darkest ink, `scrim` — at `gitPulseDialogBarrierAlpha` (0.54, the
-  strength Material's dialogs already had). A dialog keeps a barrier the sheets do not: a sheet is
-  pulled away, a dialog is tapped away, and the page under a tap has to read as covered. Escape
-  dismisses either. The barrier is the one Material colour role the client still reads, and it reads
-  it in the tone module (`toneScrim`) rather than in the dialog, because a barrier's value is "the
+- **A surface is raised with a boundary, never with a shadow.** The bar stands on the page
+  (`toneSurface`) behind one `toneBorder` hairline; a floating control is a shell-toned disc inside
+  that hairline. Height in the bar comes from a destination being a mark above its word, so it is
+  taller than one control by design rather than by leftover padding.
+- **"Where I am" needs no second colour.** The selected destination reads the same Accent-on-active
+  pairing ADR 0031 states for a selected row and a chosen chip, so one pairing serves every surface
+  that answers the question. ADR 0034 owns the step block itself, its inset and the switch it
+  animates.
+- **Emphasis is tone, never size.** A button's label is one type row at every variant; what changes
+  is the tone pair the variant reads on. A disabled control quiets to `toneTextSubtle` and keeps its
+  place, because a control that leaves the layout moves everything the reader was aiming at.
+- **A control owns its mark's tone, and one status may overrule it.** An `icon` handed to a button
+  takes the variant's ink, so a button reads as one control in whichever standing it is drawn. A
+  caller may name a tone in exactly one situation — `GitPulseButton.statusMarkTone` exists for no
+  other — when the mark **is** the status the action reports rather than a picture of what it does,
+  and no line of text carries that status: a Follow set the app could not read or save, reported by
+  the manage action's mark; a clear that landed, reported by the check standing in its bin's place.
+  That argument takes a status tone and never the Accent, which means the app is acting. Every
+  ordinary action — a retry, a filter, a share, a follow, a close — passes nothing. An icon action
+  has the same rule in its own shape: quiet on the page, `toneText` on its own surface, and the two
+  states it can _be_ are `emphasized` (already applied) and `selected` (a mode the reader turned on,
+  announced as selected rather than leaving a surface to paint one half of the statement and forget
+  the other).
+- **The indicators are drawn, not skinned.** A Material spinner the theme cannot reach is a spinner a
+  Flutter upgrade can redraw — the M3 indicator has already changed shape once — so the face is the
+  app's own and only the animation stays the framework's.
+- **The dialog is one function**, the way `showGitPulseSheet` already owns every sheet: the route, the
+  barrier, the scrim, the surface tone, the shape, the measure, the space it is placed in and the
+  Escape key are decided in one place, and a body decides only its title, content and actions. The
+  space it is placed in is what the keyboard leaves, because a body may hold a field and a dialog
+  centred on the whole screen answers a raised keyboard by standing half behind it. A dialog keeps a
+  barrier the sheets do not: a sheet is pulled away, a dialog is tapped away, and the page under a tap
+  has to read as covered. Escape dismisses either. The barrier is the one Material colour role the
+  client still reads, through the tone module (`toneScrim`), because a barrier's value is "the
   darkest ink this presentation has" rather than a step the shared palette names — it is black on
   both presentations and would be a wrong tone if it were the palette's strong text, which is near
   white in the dark one. A future preset that carries an `overlay` tone takes the role over.
+- **A face that grows a per-surface override is the signal to check this record.** The measures are
+  shared so a second override needs the same kind of justification a decision here has, not a local
+  copy of a number.
 
 ## The interaction contract, restated
 
@@ -146,8 +114,8 @@ tonal surface keeps an answer to a press.**
   the bar's own drawing, placed below the destinations' ink layers, so a press, a hover and the
   keyboard's focus still read over it exactly as they read over the bar (ADR 0034).
 - **No surface sets its own overlay colour**, and nothing reintroduces a pressed tint. The
-  sanctioned remedy if a press ever reads as dead is a pressed surface
-  moving its hairline toward the Accent, and that needs its own record.
+  sanctioned remedy if a press ever reads as dead is a pressed surface moving its hairline toward the
+  Accent, and that needs its own record.
 
 The theme installs that overlay on the two Material families a retained control still draws —
 `IconButton`, which the bar's back affordance and the date picker's calendar/input toggle are, and
@@ -292,8 +260,8 @@ Enforcement is executable rather than documentary. Each migrated screen's widget
 the replaced Material faces are absent from its rendered tree (`find.byType(FilledButton)` and its
 siblings → `findsNothing` inside that screen), and `test/presentation/app_faces_test.dart` is the
 client's own settlement: it mounts the real app and visits the three destinations, the Connection
-page, the Repository page and the release surfaces — the Release Drawer a Timeline card opens, with
-its notes and its asset rows — asserting that none of the replaced faces renders, that the exceptions
+page, the Repository page and the release surfaces — the release screen a Timeline card opens, with
+its notes and its assets page — asserting that none of the replaced faces renders, that the exceptions
 still render as themselves, and that the day the theme's remaining entries reached the picker's
 buttons is the day they stopped being dead weight. The list and the exception carve-outs live in one
 place, `test/support/material_faces.dart`, so a screen test, the Timeline's own screen test, the

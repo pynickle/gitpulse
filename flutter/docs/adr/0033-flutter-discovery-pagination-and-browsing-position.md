@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Discovery owns pagination and preserves the Follows browsing position
 
 Search and Starred are two sources of Repository Discovery, with the same page

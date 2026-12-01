@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The backend is a Settings card, and a signed-out destination states no backend
 
 The backend block appeared twice — as a Settings card and as the header of the sign-in page — and had

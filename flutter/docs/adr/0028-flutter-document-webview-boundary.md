@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A document is drawn by a WebView, and the app still owns every address in it
 
 A README or a release's notes is GitHub Markdown an author also wrote HTML into. The Flutter
@@ -16,7 +12,7 @@ renderer: `markdown-it` parses (GFM tables, strikethrough, autolinks in core; ta
 heading ids as small rules), `DOMPurify` sanitizes in that same engine, `highlight.js` colours code.
 The display follows the web app's: GitHub's Markdown typography with code blocks labelled and
 copyable. The comparison behind that choice is in
-[the research note](../research/flutter-document-webview.md).
+[the research note](../../../docs/research/flutter-document-webview.md).
 
 **What the app still owns.** A document is not delegated: the theme, the reading scale, the
 address policy, navigation and the clipboard stay in Dart, and the page reaches them only through
@@ -46,12 +42,12 @@ cookies of its own, `thirdPartyCookiesEnabled` is off, and no session cookie fro
 client is ever copied into it — a document's images are fetched anonymously, as before.
 
 **The document owns its scroll.** A platform view keeps the gestures that land on it, so a document
-stretched to its content height inside a Flutter scroll view could not be scrolled on Android or
-Windows. The document therefore fills the box its host gives it and scrolls itself, and the chrome
-around it stays put: the Release Drawer keeps its offline notice, name, meta line and rule above the
-notes and its Release Assets row below them, and the repository page keeps its identity band above
-the README. Because Release Assets can no longer sit _below_ a scrolling document, opening it swaps
-the asset list into the reading area — an explicit action with an explicit way back.
+stretched to its content height inside a Flutter scroll view could not be scrolled on Android. The
+document therefore fills the box its host gives it and scrolls itself, and the chrome around it stays
+put: the release screen keeps its tag line, name and signing line above the notes and its Release
+Assets row below them, and the repository page keeps its identity band above the README. Because
+Release Assets can no longer sit _below_ a scrolling document, opening them leaves the notes for a
+screen of their own — an explicit action with an explicit way back (ADR 0039).
 
 ## Consequences
 
@@ -67,9 +63,9 @@ the asset list into the reading area — an explicit action with an explicit way
   `test/releases/release_document_test.dart`, and the page contract (reading scale, colours, CSP,
   payload) in `test/releases/document_view_page_test.dart`. Widget-level tests replace the engine
   with a stand-in (`test/support/document_viewer.dart`), because a widget test has no browser.
-- **Windows needs the WebView2 runtime.** Android uses the system WebView. This is a packaging and
-  release-checklist item, not a rendering one; the plugin is the only candidate that covers both
-  shipping platforms (research note, candidate 1).
+- **Windows is no longer a shipping engine.** Android's system WebView is the one that is built and
+  accepted (ADR 0029); the renderer, the address policy and the bridge do not depend on which engine
+  draws the page.
 - **Selection, alt text and code blocks are the engine's behaviour now.** A failed image shows the
   browser's own broken-image state with the author's alt text; a code block is HTML with a label and
   a copy button rather than a Flutter widget with a horizontal scroll controller. Nothing in the app
@@ -93,19 +89,19 @@ Markdown; a later changed payload permits rendering again.
 `protocol.json` is exercised by Dart's real host decoder and the built renderer.
 Renderer DOM tests preserve sanitization, highlighting and navigation/clipboard
 coverage. Controlled rectangles check scroll correction logic in jsdom, whose
-lack of layout prevents it from proving physical reading continuity. Windows and
-Android real-engine reading position, image restoration and bridge acceptance
-remain separate device checks and must be reported as executed or unexecuted.
+lack of layout prevents it from proving physical reading continuity. Android's
+real-engine reading position, image restoration and bridge acceptance remain
+separate device checks and are reported as executed or unexecuted.
 
 ## The document is drawn into a texture, not laid over Flutter
 
 The Android host draws a document as a texture (`useHybridComposition: false`, Flutter's
 texture-layer composition) instead of as an Android `View` floating above Flutter's canvas. A
 hybrid-composition WebView is not part of the app's layer tree: it cannot take the opacity of the
-surface it stands on, so the Release Drawer used to fade its chrome and its barrier away while the
-notes stayed lit at full strength, and it handed the system one stale frame of the whole sheet as it
-was torn down — the flash a reader saw as the drawer shut. Drawn into a texture, the page composites
-like any other layer, so the sheet around it can move it or put it away.
+surface it stands on, so the sheet around a document used to fade its chrome and its barrier away
+while the notes stayed lit at full strength, and it handed the system one stale frame of the whole
+sheet as it was torn down — the flash a reader saw as the sheet shut. Drawn into a texture, the page
+composites like any other layer, so the surface around it can move it or put it away.
 
 `initSurfaceAndroidView` falls back to hybrid composition where the device cannot present a texture
 platform view, so the old behaviour can come back on an old device. That fallback is the platform's,

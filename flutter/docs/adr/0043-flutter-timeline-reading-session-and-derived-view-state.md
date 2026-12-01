@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Keep the Flutter timeline reading session in a provider and derive the view state
 
 The Release Timeline's reading position, its refresh presentation flags and the count of refreshes that have landed belong to a reading session owned by a provider, not to the destination widget. The shell builds only the selected destination, so a destination-owned session would lose a round that landed while the reader was on Follows or Settings. The session's subscription to the timeline session therefore lives in the provider's own build and never in a widget: a listener registered by a widget is created when that widget mounts, so it never sees a change that happened while the widget was gone, and the round it was waiting for would never settle.

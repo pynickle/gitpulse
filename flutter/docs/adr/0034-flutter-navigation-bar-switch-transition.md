@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The shell owns the bottom bar, and a destination switch is one movement
 
 The bar used to be part of each destination: `/timeline`, `/follows` and `/settings` were three

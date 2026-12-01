@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Make the Timeline Cache Retention Window a Device Choice
 
 Keep the release-timeline history window as a choice of the app installation,

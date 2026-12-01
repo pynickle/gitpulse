@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The backend supplies release-note search text to Flutter
 
 Flutter documents render through the WebView renderer (ADR 0028), but Release Timeline Search still

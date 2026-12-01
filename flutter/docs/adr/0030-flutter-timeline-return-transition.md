@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Bound distant Flutter Timeline returns with a content transition
 
 Long-distance return to top previously scrolled through variable-height release

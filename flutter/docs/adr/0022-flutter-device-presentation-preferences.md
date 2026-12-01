@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Unify Flutter Device Presentation Preferences
 
 Flutter's language, appearance, and Followed Repository View belong to one app

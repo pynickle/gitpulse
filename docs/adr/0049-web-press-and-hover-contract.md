@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A press paints nothing, and only a hovering pointer paints a tint
 
 ADR 0032 owns the two clients' interaction vocabulary: **a press paints no background, hover and

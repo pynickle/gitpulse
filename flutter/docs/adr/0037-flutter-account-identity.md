@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Identify Flutter accounts by backend and numeric GitHub ID
 
 Flutter uses the backend base URL and numeric GitHub ID as its single Account Identity across sign-in, restoration, Release Follows, Repository Discovery and timeline caching. A renamed login, including a capitalization change, preserves reusable page state and cached history; a different ID or backend is an account change even when the login matches.

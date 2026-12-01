@@ -1,14 +1,10 @@
----
-status: accepted
----
-
 # A release is a page, not a sheet
 
 The Flutter client's Release Drawer was a `DraggableScrollableSheet`: it opened at 70% of the window,
-snapped between two heights, and let the reader enlarge it with a 96dp pull (ADR 0010, ADR 0018). Every
-rule that governed it — the opening extent, the pull travel, the flick velocity, the closing line —
-existed to make a sheet comfortable, and none of it made reading a release's notes and its files
-anything other than work. This record replaces the sheet with pages, and the sheet's geometry module
+snapped between two heights, and let the reader enlarge it with a 96dp pull. Every rule that governed
+it — the opening extent, the pull travel, the flick velocity, the closing line — existed to make a
+sheet comfortable, and none of it made reading a release's notes and its files anything other than
+work. This record replaces the sheet with pages, and the sheet's geometry module
 (`release_drawer_geometry.dart`) and its `DraggableScrollableSheet` are deleted with it.
 
 ## The screens
@@ -26,6 +22,14 @@ anything other than work. This record replaces the sheet with pages, and the she
 - **The Release Assets are a screen of their own** (`release_assets_screen.dart`) at
   `.../:id/assets`. The row under the notes opens them; Back returns to the release. A list and a
   document that both scroll, in one reading area, is two gestures aiming at one place.
+  **An asset row shows the complete filename**: thirty-one build artefacts differ by `x86_64` against
+  `arm64`, and by `.zip` against `.zip.minisig`, so an ellipsis can hide precisely the part the reader
+  is comparing. The name has no line limit and no overflow and wraps instead — do not "fix" that
+  wrapping back into a single ellipsised line. Download sizes are humanised by
+  `formatGitPulseByteSize` in the presentation formatting layer, in the shape of the existing date
+  formatters: locale-aware numbers, kilobytes to whole numbers, megabytes and gigabytes to one
+  decimal, unit symbols from localisation, and nothing at all for a size of zero — the value GitHub
+  reports when the size is unknown.
 - **A release's GitHub page** is a quiet icon action on the signing line rather than a slot in a chrome
   row: the line already names the release, and the way to it on GitHub is the same sentence's last
   word.
@@ -47,12 +51,20 @@ than walked back. A reader who is done with a release is done with releases, and
 through four of them would be a history they never meant to make. The one exception is a repository a
 release opened: it is the release's own step, so its Back affordance returns to those notes.
 
-## What this supersedes
+## Considered options
 
-- **ADR 0018 and ADR 0010's sheet geometry no longer apply to this client.** The opening height, the
-  pull travel, the flick and the closing line are gone with the sheet.
-- **ADR 0035's asset module is superseded.** The assets are a page rather than a module revealed over
-  the notes; the reveal's motion roles (`gitPulseAssetsReveal`, `gitPulseAssetsFold`,
-  `gitPulseAssetsRevealCurve`) and `GitPulseMotion.assetsRevealShift` go with it.
-- **ADR 0012's concept survives.** Entry Release, the Repository Release List and the one-step return
-  to it are unchanged; only the surface each is drawn on has moved.
+- **Keep the drawer a `DraggableScrollableSheet`.** This was the shipped shape, and it is what the
+  pages replace. Every rule that governed it — the 70% opening extent, the 96dp pull travel, the
+  flick velocity, the closing line — existed to make a sheet comfortable, and none of it made reading
+  a release's notes and its files anything other than work. The geometry module
+  (`release_drawer_geometry.dart`) and its `DraggableScrollableSheet` are deleted with it, so a future
+  reader should not reintroduce a snapped sheet as "just one screen".
+- **Reveal the assets as a module over the notes instead of giving them a page.** This shipped and is
+  dropped: a list and a document that both scroll, in one reading area, is two gestures aiming at one
+  place. The reveal's motion roles (`gitPulseAssetsReveal`, `gitPulseAssetsFold`,
+  `gitPulseAssetsRevealCurve`) and `GitPulseMotion.assetsRevealShift` are gone with the module, so
+  they are not a vocabulary to reach for again.
+- **Keep the wide right-side panel and the desktop targets.** Removed by ADR 0029; there is one phone
+  layout at every window width.
+- **ADR 0012's concept survives all of these.** Entry Release, the Repository Release List and the
+  one-step return to it are unchanged; only the surface each is drawn on has moved.

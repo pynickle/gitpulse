@@ -1,16 +1,12 @@
----
-status: proposed
----
-
 # Coordinate Release Timeline pagination across Followed Repositories
 
 Loading a fixed number of releases independently from each Followed Repository can expose older
 dates before every repository's history for those dates is available. Release Timeline history
-will load in coordinated rounds, each requesting up to 100 releases per repository, with explicit
-user action to continue into older history. GitHub's connection limit applies per repository;
-a round can use multiple GraphQL requests to stay within query resource limits.
+therefore loads in coordinated rounds, each requesting up to 100 releases per repository, with
+explicit user action to continue into older history. GitHub's connection limit applies per
+repository; a round can use multiple GraphQL requests to stay within query resource limits.
 
-The following product decisions have been agreed during the design interview:
+The product decisions the rounds are built on:
 
 - Each round advances every Followed Repository that still has history to load, rather than
   advancing only the repository that first reaches the visible boundary.

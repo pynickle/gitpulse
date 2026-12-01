@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Reconnect Flutter timeline history through each repository's fetched pages
 
 An online Release Timeline refresh may reuse a repository's retained history after its fetched pagination chain reaches previously cached release records. Determine this connection per repository, using stable repository/release identity and request provenance; overlapping publication dates or an overlap from a different repository are insufficient. Keep disconnected cached history hidden from the fresh online timeline. Offline reading of the last saved visible timeline remains a separately accepted behavior.

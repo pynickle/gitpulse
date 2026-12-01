@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The Flutter client presents one Theme Preset: GitPulse's palette and GitPulse's type
 
 Material is the client's runtime, not its design language. A **Theme Preset** — the named set of
@@ -41,30 +37,25 @@ it for a global.
 `gitPulseColorScheme` fills Material's roles one by one. Nothing is generated, and the pairings
 Material requires are stated rather than left to a fallback, so a retained control — a text field's
 decoration, a snackbar, the date picker, a divider — reads coherent values in both presentations.
+Which role takes which tone is stated in `gitpulse_theme.dart`; what a reader would otherwise have to
+rediscover is the reasoning behind the filling:
 
-- `primary` is the Accent, `onPrimary` the surface under a light Accent and the shell under a dark
-  one; `primaryContainer` is the Accent's soft wash with the Accent reading back on top.
-- `secondaryContainer` is the active step and `onSecondaryContainer` the Accent: the selected row, the
-  chosen chip and the navigation bar's indicator all take one tone, in the Accent's family.
-- `error` is the danger tone and `onError` reads on it; `errorContainer` is the shared palette's
-  `danger-soft` wash — the value the web app paints behind its own failure banners — with the danger
-  tone reading back on top.
-- `surface` is the card's tone and `onSurface` is `text`, `onSurfaceVariant` is `text-muted`; `outline`
-  is `border-strong` and `outlineVariant` is `border`, which is why `toneEdge` and `toneRule` keep
-  their meaning without changing a line.
-- The neutral containers are filled by job rather than as a ladder of five. `surfaceContainerLowest`
-  is the shell — the step a surface cuts a well _into_ (a field's own fill, an avatar's disc, a
-  picker's chrome); `surfaceContainerLow` and `surfaceContainer` are the muted surface — a block
-  within one; `surfaceContainerHigh` is the shell again; and `surfaceContainerHighest` is the active
-  step, the palette's strongest in either presentation.
-- `inverseSurface`/`onInverseSurface` are a snackbar's pair (strong text tone under a surface tone),
-  and `scaffoldBackgroundColor` is the palette's `page-bg`, the canvas the web app paints its own body
-  with, so a page is the same slate in both clients and a card is the surface standing on it. The
-  shell step is a well inside a surface, not the page (ADR 0032).
-
-Dialogs and the date picker are then given the surface tone explicitly, because that is the tone the
-app's own sheets already paint; a Material overlay reads as one of GitPulse's overlays instead of as a
-component with a tone of its own.
+- **A role is filled by its job, not by its position in a ladder.** The five neutral container roles
+  are not a five-step ramp here: a container is either the shell (a well a surface cuts _into_ — a
+  field's own fill, an avatar's disc, a picker's chrome) or the muted surface (a block within one), and
+  the same tone is reused for the jobs that share one. Filling them as a ramp would invent contrast
+  steps the preset does not have.
+- **One pairing answers "selected" everywhere.** The active step on the surface, with the Accent
+  reading back on top, is the selected row, the chosen chip and the navigation bar's indicator alike —
+  so a surface never invents a second way to say where the reader is.
+- **The failure wash is the shared one.** The error role reads the same `danger-soft` the web app
+  paints behind its own failure banners, so the two clients do not drift into two reds.
+- **The page and the card are the shared palette's own steps**, so a page is the same slate in both
+  clients and a card is the surface standing on it; the shell is a well inside a surface, not the page
+  (ADR 0032).
+- **Dialogs and the date picker take the surface tone explicitly**, because that is the tone the
+  app's own sheets already paint; a Material overlay reads as one of GitPulse's overlays instead of as
+  a component with a tone of its own.
 
 ## The type table
 

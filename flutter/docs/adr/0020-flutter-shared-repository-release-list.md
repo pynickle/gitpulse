@@ -1,14 +1,10 @@
----
-status: accepted
----
-
 # The Repository Release List is one shared three-band surface
 
-The Repository Release List is one presentation hosted twice — the fullscreen repository page and the
-Release Drawer — and it owns its own vertical layout: a fixed filter bar, an expanded lazily built
-list, and a pager band at the bottom edge. A host supplies only its chrome and safe area and must not
-wrap the list in a scroll view. The Release Drawer hands the sheet's own scroll controller down to the
-list, so dragging the rows still moves the sheet exactly as dragging the notes does.
+The Repository Release List is one presentation hosted twice — the repository page and the release's
+own Repository Release List screen — and it owns its own vertical layout: a fixed filter bar, an
+expanded lazily built list, and a pager band at the bottom edge. A host supplies only its chrome and
+safe area and must not wrap the list in a scroll view: the list requires a bounded height and asserts
+in a host that does not give it one.
 
 The repository name belongs to the host chrome, not to the list. The drawer's chrome line already
 names the repository being read, and the fullscreen page names it in its app bar in place of the
@@ -35,10 +31,10 @@ pill that answers a press takes `GitPulseRadius.row` (8dp), and it stays under t
 because nothing about it is tappable.
 
 The tag a release is addressed by is no longer printed beside its name, even when the two differ. A
-tag is an address rather than a fact about the release: the Release Drawer's chrome row names the tag
-of the release it opened, and a row that printed it in monospace paid a line of width for it on every
-release whose name differed. The tag line existed in the first version of this surface and is not to
-be restored as "just the tag" or "only when it differs".
+tag is an address rather than a fact about the release: the release screen's own title line names the
+tag of the release it opened, and a row that printed it in monospace paid a line of width for it on
+every release whose name differed. The tag line existed in the first version of this surface and is
+not to be restored as "just the tag" or "only when it differs".
 
 The three facts are columns, not a flowing sentence. Their widths are measured from the values about to
 be drawn — once per page, before any row is built — so the calendar, paper-clip and download glyphs
@@ -94,8 +90,8 @@ compact string; the raw count only selects the singular, so one download does no
 - This reverses ADR 0012's sentence that the drawer "uses a presentation made for that drawer". The
   concept ADR 0012 fixes — Entry Release, Repository Release List, one-step return, page 1 newest
   first, page and filter retained — is untouched.
-- Both hosts lose the safety of wrapping the list in their own scroll view: the list requires a
-  bounded height and will assert in a host that does not give it one.
+- A host that wraps the list in its own scroll view loses the safety it had: the list requires a
+  bounded height and asserts in a host that does not give it one.
 - Rows no longer show the asset count placeholders from the old subtitle or the "Entry Release" text;
   the filter bar and the accent bar carry that information now.
 - This reverses the first version of this ADR on Release State: the draft or prerelease state was left
@@ -103,7 +99,7 @@ compact string; the raw count only selects the singular, so one download does no
   badge is back, because a draft is invisible to everyone but its author and a prerelease is not the
   version most readers want to install, and a filter bar cannot say either thing about the row in
   front of the reader.
-- A reader loses the exact tag of a release without opening it. The Release Drawer's chrome row still
+- A reader loses the exact tag of a release without opening it. The release screen's title line still
   names it, and this surface trades that for the name having the whole title line.
 - The shared `GitPulseStatusBadge` becomes the one shape for a state in the app. The press contract
   outlived the filled badge it was first seen on.

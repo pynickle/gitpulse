@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Centralize confirmation of Flutter Release Follows
 
 One shared Release Follows module owns confirmation of the signed-in account's

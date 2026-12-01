@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Rate-limit auth endpoints via existing storage topology and bound Native Login Handoff retention
 
 Anonymous authentication endpoints (`/auth/unlock`, `/auth/native/create`, `/auth/pat`) are rate-limited in-app using the deployment's existing storage topology rather than introducing a separate rate-limit service or writing counter files to disk. Under `redis` and `upstash`, counters use atomic Lua increments with native TTL so multi-instance and serverless deployments share state, degrading to a bounded in-memory store (10,000-key cap) on transient Redis errors so single-user unlock is not locked out by cache blips. Under `fs`, counters stay strictly in bounded process memory so anonymous floods cannot amplify disk writes.

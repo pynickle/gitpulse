@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Web styles are scoped SCSS on the Foundation Layer
 
 Web chrome is native CSS and Vue `<style scoped lang="scss">`. Tone and type come from `--gitpulse-*` Foundation Layer tokens and from semantic `.gp-*` Control Layer primitives. `@primer/css` stays scoped to `.markdown-body` in `MarkdownRenderer.vue` and is not used for app chrome.

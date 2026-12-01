@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Unknown paths are 404s, and discovery documents list only public pages
 
 An unmatched URL used to be treated as a page that required sign-in. The auth middleware redirected anonymous visitors to the landing page with an Auth Return Target, and that 302 was written before the router could respond 404, so crawlers received the landing page with status 200.

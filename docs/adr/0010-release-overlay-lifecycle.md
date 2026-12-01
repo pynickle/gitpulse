@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Release overlays share lifecycle ownership without sharing their visual shell
 
 Release Drawer and Release Timeline Filter Panel will share a module that owns modal registration,

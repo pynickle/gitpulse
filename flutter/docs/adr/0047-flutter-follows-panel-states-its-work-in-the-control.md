@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The Followed Repositories panel states its work in the control that asked for it
 
 The Followed Repositories panel is the sheet the Follows page opens to manage the account's Release
