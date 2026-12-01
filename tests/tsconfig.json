@@ -1,6 +1,8 @@
 {
-  // `@types/bun` is limited to tests. The Nuxt configs set `types` to [], so
-  // production files do not see the Bun globals.
+  // `@types/bun` is scoped to tests by this file's `types` list, so the app and
+  // shared projects (which set `types` to `[]`) do not see the Bun globals. The
+  // server project has no `types` key, so it would load every `@types` package;
+  // `no-restricted-globals` is what keeps Bun APIs out of it.
   //
   // Do not `extends` `.nuxt/tsconfig.*.json` and do not set `paths` or `baseUrl`.
   // Bun reads this nearest config from the repository root. Inheriting Nuxt's
