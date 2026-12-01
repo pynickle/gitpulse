@@ -32,9 +32,9 @@ const fileBytes = Buffer.from(
 
 let requested: { owner: string; repo: string; path: string; ref?: string } | undefined;
 
-mock.module('#server/utils/repo-contents-utils', () => repoContentsUtils);
-mock.module('#server/utils/repo-route-utils', () => repoRouteUtils);
-mock.module('#server/utils/github-auth-utils', () => ({
+void mock.module('#server/utils/repo-contents-utils', () => repoContentsUtils);
+void mock.module('#server/utils/repo-route-utils', () => repoRouteUtils);
+void mock.module('#server/utils/github-auth-utils', () => ({
   getGitHubClient: async () => ({
     request: async (
       _route: string,

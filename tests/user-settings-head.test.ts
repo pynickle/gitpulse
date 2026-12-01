@@ -8,7 +8,7 @@ import { effectScope, nextTick, shallowRef, watch } from 'vue';
 import * as themePaletteModule from '../shared/utils/theme-palette';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('#shared/utils/theme-palette', () => themePaletteModule);
+void mock.module('#shared/utils/theme-palette', () => themePaletteModule);
 
 test.each(['server', 'client'] as const)(
   '%s font settings render as root styles above stylesheet defaults',

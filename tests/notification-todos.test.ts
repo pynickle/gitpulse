@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import type { DashboardNotification } from '../shared/types/notifications';
 
 const userSettingsUtils = await import('../shared/utils/user-settings');
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
+void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
 
 const { createNotificationTodoItem, getNotificationTodoId } =
   await import('../app/composables/useNotificationTodos');

@@ -40,31 +40,34 @@ const githubAdapter = {
   }),
 };
 Object.assign(globalThis, { getGitHubClient: async () => github });
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/github-reaction-utils', () => ({
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('#server/utils/github-reaction-utils', () => ({
   fetchIssueReactionSummary: async () => ({ items: [] }),
 }));
-mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-mock.module(
+void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
+void mock.module(
   '#server/utils/github-graphql-utils',
   () => import('../server/utils/github-graphql-utils')
 );
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-mock.module(
+void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
+void mock.module(
+  '#shared/types/comment-moderation',
+  () => import('../shared/types/comment-moderation')
+);
+void mock.module(
   '#server/utils/comment-moderation-utils',
   () => import('../server/utils/comment-moderation-utils')
 );
-mock.module(
+void mock.module(
   '#server/utils/github-timeline-utils',
   () => import('../server/utils/github-timeline-utils')
 );
-mock.module(
+void mock.module(
   '#server/utils/issue-duplicate-target-utils',
   () => import('../server/utils/issue-duplicate-target-utils')
 );
-mock.module('#shared/utils/sub-issues', () => import('../shared/utils/sub-issues'));
-mock.module(
+void mock.module('#shared/utils/sub-issues', () => import('../shared/utils/sub-issues'));
+void mock.module(
   '#server/utils/sub-issue-graphql-utils',
   () => import('../server/utils/sub-issue-graphql-utils')
 );

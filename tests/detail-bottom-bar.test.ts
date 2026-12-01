@@ -12,9 +12,9 @@ import { compileVue } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('#shared/utils/composer-presentation', () => composerPresentation);
-mock.module('#shared/utils/detail-overlay-presentation', () => detailOverlayPresentation);
-mock.module('#shared/utils/pr-review-workspace-presentation', () => prReviewPresentation);
+void mock.module('#shared/utils/composer-presentation', () => composerPresentation);
+void mock.module('#shared/utils/detail-overlay-presentation', () => detailOverlayPresentation);
+void mock.module('#shared/utils/pr-review-workspace-presentation', () => prReviewPresentation);
 
 const detailOverlayChrome = await import('../app/composables/useDetailOverlayChrome');
 const detailSheetDrag = await import('../app/composables/useDetailSheetDrag');

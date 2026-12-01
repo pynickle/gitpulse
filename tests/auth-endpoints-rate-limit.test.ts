@@ -13,8 +13,8 @@ import {
 import * as envBoolean from '../shared/utils/env-boolean';
 import * as storageEnv from '../shared/utils/user-settings-storage-env';
 
-mock.module('#shared/utils/env-boolean', () => envBoolean);
-mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
+void mock.module('#shared/utils/env-boolean', () => envBoolean);
+void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
 
 const octokitRequest = mock(async () => ({
   data: {
@@ -25,7 +25,7 @@ const octokitRequest = mock(async () => ({
   },
 }));
 
-mock.module('../server/utils/github-auth-utils', () => ({
+void mock.module('../server/utils/github-auth-utils', () => ({
   createGitHubClient: () => ({ request: octokitRequest }),
 }));
 

@@ -7,12 +7,12 @@ import * as prChecks from '../shared/utils/pr-checks';
 import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 import * as subIssues from '../shared/utils/sub-issues';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#shared/utils/sub-issues', () => subIssues);
 
 const validationUtils = await import('../server/utils/notification-subject-state-validation-utils');
 const linkedPullRequestGraphql = await import('../server/utils/linked-pull-request-graphql-utils');
@@ -41,11 +41,14 @@ let routedError: unknown;
   graphql: (query: string, variables: Record<string, unknown>) => graphQLRequest(query, variables),
 })) as unknown as typeof getGitHubClient;
 
-mock.module('#server/utils/notification-subject-state-validation-utils', () => validationUtils);
-mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => checkRollupGraphql);
-mock.module('#server/utils/sub-issue-graphql-utils', () => subIssueGraphql);
-mock.module('#server/utils/github-auth-utils', () => ({
+void mock.module(
+  '#server/utils/notification-subject-state-validation-utils',
+  () => validationUtils
+);
+void mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
+void mock.module('#server/utils/pr-check-rollup-graphql-utils', () => checkRollupGraphql);
+void mock.module('#server/utils/sub-issue-graphql-utils', () => subIssueGraphql);
+void mock.module('#server/utils/github-auth-utils', () => ({
   throwGitHubRouteError: (error: unknown) => {
     routedError = error;
     throw new Error('Notification Subject Enrichment route failed');

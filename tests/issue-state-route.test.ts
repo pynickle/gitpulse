@@ -29,14 +29,17 @@ const github = {
 
 const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
-mock.module(
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+void mock.module(
+  '#server/utils/repo-route-utils',
+  () => import('../server/utils/repo-route-utils')
+);
+void mock.module(
   '#server/utils/zod-validation-utils',
   () => import('../server/utils/zod-validation-utils')
 );
-mock.module(
+void mock.module(
   '#server/utils/repo-request-validation-utils',
   () => import('../server/utils/repo-request-validation-utils')
 );

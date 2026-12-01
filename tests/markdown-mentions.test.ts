@@ -7,7 +7,7 @@ import {
   isValidGitHubMentionLogin,
 } from '../shared/utils/markdown-mentions';
 
-mock.module('#shared/utils/markdown-mentions', () => markdownMentions);
+void mock.module('#shared/utils/markdown-mentions', () => markdownMentions);
 
 const { default: useGitHubAutolinks } = await import('../app/composables/useGitHubAutolinks');
 

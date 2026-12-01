@@ -7,7 +7,7 @@ import {
   normalizeUserFontSettings,
 } from '../shared/utils/user-settings';
 
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
+void mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
 
 const { builtinAppFontOptions, builtinCodeFontOptions, getAppFontStack, getCodeFontStack } =
   await import('../app/composables/user-settings/fonts');

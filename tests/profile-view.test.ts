@@ -8,7 +8,7 @@ import type { UserProfilePayload } from '../shared/types/users';
 import { compileVue } from './helpers/compile-vue';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('~/utils/getFetchErrorMessage', () => fetchError);
+void mock.module('~/utils/getFetchErrorMessage', () => fetchError);
 const userProfile = await import('../app/composables/useUserProfile');
 const empty = { default: defineComponent(() => () => h('div')) };
 const profileHeader = defineComponent({

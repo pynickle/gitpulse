@@ -9,7 +9,7 @@ import paletteData from '../shared/data/theme-palette.json';
 import * as themePaletteModule from '../shared/utils/theme-palette';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('#shared/utils/theme-palette', () => themePaletteModule);
+void mock.module('#shared/utils/theme-palette', () => themePaletteModule);
 
 /** The CSS a rule block declares, keyed by custom property name. */
 function parseDeclarations(block: string): Record<string, string> {

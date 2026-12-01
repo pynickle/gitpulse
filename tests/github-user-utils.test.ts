@@ -16,12 +16,12 @@ type CreateErrorInput = {
 
 const githubPagination = await import('../server/utils/github-pagination');
 
-mock.module('#server/utils/github-auth-utils', () => ({
+void mock.module('#server/utils/github-auth-utils', () => ({
   getGitHubClient: async () => {
     throw new Error('getGitHubClient must not be called in this test');
   },
 }));
-mock.module('#server/utils/github-pagination', () => githubPagination);
+void mock.module('#server/utils/github-pagination', () => githubPagination);
 
 const { extractUsername, mapGitHubOrganizationToSummary, mapGitHubRepositoryToSummary } =
   await import('../server/utils/github-user-utils');

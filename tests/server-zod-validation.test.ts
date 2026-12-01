@@ -23,22 +23,22 @@ const githubGraphqlUtils = await import('../server/utils/github-graphql-utils');
 const zodValidationUtils = await import('../server/utils/zod-validation-utils');
 const prChecks = await import('../shared/utils/pr-checks');
 
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/custom-search', () => customSearchTypes);
-mock.module('#shared/types/tab-groups', () => tabGroupTypes);
-mock.module('#shared/types/release-follows', () => releaseFollowsTypes);
-mock.module('#shared/types/user-settings', () => userSettingsTypes);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#server/utils/github-pagination', () => githubPagination);
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#server/utils/github-timeline-utils', () => ({
+void mock.module('#shared/utils/reactions', () => reactions);
+void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
+void mock.module('#shared/types/custom-search', () => customSearchTypes);
+void mock.module('#shared/types/tab-groups', () => tabGroupTypes);
+void mock.module('#shared/types/release-follows', () => releaseFollowsTypes);
+void mock.module('#shared/types/user-settings', () => userSettingsTypes);
+void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#server/utils/github-pagination', () => githubPagination);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#server/utils/github-timeline-utils', () => ({
   fetchPaginatedArray: async () => [],
   fetchPRReviewMetadata: async () => new Map(),
 }));
-mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => ({
+void mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
+void mock.module('#server/utils/pr-check-rollup-graphql-utils', () => ({
   PR_CHECK_ROLLUP_NODE_FIELDS: '',
   mapPullRequestCheckRollup: () => null,
 }));

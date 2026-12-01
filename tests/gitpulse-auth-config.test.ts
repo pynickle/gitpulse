@@ -4,7 +4,7 @@ import * as envBoolean from '../shared/utils/env-boolean';
 // The shared alias is a Nuxt build-time alias; a bare `bun test` run resolves it
 // only through an alias fixture like this one, and that registration has to land
 // before the module graph that imports it is evaluated.
-mock.module('#shared/utils/env-boolean', () => envBoolean);
+void mock.module('#shared/utils/env-boolean', () => envBoolean);
 const { AUTH_PERSONAL_MODE_CONFIGURATION_ERROR, getGitpulseAuthConfig, resolveAuthProviderState } =
   await import('../server/utils/auth-providers');
 

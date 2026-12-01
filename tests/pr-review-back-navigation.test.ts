@@ -8,10 +8,13 @@ const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavig
 const getQueryParamValue = await import('../app/utils/getQueryParamValue');
 const parseGitHubRepoPath = await import('../app/utils/parseGitHubRepoPath');
 
-mock.module('~/utils/createPullRequestDetailViewModel', () => createPullRequestDetailViewModel);
-mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
-mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-mock.module('~/utils/parseGitHubRepoPath', () => parseGitHubRepoPath);
+void mock.module(
+  '~/utils/createPullRequestDetailViewModel',
+  () => createPullRequestDetailViewModel
+);
+void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
+void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
+void mock.module('~/utils/parseGitHubRepoPath', () => parseGitHubRepoPath);
 
 const { useDashboardDetails } = await import('../app/composables/useDashboardDetails');
 

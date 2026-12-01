@@ -5,15 +5,15 @@ import * as customSearchTypes from '../shared/types/custom-search';
 import * as githubSearchQuery from '../shared/utils/github-search-query';
 import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
-mock.module('#shared/types/custom-search', () => customSearchTypes);
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
-mock.module('./github-issue-search-route-utils', () => ({
+void mock.module('#shared/types/custom-search', () => customSearchTypes);
+void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
+void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+void mock.module('./github-issue-search-route-utils', () => ({
   getGitHubErrorHeader: () => null,
   normalizeSearchTotalCount: (totalCount: number | null | undefined) =>
     Math.min(totalCount ?? 0, 1000),
 }));
-mock.module('./github-pagination', () => githubPagination);
+void mock.module('./github-pagination', () => githubPagination);
 
 type CreateErrorInput = {
   statusCode: number;

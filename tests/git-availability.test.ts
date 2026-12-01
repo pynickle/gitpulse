@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import * as envBoolean from '../shared/utils/env-boolean';
-mock.module('#shared/utils/env-boolean', () => envBoolean);
+void mock.module('#shared/utils/env-boolean', () => envBoolean);
 
 const gitAvailability = await import('../server/utils/git-availability');
 

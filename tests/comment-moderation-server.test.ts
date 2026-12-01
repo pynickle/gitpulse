@@ -59,11 +59,14 @@ const githubAdapter = {
     return github;
   },
 };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module(
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+void mock.module(
+  '#shared/types/comment-moderation',
+  () => import('../shared/types/comment-moderation')
+);
+void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
+void mock.module(
   '#server/utils/comment-moderation-utils',
   () => import('../server/utils/comment-moderation-utils')
 );
@@ -225,12 +228,12 @@ test('reads node identity, hidden state and only explicit capabilities at the HT
   expect(calls[0]!.variables).toEqual({ ids: ['IC_1'] });
 });
 test('issue timeline pagination preserves existing identity and enriches hidden comments from GitHub nodes', async () => {
-  mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-  mock.module(
+  void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
+  void mock.module(
     '#server/utils/github-timeline-utils',
     () => import('../server/utils/github-timeline-utils')
   );
-  mock.module('#server/utils/issue-duplicate-target-utils', () => ({
+  void mock.module('#server/utils/issue-duplicate-target-utils', () => ({
     attachClosedEventDuplicateTargets: async () => {},
   }));
   Object.assign(globalThis, {
@@ -269,8 +272,11 @@ test('issue timeline pagination preserves existing identity and enriches hidden 
 });
 
 test('Workspace reads preserve inline comment IDs and enrich object capabilities', async () => {
-  mock.module('#server/utils/github-id-utils', () => import('../server/utils/github-id-utils'));
-  mock.module(
+  void mock.module(
+    '#server/utils/github-id-utils',
+    () => import('../server/utils/github-id-utils')
+  );
+  void mock.module(
     '#server/utils/github-timeline-utils',
     () => import('../server/utils/github-timeline-utils')
   );
@@ -311,21 +317,21 @@ test('Workspace reads preserve inline comment IDs and enrich object capabilities
 });
 
 test('PR timeline distinguishes reviews, inline replies and CommitComment despite shared display classification', async () => {
-  mock.module('#shared/utils/pr-checks', () => import('../shared/utils/pr-checks'));
-  mock.module(
+  void mock.module('#shared/utils/pr-checks', () => import('../shared/utils/pr-checks'));
+  void mock.module(
     '#shared/utils/pull-request-conflicts',
     () => import('../shared/utils/pull-request-conflicts')
   );
-  mock.module(
+  void mock.module(
     '#server/utils/github-graphql-utils',
     () => import('../server/utils/github-graphql-utils')
   );
-  mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-  mock.module(
+  void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
+  void mock.module(
     '#server/utils/github-timeline-utils',
     () => import('../server/utils/github-timeline-utils')
   );
-  mock.module(
+  void mock.module(
     '#server/utils/pr-check-rollup-graphql-utils',
     () => import('../server/utils/pr-check-rollup-graphql-utils')
   );
@@ -389,11 +395,14 @@ test('PR timeline distinguishes reviews, inline replies and CommitComment despit
 });
 
 test('Discussion reads and reply pagination retain hidden state and explicit viewer abilities', async () => {
-  mock.module(
+  void mock.module(
     '#server/utils/github-discussion-utils',
     () => import('../server/utils/github-discussion-utils')
   );
-  mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
+  void mock.module(
+    '#server/utils/repo-route-utils',
+    () => import('../server/utils/repo-route-utils')
+  );
   const detail = (await import('../server/api/discussions/[owner]/[repo]/[discussion_number].get'))
     .default;
   const replies = (

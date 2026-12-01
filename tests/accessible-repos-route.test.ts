@@ -40,16 +40,19 @@ Object.assign(globalThis, {
     userLogin: 'octocat',
   }),
 });
-mock.module('#server/utils/github-auth-utils', () => import('../server/utils/github-auth-utils'));
-mock.module(
+void mock.module(
+  '#server/utils/github-auth-utils',
+  () => import('../server/utils/github-auth-utils')
+);
+void mock.module(
   '#shared/utils/github-search-query',
   () => import('../shared/utils/github-search-query')
 );
-mock.module(
+void mock.module(
   '#server/utils/github-issue-search-route-utils',
   () => import('../server/utils/github-issue-search-route-utils')
 );
-mock.module('../utils/github-pagination', () => pagination);
+void mock.module('../utils/github-pagination', () => pagination);
 
 const handler = (await import('../server/api/repos.get')).default;
 const fetchApi = toWebHandler(createApp().use(createRouter().get('/api/repos', handler).handler));

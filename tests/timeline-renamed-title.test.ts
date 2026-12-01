@@ -6,11 +6,11 @@ import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module(
+void mock.module(
   '~/utils/parseGitHubMarkdownTarget',
   () => import('../app/utils/parseGitHubMarkdownTarget')
 );
-mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
+void mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
 
 const issueTimelineEvents = await import('../app/composables/useIssueTimelineEvents');
 const prTimelineEvents = await import('../app/composables/usePRTimelineEvents');

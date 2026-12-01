@@ -4,15 +4,15 @@ import { reactive } from 'vue';
 
 import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
 const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavigationUtils');
 const getQueryParamValue = await import('../app/utils/getQueryParamValue');
 const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
 
-mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
-mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-mock.module('~/utils/repoIssuePrSearchQuery', () => repoIssuePrSearchQuery);
+void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
+void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
+void mock.module('~/utils/repoIssuePrSearchQuery', () => repoIssuePrSearchQuery);
 
 const { createRepoDetailLocation } =
   await import('../app/composables/repo-detail-session/location');

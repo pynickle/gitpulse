@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
 const {
   buildRepoIssuePrSearchQuery,

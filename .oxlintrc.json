@@ -7,5 +7,13 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["extension/", "flutter/"]
+  "ignorePatterns": ["extension/", "flutter/"],
+  "overrides": [
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "typescript/await-thenable": "off"
+      }
+    }
+  ]
 }

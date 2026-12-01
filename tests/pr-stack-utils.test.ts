@@ -4,7 +4,7 @@ import type { Octokit } from '@octokit/core';
 
 const compareResults = new Map<string, number | null>();
 
-mock.module('#server/utils/pr-merge-status-utils', () => ({
+void mock.module('#server/utils/pr-merge-status-utils', () => ({
   fetchBaseBehindCount: async (
     _octokit: Octokit,
     _owner: string,

@@ -8,10 +8,10 @@ import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
+void mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
   parseGitHubMarkdownTarget: () => null,
 }));
-mock.module('~/utils/parseGitHubRepoPath', () => ({
+void mock.module('~/utils/parseGitHubRepoPath', () => ({
   parseGitHubRepoPath: () => null,
 }));
 

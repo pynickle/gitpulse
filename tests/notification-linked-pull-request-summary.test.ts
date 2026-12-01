@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
 
 const { getNotificationLinkedPullRequestListSummary } =
   await import('../app/utils/getNotificationLinkedPullRequestListSummary');

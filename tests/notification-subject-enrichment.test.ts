@@ -7,9 +7,9 @@ import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 import * as subIssues from '../shared/utils/sub-issues';
 import { InMemoryNotificationSubjectEnrichmentAdapter } from './support/inMemoryNotificationSubjectEnrichmentAdapter';
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#shared/utils/sub-issues', () => subIssues);
 
 const { createNotificationSubjectEnrichmentSession } =
   await import('../app/composables/notification-subject-enrichment/session');

@@ -4,7 +4,7 @@ import { describe, expect, mock, test } from 'bun:test';
 // mock here would shadow the module for every later test file in the run.
 const githubAuthUtils = await import('../server/utils/github-auth-utils');
 
-mock.module('#server/utils/github-auth-utils', () => ({ ...githubAuthUtils }));
+void mock.module('#server/utils/github-auth-utils', () => ({ ...githubAuthUtils }));
 
 const {
   collectTaggedPackageVersions,

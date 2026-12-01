@@ -41,10 +41,16 @@ const github = {
 
 const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
-mock.module('#server/utils/pr-archive-utils', () => import('../server/utils/pr-archive-utils'));
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+void mock.module(
+  '#server/utils/repo-route-utils',
+  () => import('../server/utils/repo-route-utils')
+);
+void mock.module(
+  '#server/utils/pr-archive-utils',
+  () => import('../server/utils/pr-archive-utils')
+);
 
 const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/archive.post'))
   .default;

@@ -3,8 +3,8 @@ import { describe, expect, mock, test } from 'bun:test';
 import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
 import * as subIssues from '../shared/utils/sub-issues';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/utils/sub-issues', () => subIssues);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#shared/utils/sub-issues', () => subIssues);
 
 const {
   fetchIssueParentTarget,

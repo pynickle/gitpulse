@@ -5,13 +5,13 @@ import { computed, ref } from 'vue';
 import * as tabGroups from '../shared/types/tab-groups';
 import type { UserSettings, UserSettingsPatch } from '../shared/types/user-settings';
 
-mock.module('#shared/types/tab-groups', () => tabGroups);
+void mock.module('#shared/types/tab-groups', () => tabGroups);
 
 const userSettingsUtils = await import('../shared/utils/user-settings');
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
+void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
 
 const bundledFonts = await import('../shared/utils/bundled-fonts');
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
+void mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
 
 const { createDefaultUserSettings, mergeUserSettingsPatch, normalizeUserSettings } =
   userSettingsUtils;

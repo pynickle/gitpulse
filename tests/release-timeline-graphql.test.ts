@@ -1,9 +1,9 @@
 import { describe, expect, mock, test } from 'bun:test';
 
 const reactions = await import('../shared/utils/reactions');
-mock.module('#shared/utils/reactions', () => reactions);
+void mock.module('#shared/utils/reactions', () => reactions);
 const searchText = await import('../shared/utils/release-note-search-text');
-mock.module('#shared/utils/release-note-search-text', () => searchText);
+void mock.module('#shared/utils/release-note-search-text', () => searchText);
 
 const {
   fetchFollowedRepositoryIdentityLookups,

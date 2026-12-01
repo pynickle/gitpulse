@@ -6,7 +6,7 @@ import { effectScope, shallowRef } from 'vue';
 
 import * as githubSearchQuery from '../shared/utils/github-search-query';
 
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
+void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
 
 const { createDashboardFilterSourceState, parseDashboardRouteFilters } =
   await import('../app/composables/useDashboardFilters');

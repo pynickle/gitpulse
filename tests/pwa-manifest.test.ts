@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createHead, renderSSRHead } from '@unhead/vue/server';
 
 const authReturnRoute = await import('../shared/utils/auth-return-route');
-mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
+void mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
 const { pwaManifestHref } = await import('../app/utils/pwaManifestHref');
 
 const manifest = JSON.parse(

@@ -12,15 +12,15 @@ import type {
 } from '../shared/types/release-follows';
 import * as searchText from '../shared/utils/release-note-search-text';
 import * as timelineUtils from '../shared/utils/release-timeline';
-mock.module('#shared/utils/release-timeline', () => timelineUtils);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
+void mock.module('#shared/utils/release-timeline', () => timelineUtils);
+void mock.module('#shared/utils/release-note-search-text', () => searchText);
 const { createReleaseTimelineSession } =
   await import('../app/composables/release-timeline/session');
 import * as followUtils from '../shared/utils/release-follows';
 import { createVueDom } from './helpers/vue-dom';
 
 // Bun does not resolve Nuxt's generated aliases; bind the real shared implementation.
-mock.module('#shared/utils/release-follows', () => followUtils);
+void mock.module('#shared/utils/release-follows', () => followUtils);
 const { getFollowAddBlock } = await import('#shared/utils/release-follows');
 
 function deferred<T>() {

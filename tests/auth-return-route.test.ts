@@ -1,9 +1,9 @@
 import { describe, expect, mock, test } from 'bun:test';
 
 const authReturnRoute = await import('../shared/utils/auth-return-route');
-mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
+void mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
 const routeAdmission = await import('../shared/utils/route-admission');
-mock.module('#shared/utils/route-admission', () => routeAdmission);
+void mock.module('#shared/utils/route-admission', () => routeAdmission);
 const { normalizeAuthReturnTo, withAppBase } = authReturnRoute;
 
 describe('normalizeAuthReturnTo', () => {

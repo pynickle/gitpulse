@@ -11,12 +11,12 @@ const githubSearchQueryUtils = await import('../shared/utils/github-search-query
 const dashboardFilters = await import('../app/composables/useDashboardFilters');
 const pendingPaginationPage = await import('../app/utils/withPendingPaginationPage');
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
-mock.module('#shared/utils/github-search-query', () => githubSearchQueryUtils);
-mock.module('~/composables/useDashboardFilters', () => dashboardFilters);
-mock.module('~/utils/withPendingPaginationPage', () => pendingPaginationPage);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#shared/utils/sub-issues', () => subIssues);
+void mock.module('#shared/utils/github-search-query', () => githubSearchQueryUtils);
+void mock.module('~/composables/useDashboardFilters', () => dashboardFilters);
+void mock.module('~/utils/withPendingPaginationPage', () => pendingPaginationPage);
 
 const { createNotificationSubjectEnrichmentSession } =
   await import('../app/composables/notification-subject-enrichment/session');

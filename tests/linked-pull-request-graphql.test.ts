@@ -4,9 +4,9 @@ import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
 import * as linkedPullRequestTypes from '../shared/types/linked-pull-requests';
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
 
 const {
   LINKED_PULL_REQUEST_LIST_NODE_FIELDS,

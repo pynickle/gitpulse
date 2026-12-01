@@ -12,10 +12,10 @@ import { InMemoryNotificationSubjectEnrichmentAdapter } from './support/inMemory
 
 const userSettingsUtils = await import('../shared/utils/user-settings');
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#shared/utils/sub-issues', () => subIssues);
+void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
 
 const { createNotificationSubjectEnrichmentSession } =
   await import('../app/composables/notification-subject-enrichment/session');

@@ -38,7 +38,7 @@ import english from '../i18n/locales/en.json';
 import * as searchText from '../shared/utils/release-note-search-text';
 import { compileVue as compileSfc } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
-mock.module('#shared/utils/release-note-search-text', () => searchText);
+void mock.module('#shared/utils/release-note-search-text', () => searchText);
 const filters = await import('../app/utils/filterReleaseTimelineGroups');
 const { filterReleaseTimelineGroups } = filters;
 const compileVue = (path: string, modules: Record<string, unknown> = {}) =>

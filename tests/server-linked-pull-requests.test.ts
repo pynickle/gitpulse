@@ -5,12 +5,12 @@ import * as repoRouteUtils from '../server/utils/repo-route-utils';
 import * as linkedPullRequestTypes from '../shared/types/linked-pull-requests';
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
 
 const linkedPullRequestGraphql = await import('../server/utils/linked-pull-request-graphql-utils');
-mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
+void mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
 
 let graphQLRequest: (query: string, variables: Record<string, unknown>) => Promise<unknown>;
 let requestQuery: Record<string, unknown> = {};
@@ -25,7 +25,7 @@ let requestQuery: Record<string, unknown> = {};
 (globalThis as unknown as { getQuery: (event: unknown) => Record<string, unknown> }).getQuery =
   () => requestQuery;
 
-mock.module('#server/utils/repo-route-utils', () => ({
+void mock.module('#server/utils/repo-route-utils', () => ({
   ...repoRouteUtils,
   extractIssueRouteParams: () => ({ owner: 'acme', repo: 'widgets', issueNumber: 7 }),
   executeGitHubRequest: async (

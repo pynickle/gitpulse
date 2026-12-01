@@ -4,9 +4,9 @@ import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 import * as prChecks from '../shared/utils/pr-checks';
 import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
 
 import type { DashboardIssuePrEntity } from '../app/utils/dashboardIssuePrCard';
 import { resolveIssueTypeColor } from '../app/utils/issueTypeColor';

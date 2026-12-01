@@ -9,15 +9,15 @@ import * as zodValidationUtils from '../server/utils/zod-validation-utils';
 import * as prChecks from '../shared/utils/pr-checks';
 import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
 
 const prCheckRollupGraphql = await import('../server/utils/pr-check-rollup-graphql-utils');
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => prCheckRollupGraphql);
-mock.module('#server/utils/pr-head-branch-utils', () => prHeadBranchUtils);
-mock.module('#server/utils/pr-merge-settings-utils', () => prMergeSettingsUtils);
+void mock.module('#server/utils/pr-check-rollup-graphql-utils', () => prCheckRollupGraphql);
+void mock.module('#server/utils/pr-head-branch-utils', () => prHeadBranchUtils);
+void mock.module('#server/utils/pr-merge-settings-utils', () => prMergeSettingsUtils);
 
 const { fetchPRMergeStatus } = await import('../server/utils/pr-merge-status-utils');
 

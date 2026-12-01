@@ -12,10 +12,10 @@ import * as bundledFonts from '../shared/utils/bundled-fonts';
 import * as followUtils from '../shared/utils/release-follows';
 import * as userSettingsUtils from '../shared/utils/user-settings';
 
-mock.module('#shared/types/tab-groups', () => tabGroups);
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
-mock.module('#shared/utils/release-follows', () => followUtils);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
+void mock.module('#shared/types/tab-groups', () => tabGroups);
+void mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
+void mock.module('#shared/utils/release-follows', () => followUtils);
+void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
 
 const { createDefaultUserSettings, mergeUserSettingsPatch } = userSettingsUtils;
 const { createInitialUserSettingsRequestState, createUserSettingsActions } =

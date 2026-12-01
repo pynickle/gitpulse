@@ -20,11 +20,11 @@ import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
 
 // Resolve Nuxt's alias to the real shared module for the production composable.
-mock.module('#shared/utils/composer-presentation', () => composerPresentation);
+void mock.module('#shared/utils/composer-presentation', () => composerPresentation);
 const { useComposerPresentation } = await import('../app/composables/useComposerPresentation');
-mock.module('~/utils/getQueryParamValue', () => ({ getQueryParamValue }));
-mock.module('~/utils/parseGitHubRepoPath', () => ({ parseGitHubRepoPath }));
-mock.module('~/utils/sessionLruCache', () => ({ createSessionLruCache }));
+void mock.module('~/utils/getQueryParamValue', () => ({ getQueryParamValue }));
+void mock.module('~/utils/parseGitHubRepoPath', () => ({ parseGitHubRepoPath }));
+void mock.module('~/utils/sessionLruCache', () => ({ createSessionLruCache }));
 const { useRepoFiles } = await import('../app/composables/useRepoFiles');
 
 const empty = defineComponent({ setup: () => () => h('span') });

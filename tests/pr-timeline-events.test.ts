@@ -1,13 +1,13 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-mock.module(
+void mock.module(
   '~/utils/groupAdjacentTimelineItems',
   () => import('../app/utils/groupAdjacentTimelineItems')
 );
-mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
+void mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
   parseGitHubMarkdownTarget: () => null,
 }));
-mock.module('~/utils/parseGitHubRepoPath', () => ({
+void mock.module('~/utils/parseGitHubRepoPath', () => ({
   parseGitHubRepoPath: () => null,
 }));
 

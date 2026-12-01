@@ -9,7 +9,7 @@ import { compileVue } from './helpers/compile-vue';
 import { compileGitHubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigation);
+void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigation);
 const { useGitHubLinkRouting } = await import('../app/composables/useGitHubLinkRouting');
 const profileLinkModules = await compileGitHubProfileLinkModules(useGitHubLinkRouting);
 const ProfileLink = profileLinkModules['~/components/ui/GitHubProfileLink.vue'].default;

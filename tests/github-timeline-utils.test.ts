@@ -2,13 +2,16 @@ import { describe, expect, mock, test } from 'bun:test';
 
 const reactions = await import('../shared/utils/reactions');
 
-mock.module(
+void mock.module(
   '#server/utils/github-graphql-utils',
   () => import('../server/utils/github-graphql-utils')
 );
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
+void mock.module('#shared/utils/reactions', () => reactions);
+void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
+void mock.module(
+  '#shared/types/comment-moderation',
+  () => import('../shared/types/comment-moderation')
+);
 
 const {
   assignCommitCheckRollups,

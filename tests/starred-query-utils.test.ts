@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import * as starredShared from '../shared/utils/starred';
 
-mock.module('#shared/utils/starred', () => starredShared);
+void mock.module('#shared/utils/starred', () => starredShared);
 
 const { STARRED_DEFAULT_PER_PAGE } = starredShared;
 const { parseStarredDirection, parseStarredSort } =

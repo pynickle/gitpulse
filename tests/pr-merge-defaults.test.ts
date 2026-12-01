@@ -8,7 +8,7 @@ const commitRead = {
 };
 
 // Aliases the util's GitHub pagination dependency so a test can count the reads.
-mock.module('#server/utils/github-timeline-utils', () => ({
+void mock.module('#server/utils/github-timeline-utils', () => ({
   fetchPaginatedArray: async () => {
     commitRead.calls += 1;
     if (commitRead.fail) throw new Error('commits unavailable');

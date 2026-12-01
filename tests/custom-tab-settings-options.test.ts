@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import * as githubSearchQuery from '../shared/utils/github-search-query';
 
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
+void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
 
 const { customTabEndpointOptions } = await import('../app/composables/useCustomTabSettingsOptions');
 

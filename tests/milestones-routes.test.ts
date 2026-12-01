@@ -43,16 +43,22 @@ const github = {
 
 const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
-mock.module('#server/utils/github-pagination', () => import('../server/utils/github-pagination'));
-mock.module(
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+void mock.module(
+  '#server/utils/repo-route-utils',
+  () => import('../server/utils/repo-route-utils')
+);
+void mock.module(
+  '#server/utils/github-pagination',
+  () => import('../server/utils/github-pagination')
+);
+void mock.module(
   '#server/utils/zod-validation-utils',
   () => import('../server/utils/zod-validation-utils')
 );
-mock.module('#shared/utils/milestones', () => import('../shared/utils/milestones'));
-mock.module('#server/utils/milestone-utils', () => import('../server/utils/milestone-utils'));
+void mock.module('#shared/utils/milestones', () => import('../shared/utils/milestones'));
+void mock.module('#server/utils/milestone-utils', () => import('../server/utils/milestone-utils'));
 
 const permissionsGet = (await import('../server/api/repos/[owner]/[repo]/permissions.get')).default;
 const milestonesGet = (await import('../server/api/repos/[owner]/[repo]/milestones.get')).default;

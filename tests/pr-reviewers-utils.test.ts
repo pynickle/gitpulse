@@ -23,12 +23,15 @@ const access = (eligible = true, pending = false) => ({
 });
 
 const reactions = await import('../shared/utils/reactions');
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
+void mock.module('#shared/utils/reactions', () => reactions);
+void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
+void mock.module(
+  '#shared/types/comment-moderation',
+  () => import('../shared/types/comment-moderation')
+);
 const timelineUtils = await import('../server/utils/github-timeline-utils');
-mock.module('#server/utils/github-timeline-utils', () => timelineUtils);
-mock.module(
+void mock.module('#server/utils/github-timeline-utils', () => timelineUtils);
+void mock.module(
   '#server/utils/zod-validation-utils',
   () => import('../server/utils/zod-validation-utils')
 );

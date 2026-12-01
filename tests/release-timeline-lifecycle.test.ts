@@ -22,8 +22,8 @@ import * as searchText from '../shared/utils/release-note-search-text';
 import * as timelineUtils from '../shared/utils/release-timeline';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('#shared/utils/release-timeline', () => timelineUtils);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
+void mock.module('#shared/utils/release-timeline', () => timelineUtils);
+void mock.module('#shared/utils/release-note-search-text', () => searchText);
 const { filterReleaseTimelineGroups } = await import('../app/utils/filterReleaseTimelineGroups');
 
 const { createReleaseTimelineSession } =

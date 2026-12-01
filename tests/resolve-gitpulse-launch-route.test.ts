@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 
 import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
 const { parseDashboardUrlTarget } = await import('../app/utils/dashboardUrlNavigationUtils');
 const { resolveNavigationEntryRoute } = await import('../app/utils/navigationEntryRouting');

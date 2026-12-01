@@ -6,7 +6,7 @@ import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 import { compileVue } from './helpers/compile-vue';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
 const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
 

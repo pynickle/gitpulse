@@ -2,7 +2,10 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import type { Octokit } from '@octokit/core';
 
-mock.module('#server/utils/github-auth-utils', () => import('../server/utils/github-auth-utils'));
+void mock.module(
+  '#server/utils/github-auth-utils',
+  () => import('../server/utils/github-auth-utils')
+);
 
 const { mapStackMergeResult, readPullRequestStackMerge, requestPullRequestStackMerge } =
   await import('../server/utils/pr-stack-merge-utils');

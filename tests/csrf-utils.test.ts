@@ -9,7 +9,7 @@ import {
 } from '../app/utils/csrf';
 import * as csrfUtils from '../app/utils/csrf';
 
-mock.module('~/utils/csrf', () => csrfUtils);
+void mock.module('~/utils/csrf', () => csrfUtils);
 
 type CapturedFetch = {
   request: unknown;

@@ -14,11 +14,11 @@ import { compileVue } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module(
+void mock.module(
   '~/utils/parseGitHubMarkdownTarget',
   () => import('../app/utils/parseGitHubMarkdownTarget')
 );
-mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
+void mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
 const timelineEvents = await import('../app/composables/usePRTimelineEvents');
 
 const createDom = (extra: Record<string, unknown> = {}) => {

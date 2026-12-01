@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { createDashboardFilterSourceState } from '../app/composables/useDashboardFilters';
 import * as githubSearchQuery from '../shared/utils/github-search-query';
 
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
+void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
 
 const { useDashboardRefreshCoordinator } =
   await import('../app/composables/useDashboardRefreshCoordinator');

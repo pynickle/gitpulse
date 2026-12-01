@@ -19,7 +19,7 @@ Object.assign(globalThis, {
 });
 
 const sharedReactions = await import('../shared/utils/reactions');
-mock.module('#shared/utils/reactions', () => sharedReactions);
+void mock.module('#shared/utils/reactions', () => sharedReactions);
 
 type RestResponder = (route: string, params: Record<string, unknown>) => unknown;
 type GraphqlResponder = (query: string, variables: Record<string, unknown>) => unknown;
@@ -51,29 +51,32 @@ const authAdapter = {
     userLogin: 'octocat',
   }),
 };
-mock.module('#server/utils/github-auth-utils', () => authAdapter);
-mock.module('../server/utils/github-auth-utils', () => authAdapter);
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-mock.module(
+void mock.module('#server/utils/github-auth-utils', () => authAdapter);
+void mock.module('../server/utils/github-auth-utils', () => authAdapter);
+void mock.module(
+  '#shared/types/comment-moderation',
+  () => import('../shared/types/comment-moderation')
+);
+void mock.module(
   '#shared/utils/release-note-search-text',
   () => import('../shared/utils/release-note-search-text')
 );
-mock.module(
+void mock.module(
   '#shared/utils/user-settings-storage-env',
   () => import('../shared/utils/user-settings-storage-env')
 );
-mock.module('#server/utils/issue-duplicate-target-utils', () => ({
+void mock.module('#server/utils/issue-duplicate-target-utils', () => ({
   fetchIssueDuplicateTarget: async () => undefined,
 }));
-mock.module('#server/utils/sub-issue-graphql-utils', () => ({
+void mock.module('#server/utils/sub-issue-graphql-utils', () => ({
   fetchIssueParentTarget: async () => undefined,
 }));
 
 const reactionUtils = await import('../server/utils/github-reaction-utils');
-mock.module('#server/utils/github-reaction-utils', () => reactionUtils);
+void mock.module('#server/utils/github-reaction-utils', () => reactionUtils);
 
 const moderationUtils = await import('../server/utils/comment-moderation-utils');
-mock.module('#server/utils/comment-moderation-utils', () => moderationUtils);
+void mock.module('#server/utils/comment-moderation-utils', () => moderationUtils);
 const releaseTimelineGraphql = await import('../server/utils/release-timeline-graphql-utils');
 const timelineHistoryUtils = await import('../server/utils/timeline-history-utils');
 

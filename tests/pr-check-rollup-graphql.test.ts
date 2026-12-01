@@ -4,9 +4,9 @@ import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
 import * as prChecks from '../shared/utils/pr-checks';
 import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
+void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
 
 const {
   PR_CHECK_ROLLUP_NODE_FIELDS,

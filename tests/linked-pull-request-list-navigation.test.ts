@@ -7,7 +7,7 @@ import type { UserNavigationSettings } from '#shared/types/user-settings';
 
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
 
 const settings = shallowRef({
   navigation: {

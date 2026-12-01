@@ -9,7 +9,7 @@ import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { interpolateTranslation } from './helpers/translation';
 import { createVueDom } from './helpers/vue-dom';
 
-mock.module(
+void mock.module(
   '~/composables/usePRTimelineEvents',
   () => import('../app/composables/usePRTimelineEvents')
 );
