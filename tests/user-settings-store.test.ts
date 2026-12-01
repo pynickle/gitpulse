@@ -350,7 +350,7 @@ describe('user settings store', () => {
           notification: { id: '' },
         },
       ],
-    } as UserSettingsPatch);
+    });
 
     expect(settings.notificationTodos).toEqual([
       {

@@ -492,7 +492,9 @@ describe('dashboard milestones page', () => {
       if (url.endsWith('/milestones') && method === 'POST') {
         if (failNextCreate) {
           failNextCreate = false;
-          throw { data: { statusMessage: 'Milestone already exists' } };
+          throw Object.assign(new Error('Milestone already exists'), {
+            data: { statusMessage: 'Milestone already exists' },
+          });
         }
         return sampleMilestone({ number: 9, title: 'v2.0.0' });
       }
@@ -668,9 +670,9 @@ describe('dashboard milestones page', () => {
 
     // Clicking Issue and PR rows opens matching Detail Overlay
     const rows = Array.from(
-      view.root.querySelectorAll('[data-testid="milestone-issue-row"]')
-    ) as HTMLElement[];
-    rows[0]!.click();
+      view.root.querySelectorAll<HTMLElement>('[data-testid="milestone-issue-row"]')
+    );
+    rows[0].click();
     await flush();
     expect(routerPushes[routerPushes.length - 1]).toMatchObject({
       path: '/dashboard',
@@ -681,9 +683,9 @@ describe('dashboard milestones page', () => {
     currentRoute.query = { repo: 'acme/widgets', milestone: '4' };
     await flush();
     const rowsAgain = Array.from(
-      view.root.querySelectorAll('[data-testid="milestone-issue-row"]')
-    ) as HTMLElement[];
-    rowsAgain[1]!.click();
+      view.root.querySelectorAll<HTMLElement>('[data-testid="milestone-issue-row"]')
+    );
+    rowsAgain[1].click();
     await flush();
     expect(routerPushes[routerPushes.length - 1]).toMatchObject({
       path: '/dashboard',

@@ -256,8 +256,8 @@ describe('DetailMilestone sidebar card + Metadata Editor Modal', () => {
     expect(manageLink?.getAttribute('to')).toBe('/dashboard/milestones?repo=acme%2Fwidgets');
 
     // Select open milestone #7 and save
-    radios[2]!.checked = true;
-    radios[2]!.dispatchEvent(new dom.window.Event('change'));
+    radios[2].checked = true;
+    radios[2].dispatchEvent(new dom.window.Event('change'));
     await flush();
     (dom.document.querySelector('.label-btn-save') as HTMLButtonElement).click();
     await flush();
@@ -275,8 +275,8 @@ describe('DetailMilestone sidebar card + Metadata Editor Modal', () => {
     const radios2 = Array.from(
       dom.document.querySelectorAll<HTMLInputElement>('input[type="radio"]')
     );
-    radios2[0]!.checked = true;
-    radios2[0]!.dispatchEvent(new dom.window.Event('change'));
+    radios2[0].checked = true;
+    radios2[0].dispatchEvent(new dom.window.Event('change'));
     await flush();
     (dom.document.querySelector('.label-btn-save') as HTMLButtonElement).click();
     await flush();

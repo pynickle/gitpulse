@@ -22,7 +22,7 @@ const MINIMUM_CONTRAST = 4.5;
 function channels(hex: string): [number, number, number] {
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!match) throw new Error(`Not an opaque hex colour: ${hex}`);
-  const value = match[1]!;
+  const value = match[1];
   return [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255) as [
     number,
     number,
@@ -43,7 +43,7 @@ function contrastRatio(foreground: string, background: string): number {
   const values = [relativeLuminance(foreground), relativeLuminance(background)].sort(
     (left, right) => right - left
   );
-  return (values[0]! + 0.05) / (values[1]! + 0.05);
+  return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
 describe('light presentation legibility', () => {
@@ -60,7 +60,7 @@ describe('light presentation legibility', () => {
       const unreadable = surfaceTones
         .map((surfaceTone) => ({
           surfaceTone,
-          ratio: Math.round(contrastRatio(light[textTone]!, light[surfaceTone]!) * 100) / 100,
+          ratio: Math.round(contrastRatio(light[textTone], light[surfaceTone]) * 100) / 100,
         }))
         .filter(({ ratio }) => ratio < MINIMUM_CONTRAST);
 

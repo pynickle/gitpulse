@@ -32,8 +32,8 @@ function parseDeclarations(block: string): Record<string, string> {
 function parseRules(css: string): Record<string, Record<string, string>> {
   return Object.fromEntries(
     [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [
-      selector!.trim(),
-      parseDeclarations(body!),
+      selector.trim(),
+      parseDeclarations(body),
     ])
   );
 }

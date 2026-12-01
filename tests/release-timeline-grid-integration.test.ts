@@ -158,9 +158,9 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
     configurable: true,
     value: function (this: HTMLElement): DOMRect {
       const scroller = grid.value?.scrollElement;
-      if (this === scroller) return rect(0, 400) as DOMRect;
+      if (this === scroller) return rect(0, 400);
       if (this.classList.contains('release-timeline-grid__rows'))
-        return rect(16 - (scroller?.scrollTop ?? 0), 4000) as DOMRect;
+        return rect(16 - (scroller?.scrollTop ?? 0), 4000);
       if (this.classList.contains('release-timeline-grid__row')) {
         let top = 16 - (scroller?.scrollTop ?? 0);
         for (const sibling of Array.from(this.parentElement!.children)) {
@@ -171,15 +171,9 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
               ? 48
               : 210;
         }
-        return rect(
-          top,
-          this.classList.contains('release-timeline-grid__row--date') ? 48 : 210
-        ) as DOMRect;
+        return rect(top, this.classList.contains('release-timeline-grid__row--date') ? 48 : 210);
       }
-      return (
-        this.closest('.release-timeline-grid__row')?.getBoundingClientRect() ??
-        (rect(0, 0) as DOMRect)
-      );
+      return this.closest('.release-timeline-grid__row')?.getBoundingClientRect() ?? rect(0, 0);
     },
   });
   try {
@@ -209,7 +203,7 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
         groups.value = [
           {
             date: '2026-10-10',
-            items: [item(101), item(102), item(103), ...groups.value[0]!.items],
+            items: [item(101), item(102), item(103), ...groups.value[0].items],
           },
         ];
       await flush();
@@ -241,7 +235,7 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
         distant ? '1' : '101'
       );
       expect(
-        scrollPositions.every((top, index) => index === 0 || top <= scrollPositions[index - 1]!)
+        scrollPositions.every((top, index) => index === 0 || top <= scrollPositions[index - 1])
       ).toBe(true);
       return;
     }
@@ -256,7 +250,7 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
     groups.value = [
       {
         date: '2026-10-10',
-        items: [item(101), item(102), item(103), item(104), ...groups.value[0]!.items],
+        items: [item(101), item(102), item(103), item(104), ...groups.value[0].items],
       },
     ];
     await flush();
@@ -290,10 +284,10 @@ test('the production grid places the previous-refresh marker between publication
     );
     await nextTick();
     const rows = Array.from(dom.document.querySelectorAll('.release-timeline-grid__row'));
-    const marker = rows[2]!.querySelector('[role="separator"]');
-    expect(rows[1]!.querySelector('[data-release="15"]')).not.toBeNull();
+    const marker = rows[2].querySelector('[role="separator"]');
+    expect(rows[1].querySelector('[data-release="15"]')).not.toBeNull();
     expect(marker?.textContent?.trim()).toBe('releaseTimeline.previousRefreshMark');
-    expect(rows[3]!.querySelector('[data-release="10"]')).not.toBeNull();
+    expect(rows[3].querySelector('[data-release="10"]')).not.toBeNull();
   } finally {
     await dom.cleanup();
   }

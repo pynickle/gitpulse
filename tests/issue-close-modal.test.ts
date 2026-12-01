@@ -161,11 +161,11 @@ const fieldNamed = (name: string) =>
   dialog()!.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
 const rowTexts = () =>
   Array.from(dialog()!.querySelectorAll<HTMLElement>('[data-picker-row]')).map((row) =>
-    row.textContent!.replace(/\s+/g, ' ').trim()
+    row.textContent.replace(/\s+/g, ' ').trim()
   );
 const rowNamed = (text: string) =>
   Array.from(dialog()!.querySelectorAll<HTMLElement>('[data-picker-row]')).find((row) =>
-    row.textContent!.includes(text)
+    row.textContent.includes(text)
   )!;
 const radio = (value: string) =>
   dialog()!.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!;
@@ -226,7 +226,7 @@ test('closes as Completed or Not planned without choosing a Duplicate Target', a
 test('finds a Duplicate Target in the current repository by title or number', async () => {
   const { calls } = mountActions((call) => {
     if (call.path !== '/api/search/issues') throw new Error(`unexpected ${call.path}`);
-    if (call.params.q!.includes(' 5 ')) {
+    if (call.params.q.includes(' 5 ')) {
       return page([issue(5, 'Login fails'), issue(15, 'Session expires early')]);
     }
     if (call.params.page === '2') return page([issue(3, 'Older report')], 2);
@@ -278,7 +278,7 @@ test('chooses a cross-repository Duplicate Target through accessible and GitHub-
   const { calls, emitted } = mountActions((call) => {
     switch (call.path) {
       case '/api/search/issues':
-        return call.params.q!.startsWith('repo:other/lib')
+        return call.params.q.startsWith('repo:other/lib')
           ? page([issue(42, 'Original report')])
           : page([issue(5, 'Login fails')]);
       case '/api/repos':
@@ -315,8 +315,8 @@ test('chooses a cross-repository Duplicate Target through accessible and GitHub-
     'issueDetail.yourRepositories',
     'issueDetail.searchAllGitHub',
   ]);
-  expect(scopes[0]!.getAttribute('aria-selected')).toBe('true');
-  await click(scopes[1]!);
+  expect(scopes[0].getAttribute('aria-selected')).toBe('true');
+  await click(scopes[1]);
   expect(rowTexts()).toEqual(['other/lib']);
 
   // GitHub-wide search never enumerates every repository for an empty query.

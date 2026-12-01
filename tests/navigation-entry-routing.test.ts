@@ -288,7 +288,7 @@ describe('routeToNavigationEntry', () => {
       },
     });
 
-    expect(resolveNavigationEntryRoute(searchedEntry!).query).toEqual({
+    expect(resolveNavigationEntryRoute(searchedEntry).query).toEqual({
       tab: 'repos',
       repo: 'octo/repo',
       branch: undefined,
@@ -590,7 +590,7 @@ describe('routeToNavigationEntry / resolveNavigationEntryRoute round trip', () =
     const failures = corpus
       .filter(({ entry }) => {
         const resolved = resolveNavigationEntryRoute(entry);
-        const reparsed = derive(resolved.path, resolved.query as Record<string, unknown>);
+        const reparsed = derive(resolved.path, resolved.query);
         return !isSameNavigationEntry(reparsed, expectedAfterRoundTrip(entry));
       })
       .map(({ label }) => label);

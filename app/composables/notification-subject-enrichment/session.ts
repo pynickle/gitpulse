@@ -3,7 +3,6 @@ import type {
   NotificationSubjectEnrichmentResult,
   NotificationSubjectEnrichmentTarget,
 } from '#shared/types/notifications';
-import type { PullRequestCheckRollup } from '#shared/types/pr-checks';
 import { readLinkedPullRequestListSummary } from '#shared/utils/linked-pull-requests';
 import { readPullRequestMergeability } from '#shared/utils/pull-request-conflicts';
 import { readSubIssueProgress } from '#shared/utils/sub-issues';
@@ -177,26 +176,26 @@ const toValidResult = (
   return {
     key: target.key,
     title: value.title,
-    updatedAt: value.updatedAt as string | undefined,
+    updatedAt: value.updatedAt,
     state: state as NotificationSubjectEnrichmentResult['state'],
     stateReason:
       target.type === 'issues' && typeof value.stateReason === 'string'
         ? value.stateReason
         : undefined,
-    draft: value.draft as boolean | undefined,
-    isAnswered: value.isAnswered as boolean | undefined,
+    draft: value.draft,
+    isAnswered: value.isAnswered,
     issueType: issueType as NotificationSubjectEnrichmentResult['issueType'],
     labels: labels as NotificationSubjectEnrichmentResult['labels'],
-    comments: comments as number | undefined,
-    authorLogin: value.authorLogin as string | undefined,
-    authorAvatarUrl: value.authorAvatarUrl as string | undefined,
+    comments,
+    authorLogin: value.authorLogin,
+    authorAvatarUrl: value.authorAvatarUrl,
     ...(linkedSummary
       ? {
           linkedPullRequestCount: linkedSummary.count,
           linkedPullRequest: linkedSummary.identity ?? undefined,
         }
       : {}),
-    ...(checkRollup !== undefined ? { checkRollup: checkRollup as PullRequestCheckRollup } : {}),
+    ...(checkRollup !== undefined ? { checkRollup: checkRollup } : {}),
     ...(mergeable ? { mergeable } : {}),
     ...(subIssuesSummary ? { subIssuesSummary } : {}),
   };

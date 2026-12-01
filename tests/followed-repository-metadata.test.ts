@@ -27,7 +27,7 @@ const stored: FollowedRepository[] = [
 function harness(followsInSettings = stored) {
   const calls: Array<{ query: string; ids: string[] }> = [];
   let response: unknown = { nodes: [] };
-  let failure: unknown = null;
+  let failure: Error | null = null;
   const renames: Array<Record<string, unknown>> = [];
   let failRename = false;
 
@@ -59,7 +59,7 @@ function harness(followsInSettings = stored) {
     setResponse: (value: unknown) => {
       response = value;
     },
-    fail: (error: unknown) => {
+    fail: (error: Error) => {
       failure = error;
     },
     failRename: () => {
@@ -211,21 +211,23 @@ test('keeps partial GraphQL failures retryable while preserving successful and m
     primaryLanguage: null,
     stargazerCount: 0,
   };
-  app.fail({
-    data: {
-      nodes: [
-        null,
-        { ...availableNode, nameWithOwner: 'octo/partial', description: null },
-        null,
-        availableNode,
+  app.fail(
+    Object.assign(new Error('INTERNAL'), {
+      data: {
+        nodes: [
+          null,
+          { ...availableNode, nameWithOwner: 'octo/partial', description: null },
+          null,
+          availableNode,
+        ],
+      },
+      errors: [
+        { type: 'INTERNAL', path: ['nodes', 0] },
+        { type: 'INTERNAL', path: ['nodes', 1, 'description'] },
+        { type: 'NOT_FOUND', path: ['nodes', 2] },
       ],
-    },
-    errors: [
-      { type: 'INTERNAL', path: ['nodes', 0] },
-      { type: 'INTERNAL', path: ['nodes', 1, 'description'] },
-      { type: 'NOT_FOUND', path: ['nodes', 2] },
-    ],
-  });
+    })
+  );
 
   const result = await app.load();
   expect(result.repositories).toEqual({
@@ -246,7 +248,12 @@ test('keeps partial GraphQL failures retryable while preserving successful and m
 
 test('treats a partial rate limit without a node path as transient', async () => {
   const app = harness([{ id: 'R_failed', owner: 'octo', name: 'failed' }]);
-  app.fail({ data: { nodes: [null] }, errors: [{ type: 'RATE_LIMITED' }] });
+  app.fail(
+    Object.assign(new Error('RATE_LIMITED'), {
+      data: { nodes: [null] },
+      errors: [{ type: 'RATE_LIMITED' }],
+    })
+  );
 
   expect((await app.load()).repositories).toEqual({ R_failed: { status: 'transient' } });
 });

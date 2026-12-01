@@ -137,18 +137,18 @@ const relativeTime = { useRelativeTimeNow: () => shallowRef(0) };
 const duration = { formatDurationFromNow };
 
 const PickerModal = await compileVue('app/components/dashboard/PickerModal.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   '~/components/ui/ScrollArea.vue': { default: slotStub },
 });
 
 const StackLayerList = await compileVue('app/components/dashboard/pr/PRStackLayerList.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '#shared/utils/pr-stack': prStack,
 });
 
 const StackDetail = await compileVue('app/components/dashboard/pr/PRStackDetail.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '#shared/utils/pr-stack': prStack,
   '~/components/dashboard/PickerModal.vue': { default: PickerModal },
@@ -156,7 +156,7 @@ const StackDetail = await compileVue('app/components/dashboard/pr/PRStackDetail.
 });
 
 const StackChip = await compileVue('app/components/dashboard/pr/PRStackChip.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '~/components/dashboard/pr/PRStackDetail.vue': { default: StackDetail },
 });
@@ -164,7 +164,7 @@ const StackChip = await compileVue('app/components/dashboard/pr/PRStackChip.vue'
 const StackRebaseDialog = await compileVue(
   'app/components/dashboard/pr/PRStackRebaseDialog.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
     '~/utils/getFetchErrorMessage': { getFetchErrorMessage },
   },
@@ -175,7 +175,7 @@ const Header = await compileVue(
   'app/components/dashboard/pr/PRHeader.vue',
   {
     ...githubProfileLinkModules,
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
     '~/components/dashboard/pr/PRStackChip.vue': { default: StackChip },
     '~/components/dashboard/reactions/ReactionBar.vue': { default: slotStub },
@@ -200,7 +200,7 @@ const MergeBox = await compileVue(
   'app/components/dashboard/pr/PRMergeBox.vue',
   {
     ...githubProfileLinkModules,
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
     '#shared/utils/pr-checks': prChecks,
     '#shared/utils/pr-stack': prStack,
@@ -1125,7 +1125,7 @@ describe('review workspace Stack Chip', () => {
     const Workspace = await compileVue(
       'app/components/dashboard/pr/PRReviewWorkspace.vue',
       {
-        '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+        '@lucide/vue': new Proxy({}, { get: () => icon }),
         '#shared/utils/pr-review-workspace-presentation': prReviewWorkspacePresentation,
         '~/components/dashboard/pr/PRReviewBottomBar.vue': { default: slotStub },
         '~/components/dashboard/pr/PRReviewDiffViewer.vue': { default: slotStub },

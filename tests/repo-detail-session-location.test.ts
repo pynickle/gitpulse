@@ -20,7 +20,7 @@ const { createRepoDetailLocation } =
 const createHarness = (query: Record<string, unknown> = {}) => {
   const route = reactive({
     path: '/dashboard',
-    query: { repo: 'octo/repo', ...query } as Record<string, unknown>,
+    query: { repo: 'octo/repo', ...query },
   });
   const replace = mock(async (location: { query?: Record<string, unknown> }) => {
     if (location.query) {

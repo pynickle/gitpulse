@@ -122,7 +122,8 @@ The test: Every changed line should trace directly to the user's request.
 
 ## Linting, Formatting, Hooks
 
-- Oxlint runs the `unicorn`, `typescript` and `oxc` plugins with `correctness` at `deny`, so `bun run lint` fails on any diagnostic. Formatting, linting and hook commands: `CONTRIBUTING.md`.
+- Oxlint runs the `unicorn`, `typescript`, `oxc`, `vue`, `import` and `promise` plugins with `correctness` at `deny`, so `bun run lint` fails on any diagnostic. Formatting, linting and hook commands: `CONTRIBUTING.md`.
+- Code outside `tests/` must not use Bun APIs, because deploy targets include Node (Vercel); `no-restricted-imports` bans `bun`/`bun:*` and `no-restricted-globals` bans `Bun` there, while `tests/**` is exempt because Bun is the only runner for them.
 
 ## Testing
 

@@ -131,10 +131,10 @@ export async function createReleaseTimelineTestHandler(baseURL = '/') {
       const { getUserSettingsLogin, patchUserSettings } =
         await import('../../server/utils/user-settings-utils');
       const login = await getUserSettingsLogin(event);
-      const body = (await readBody(event)) as {
+      const body = await readBody<{
         follows?: FixtureRepository[];
         pages?: Record<string, FixturePage>;
-      };
+      }>(event);
       scenario.pages = body.pages ?? {};
       if (body.follows) await patchUserSettings(login, { followedRepositories: body.follows });
       return { ok: true };
@@ -158,7 +158,7 @@ export async function createReleaseTimelineTestHandler(baseURL = '/') {
       const { createTimelineHistoryService } =
         await import('../../server/utils/timeline-history-utils');
       const login = await getUserSettingsLogin(event);
-      const body = (await readBody(event)) as { baseline: string };
+      const body = await readBody<{ baseline: string }>(event);
       await createTimelineHistoryService().advanceBaseline(login, body.baseline);
       return { ok: true };
     })

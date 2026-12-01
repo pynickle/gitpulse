@@ -563,12 +563,15 @@ export async function fetchPRReviewThreads(
   let cursor: string | null = startCursor ?? null;
 
   while (true) {
-    const response = (await octokit.graphql(PR_REVIEW_THREADS_QUERY, {
-      owner,
-      repo,
-      pullNumber,
-      cursor,
-    })) as PRReviewThreadsGraphQLResponse;
+    const response = await octokit.graphql<PRReviewThreadsGraphQLResponse>(
+      PR_REVIEW_THREADS_QUERY,
+      {
+        owner,
+        repo,
+        pullNumber,
+        cursor,
+      }
+    );
     const reviewThreads = response.repository?.pullRequest?.reviewThreads;
 
     for (const thread of reviewThreads?.nodes ?? []) {
@@ -646,12 +649,15 @@ export async function fetchPRReviewMetadata(
   let cursor: string | null = startCursor ?? null;
 
   while (true) {
-    const response = (await octokit.graphql(PR_REVIEW_METADATA_QUERY, {
-      owner,
-      repo,
-      pullNumber,
-      cursor,
-    })) as PRReviewMetadataGraphQLResponse;
+    const response = await octokit.graphql<PRReviewMetadataGraphQLResponse>(
+      PR_REVIEW_METADATA_QUERY,
+      {
+        owner,
+        repo,
+        pullNumber,
+        cursor,
+      }
+    );
     const reviews = response.repository?.pullRequest?.reviews;
     collectReviewMetadata(reviews?.nodes, metadataByReviewId);
 
@@ -875,12 +881,12 @@ export async function fetchPRForcePushRefs(
   let cursor: string | null = startCursor ?? null;
 
   while (true) {
-    const response = (await octokit.graphql(PR_FORCE_PUSH_QUERY, {
+    const response = await octokit.graphql<PRForcePushesGraphQLResponse>(PR_FORCE_PUSH_QUERY, {
       owner,
       repo,
       pullNumber,
       cursor,
-    })) as PRForcePushesGraphQLResponse;
+    });
     const items = response.repository?.pullRequest?.timelineItems;
     refs.push(...toForcePushRefs(items?.nodes));
 
@@ -904,12 +910,15 @@ export async function fetchPRAutomaticBaseChanges(
   let cursor: string | null = startCursor ?? null;
 
   while (true) {
-    const response = (await octokit.graphql(PR_AUTOMATIC_BASE_CHANGE_QUERY, {
-      owner,
-      repo,
-      pullNumber,
-      cursor,
-    })) as PRAutomaticBaseChangesGraphQLResponse;
+    const response = await octokit.graphql<PRAutomaticBaseChangesGraphQLResponse>(
+      PR_AUTOMATIC_BASE_CHANGE_QUERY,
+      {
+        owner,
+        repo,
+        pullNumber,
+        cursor,
+      }
+    );
     const items = response.repository?.pullRequest?.automaticBaseChanges;
     changes.push(...toAutomaticBaseChanges(items?.nodes));
 
@@ -933,12 +942,12 @@ export async function fetchPRStackChanges(
   let cursor: string | null = startCursor ?? null;
 
   while (true) {
-    const response = (await octokit.graphql(PR_STACK_CHANGE_QUERY, {
+    const response = await octokit.graphql<PRStackChangesGraphQLResponse>(PR_STACK_CHANGE_QUERY, {
       owner,
       repo,
       pullNumber,
       cursor,
-    })) as PRStackChangesGraphQLResponse;
+    });
     const items = response.repository?.pullRequest?.stackChanges;
     changes.push(...toStackChanges(items?.nodes));
 
@@ -971,11 +980,14 @@ export async function fetchPRTimelineSupplement(
 ): Promise<PRTimelineSupplement> {
   let response: PRTimelineSupplementGraphQLResponse;
   try {
-    response = (await octokit.graphql(PR_TIMELINE_SUPPLEMENT_QUERY, {
-      owner,
-      repo,
-      pullNumber,
-    })) as PRTimelineSupplementGraphQLResponse;
+    response = await octokit.graphql<PRTimelineSupplementGraphQLResponse>(
+      PR_TIMELINE_SUPPLEMENT_QUERY,
+      {
+        owner,
+        repo,
+        pullNumber,
+      }
+    );
   } catch (error) {
     const partial = getPartialGraphQLData<PRTimelineSupplementGraphQLResponse>(error);
     if (!partial) throw error;
@@ -2217,7 +2229,7 @@ export function enrichPRTimelineWithReviewData(
 
   return enriched.filter((item) => {
     if (item.eventType === 'review_dismissed') {
-      const review = item.review as { id?: string } | undefined;
+      const review = item.review;
       return !review?.id || !reviewIdsInTimeline.has(review.id);
     }
 
@@ -2358,14 +2370,7 @@ function buildDismissalsByReviewId(timeline: SortableTimelineItem[]) {
       continue;
     }
 
-    const review = item.review as
-      | {
-          id?: string;
-          state?: string;
-          dismissalMessage?: string;
-          dismissalCommitId?: string;
-        }
-      | undefined;
+    const review = item.review;
     const reviewId = review?.id;
 
     if (!reviewId) {

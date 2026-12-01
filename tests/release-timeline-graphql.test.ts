@@ -160,10 +160,10 @@ describe('fetchFollowedRepositoryReleaseLookups', () => {
       { cursors: { A: 'A1', B: 'B1' } }
     );
     expect(requests).toHaveLength(1);
-    expect(requests[0]!.query).toContain('first: 100');
-    expect(requests[0]!.query).toContain('after: $after0');
-    expect(requests[0]!.query).toContain('after: $after1');
-    expect(requests[0]!.variables).toMatchObject({
+    expect(requests[0].query).toContain('first: 100');
+    expect(requests[0].query).toContain('after: $after0');
+    expect(requests[0].query).toContain('after: $after1');
+    expect(requests[0].variables).toMatchObject({
       id0: 'A',
       after0: 'A1',
       id1: 'B',
@@ -206,7 +206,7 @@ describe('fetchFollowedRepositoryReleaseLookups', () => {
       {
         graphql: async (_query, variables) => {
           calls += 1;
-          const ids = Object.entries(variables!)
+          const ids = Object.entries(variables)
             .filter(([name]) => name.startsWith('id'))
             .map(([, id]) => id as string);
           if (ids.includes('R_flaky') && ids.length === 1) {
@@ -337,7 +337,7 @@ test('a coordinated round spans bounded GraphQL chunks and preserves valid parti
   const result = await fetchFollowedRepositoryReleaseLookups(
     {
       graphql: async (_query, variables) => {
-        const ids = Object.entries(variables!)
+        const ids = Object.entries(variables)
           .filter(([name]) => name.startsWith('id'))
           .map(([, id]) => id as string);
         counts.push(ids.length);
@@ -349,7 +349,12 @@ test('a coordinated round spans bounded GraphQL chunks and preserves valid parti
               : { id, releases: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
           ])
         );
-        if (ids.includes('R0')) throw { data, errors: [{ path: ['repo1'], type: 'RATE_LIMITED' }] };
+        if (ids.includes('R0')) {
+          throw Object.assign(new Error('RATE_LIMITED'), {
+            data,
+            errors: [{ path: ['repo1'], type: 'RATE_LIMITED' }],
+          });
+        }
         return data;
       },
     },
@@ -367,7 +372,7 @@ test('optional nested GraphQL errors preserve usable cards and connection progre
   const result = await fetchFollowedRepositoryReleaseLookups(
     {
       graphql: async () => {
-        throw {
+        throw Object.assign(new Error('INTERNAL'), {
           data: {
             repo0: {
               id: 'A',
@@ -385,7 +390,7 @@ test('optional nested GraphQL errors preserve usable cards and connection progre
             },
           },
           errors: [{ path: ['repo0', 'releases', 'nodes', 0, 'reactionGroups'], type: 'INTERNAL' }],
-        };
+        });
       },
     },
     [follow('A')],
@@ -398,7 +403,7 @@ test('missing release nodes retain valid siblings but mark the page incomplete f
   const result = await fetchFollowedRepositoryReleaseLookups(
     {
       graphql: async () => {
-        throw {
+        throw Object.assign(new Error('INTERNAL'), {
           data: {
             repo0: {
               id: 'A',
@@ -412,7 +417,7 @@ test('missing release nodes retain valid siblings but mark the page incomplete f
             },
           },
           errors: [{ path: ['repo0', 'releases', 'nodes', 1], type: 'INTERNAL' }],
-        };
+        });
       },
     },
     [follow('A')],

@@ -59,9 +59,9 @@ class FakeRedisClient {
   async eval(script: string, options: RedisEvalOptions) {
     this.evalCalls.push({ script, options });
     if (options.keys.length === 2) {
-      if (this.values.get(options.keys[0]!) !== options.arguments[0]) return 0;
-      this.values.set(options.keys[1]!, options.arguments[1]!);
-    } else this.values.delete(options.keys[0]!);
+      if (this.values.get(options.keys[0]) !== options.arguments[0]) return 0;
+      this.values.set(options.keys[1], options.arguments[1]);
+    } else this.values.delete(options.keys[0]);
     return 1;
   }
 
@@ -314,10 +314,10 @@ describe('TTL and remove support', () => {
       async eval(_script: string, keys: string[], args: string[]) {
         evalCalls.push({ keys, args });
         if (keys.length === 2) {
-          if (values.get(keys[0]!) !== args[0]) return 0;
-          values.set(keys[1]!, JSON.parse(args[1]!));
+          if (values.get(keys[0]) !== args[0]) return 0;
+          values.set(keys[1], JSON.parse(args[1]));
         } else {
-          values.delete(keys[0]!);
+          values.delete(keys[0]);
         }
         return 1;
       },

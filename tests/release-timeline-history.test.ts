@@ -128,9 +128,9 @@ test('Upstash uses canonical account/collection keys, JSON snapshots and atomic 
       return 'OK' as const;
     },
     async eval(_script: string, keys: string[], args: unknown[]) {
-      if (JSON.parse(values.get(keys[0]!) ?? 'null') === args[0]) {
-        if (keys.length === 2) values.set(keys[1]!, String(args[1]));
-        else values.delete(keys[0]!);
+      if (JSON.parse(values.get(keys[0]) ?? 'null') === args[0]) {
+        if (keys.length === 2) values.set(keys[1], String(args[1]));
+        else values.delete(keys[0]);
         return 1;
       }
       return 0;

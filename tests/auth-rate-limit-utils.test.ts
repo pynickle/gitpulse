@@ -27,7 +27,7 @@ class FakeRedisRateLimitClient {
     if (this.failNext) {
       throw new Error('Redis unavailable');
     }
-    const key = options.keys[0]!;
+    const key = options.keys[0];
     if (script.includes('INCR')) {
       const windowMs = Number(options.arguments[0]);
       const existing = this.counts.get(key);

@@ -83,8 +83,8 @@ test('archives through the GraphQL mutation and reports the new state', async ()
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ archived: true });
   expect(graphqlCalls).toHaveLength(1);
-  expect(graphqlCalls[0]!.query).toContain('archivePullRequest');
-  expect(graphqlCalls[0]!.variables).toEqual({ input: { pullRequestId: 'PR_node_7' } });
+  expect(graphqlCalls[0].query).toContain('archivePullRequest');
+  expect(graphqlCalls[0].variables).toEqual({ input: { pullRequestId: 'PR_node_7' } });
 });
 
 test('unarchives through the matching mutation, which leaves the pull request closed', async () => {
@@ -95,8 +95,8 @@ test('unarchives through the matching mutation, which leaves the pull request cl
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ archived: false });
   expect(graphqlCalls).toHaveLength(1);
-  expect(graphqlCalls[0]!.query).toContain('unarchivePullRequest');
-  expect(graphqlCalls[0]!.query).toContain('mutation UnarchivePullRequest');
+  expect(graphqlCalls[0].query).toContain('unarchivePullRequest');
+  expect(graphqlCalls[0].query).toContain('mutation UnarchivePullRequest');
 });
 
 test('rejects a missing or unknown action without touching GitHub', async () => {

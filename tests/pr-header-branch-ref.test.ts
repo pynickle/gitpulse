@@ -195,7 +195,7 @@ describe('pull request header eyebrow and branch refs', () => {
 
     expect(toggle).not.toBeNull();
     expect(copy).not.toBeNull();
-    expect(toggle?.contains(copy!)).toBe(false);
+    expect(toggle?.contains(copy)).toBe(false);
     expect(toggle?.querySelector('.header-branch')).not.toBeNull();
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     expect(branchRow?.classList.contains('is-expanded')).toBe(false);

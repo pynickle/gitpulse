@@ -137,12 +137,11 @@ test('the menu fits a clipped label and uses the trigger font across its portal'
   const trigger = root.querySelector<HTMLButtonElement>('[role="combobox"]')!;
   trigger.style.fontSize = '11px';
   root.querySelector<HTMLElement>('.filter-dropdown')!.getBoundingClientRect = () =>
-    new dom!.window.DOMRect(300, 100, 60, 20) as unknown as DOMRect;
+    new dom!.window.DOMRect(300, 100, 60, 20);
   trigger.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   await nextTick();
   const panel = dom.document.querySelector<HTMLElement>('.filter-dropdown-panel')!;
-  panel.getBoundingClientRect = () =>
-    new dom!.window.DOMRect(300, 124, 80, 180) as unknown as DOMRect;
+  panel.getBoundingClientRect = () => new dom!.window.DOMRect(300, 124, 80, 180);
   const label = panel.querySelector<HTMLElement>('.filter-dropdown-option-label')!;
   Object.defineProperty(label, 'scrollWidth', { value: 140 });
   Object.defineProperty(label, 'clientWidth', { value: 24 });

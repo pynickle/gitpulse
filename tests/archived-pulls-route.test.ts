@@ -23,7 +23,7 @@ interface SearchCall {
 
 const searchCalls: SearchCall[] = [];
 let searchPages: Record<string, unknown>[][] = [[]];
-let searchError: unknown = null;
+let searchError: Error | null = null;
 
 const github = {
   request: async (route: string, parameters: Record<string, unknown>) => {

@@ -165,7 +165,7 @@ test.each(['github', 'pat'] as const)(
     expect(await redeemed.json()).toMatchObject({ user: { login: 'octocat' } });
     const appCookie = redeemed.headers.getSetCookie().join();
     expect(appCookie).toContain('HttpOnly');
-    expect(appCookie).not.toContain(browserCookie.split(';')[0]!);
+    expect(appCookie).not.toContain(browserCookie.split(';')[0]);
     expect(appCookie).not.toContain('github-token');
     const appSession = await request(
       '/test/session',

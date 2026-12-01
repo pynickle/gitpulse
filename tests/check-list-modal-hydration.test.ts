@@ -13,7 +13,7 @@ const i18n = { useI18n: () => ({ t: (key: string) => key, locale: ref('en') }) }
 const CheckListRows = await compileVue(
   'app/components/dashboard/pr/CheckListRows.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     '#shared/utils/pr-checks': checks,
     'test/i18n': i18n,
     'test/relative-time': { useRelativeTimeNow: () => shallowRef(0) },

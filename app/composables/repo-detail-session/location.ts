@@ -86,7 +86,7 @@ export function createRepoDetailLocation({ route, router }: RepoDetailLocationOp
     if (Object.hasOwn(route.query, 'path')) return;
 
     const section: RepoDetailSection | undefined =
-      activePanel.value === 'files' ? undefined : (activePanel.value as RepoDetailSection);
+      activePanel.value === 'files' ? undefined : activePanel.value;
     const page =
       activePanel.value === 'commits'
         ? resumeCommitsPage.value

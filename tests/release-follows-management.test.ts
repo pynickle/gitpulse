@@ -197,7 +197,7 @@ function harness(options?: {
       observe() {}
       unobserve() {}
       disconnect() {}
-    } as unknown as typeof ResizeObserver;
+    };
   }
 
   const dom = createVueDom({
@@ -355,7 +355,7 @@ test('Compact View is the default and Detailed View switches the whole collectio
   expect(page.metadataRequests).toHaveLength(1);
 
   const description = `${'A dashboard for review. '.repeat(12)}UNIQUE-TAIL`;
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', description, 'TypeScript', 12, {
@@ -409,7 +409,7 @@ test('restores a saved Detailed View, keeps identities usable, and reuses metada
   await flush();
   expect(page.metadataRequests).toHaveLength(1);
 
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -441,7 +441,7 @@ test('restores a saved Detailed View, keeps identities usable, and reuses metada
   await flush();
   expect(again.metadataRequests).toHaveLength(1);
   expect(again.desktop().textContent).not.toContain('Alpha tools');
-  again.metadataRequests[0]!.resolve({
+  again.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Fresh alpha', 'Go', 9),
@@ -458,7 +458,7 @@ test('retries a failed repository without discarding successful metadata or foll
     unavailable: ['R_alpha'],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -475,7 +475,7 @@ test('retries a failed repository without discarding successful metadata or foll
   expect(pendingRetry?.disabled).toBe(true);
   expect(pendingRetry?.getAttribute('aria-busy')).toBe('true');
   expect(pendingRetry?.querySelector('.is-spinning')).not.toBeNull();
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_alpha: { status: 'transient' },
@@ -506,7 +506,7 @@ test('loads metadata for a repository added while its settings save is still in 
     follows: [repo('R_alpha', 'alpha', 'widgets')],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -524,9 +524,9 @@ test('loads metadata for a repository added while its settings save is still in 
 
   expect(page.saveRequests).toHaveLength(1);
   expect(page.metadataRequests).toHaveLength(2);
-  expect(page.metadataRequests[1]!.repositories).toEqual([repo('R_new', 'new', 'lib')]);
+  expect(page.metadataRequests[1].repositories).toEqual([repo('R_new', 'new', 'lib')]);
 
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_new: available('new', 'lib', 'Brand new', 'Rust', 1),
@@ -539,8 +539,8 @@ test('loads metadata for a repository added while its settings save is still in 
   expect(row?.querySelector('.followed-list__retry')).toBeNull();
   expect(page.desktop().textContent).toContain('Alpha tools');
 
-  page.saveRequests[0]!.deferred.resolve(
-    mergeUserSettingsPatch(page.settings.value, page.saveRequests[0]!.patch)
+  page.saveRequests[0].deferred.resolve(
+    mergeUserSettingsPatch(page.settings.value, page.saveRequests[0].patch)
   );
   await added;
   await flush();
@@ -555,7 +555,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   await flush();
   removed.buttonIn(removed.desktop(), 'Remove gamma/tools').click();
   await flush();
-  removed.metadataRequests[0]!.resolve({
+  removed.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -575,7 +575,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   page.user.value = { login: 'hubot' };
   await flush();
   expect(page.metadataRequests).toHaveLength(2);
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'SECRET octocat', 'Go', 4),
@@ -583,7 +583,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   });
   await flush();
   expect(page.desktop().textContent).not.toContain('SECRET octocat');
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Hubot copy', 'Rust', 8),
@@ -600,7 +600,7 @@ test('reloads renamed repository names and rolls back a failed view save', async
     follows: [repo('R_alpha', 'old-owner', 'widgets')],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: true,
     repositories: {
       R_alpha: available('new-owner', 'widgets', 'Renamed project', 'Go', 2),
@@ -608,7 +608,7 @@ test('reloads renamed repository names and rolls back a failed view save', async
   });
   await flush();
   expect(page.loadRequests).toHaveLength(1);
-  page.loadRequests[0]!.resolve(
+  page.loadRequests[0].resolve(
     mergeUserSettingsPatch(page.settings.value, {
       followedRepositories: [repo('R_alpha', 'new-owner', 'widgets')],
     })
@@ -698,7 +698,7 @@ test.each([
       value(this: HTMLElement) {
         if (this.classList.contains('simplebar-content-wrapper')) return rect(0, 160);
         if (this.classList.contains('followed-list__item')) {
-          const port = this.closest('.simplebar-content-wrapper') as HTMLElement | null;
+          const port = this.closest<HTMLElement>('.simplebar-content-wrapper');
           let top = -(port?.scrollTop ?? 0);
           for (const sibling of this.parentElement?.children ?? []) {
             if (sibling === this) break;

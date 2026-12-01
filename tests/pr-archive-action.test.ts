@@ -244,7 +244,9 @@ test('keeps a failed archive in the dialog and leaves the pull request unchanged
 
   apiImpl = async (url: string) => {
     if (url.endsWith('/archived-pulls')) return [];
-    throw { data: { statusMessage: 'Repository was archived so is read-only' } };
+    throw Object.assign(new Error('Repository was archived so is read-only'), {
+      data: { statusMessage: 'Repository was archived so is read-only' },
+    });
   };
 
   findButtonByText(root, 'prReview.archivePullRequest')!.click();
@@ -260,7 +262,9 @@ test('keeps a failed archive in the dialog and leaves the pull request unchanged
 test('does not offer Archive when the archive state could not be read reliably', async () => {
   dom = createVueDom();
   apiImpl = async (url: string) => {
-    if (url.endsWith('/archived-pulls')) throw { status: 403 };
+    if (url.endsWith('/archived-pulls')) {
+      throw Object.assign(new Error('Forbidden'), { status: 403 });
+    }
     return { archived: true };
   };
 

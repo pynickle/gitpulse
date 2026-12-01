@@ -30,7 +30,9 @@ function getGitHubErrorStatus(error: unknown): number | undefined {
   return typeof error.status === 'number' ? error.status : undefined;
 }
 
-export default defineNitroPlugin(async (_nitroApp) => {
+// Nitro does not await a plugin's return value, so declare it sync and let the
+// async validation run as an explicitly detached task.
+export default defineNitroPlugin(() => {
   if (import.meta.prerender) {
     return;
   }
@@ -50,25 +52,27 @@ export default defineNitroPlugin(async (_nitroApp) => {
     throw createPersonalModeStartupError();
   }
 
-  try {
-    const octokit = createGitHubClient(personalPat);
-    const { data: user } = await octokit.request('GET /user');
-    const identity: PersonalModeIdentity = {
-      id: Number(user.id),
-      login: user.login,
-      name: user.name ?? user.login,
-      avatar_url: user.avatar_url ?? '',
-    };
+  void (async () => {
+    try {
+      const octokit = createGitHubClient(personalPat);
+      const { data: user } = await octokit.request('GET /user');
+      const identity: PersonalModeIdentity = {
+        id: Number(user.id),
+        login: user.login,
+        name: user.name ?? user.login,
+        avatar_url: user.avatar_url ?? '',
+      };
 
-    cachePersonalModeIdentity(identity);
-    await useStorage(PERSONAL_MODE_STORAGE_BASE).setItem(PERSONAL_MODE_IDENTITY_KEY, identity);
+      cachePersonalModeIdentity(identity);
+      await useStorage(PERSONAL_MODE_STORAGE_BASE).setItem(PERSONAL_MODE_IDENTITY_KEY, identity);
 
-    console.info(`[auth] Personal mode token validated for @${identity.login}.`);
-  } catch (error: unknown) {
-    const status = getGitHubErrorStatus(error);
-    const statusSuffix = status === undefined ? '' : ` (GitHub status ${status})`;
+      console.info(`[auth] Personal mode token validated for @${identity.login}.`);
+    } catch (error: unknown) {
+      const status = getGitHubErrorStatus(error);
+      const statusSuffix = status === undefined ? '' : ` (GitHub status ${status})`;
 
-    console.error(`[auth] Personal mode startup validation failed${statusSuffix}.`);
-    throw createPersonalModeStartupError();
-  }
+      console.error(`[auth] Personal mode startup validation failed${statusSuffix}.`);
+      throw createPersonalModeStartupError();
+    }
+  })();
 });

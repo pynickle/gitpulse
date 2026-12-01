@@ -48,18 +48,18 @@ test('a user search card follows the saved link destination while a code result 
   );
 
   const anchors = () => root.querySelectorAll('a');
-  const profile = new URL(anchors()[0]!.getAttribute('href')!, 'https://gitpulse.test');
+  const profile = new URL(anchors()[0].getAttribute('href')!, 'https://gitpulse.test');
   expect(profile.pathname).toBe('/dashboard/profile');
   expect(profile.searchParams.get('user')).toBe('dependabot[bot]');
-  expect(anchors()[0]!.getAttribute('target')).toBeNull();
-  expect(anchors()[1]!.getAttribute('href')).toBe(fileUrl);
+  expect(anchors()[0].getAttribute('target')).toBeNull();
+  expect(anchors()[1].getAttribute('href')).toBe(fileUrl);
 
   settings.value = { navigation: { linkTarget: 'github' } };
   await nextTick();
 
-  expect(anchors()[0]!.getAttribute('href')).toBe(botUrl);
-  expect(anchors()[0]!.getAttribute('target')).toBe('_blank');
-  expect(anchors()[1]!.getAttribute('href')).toBe(fileUrl);
+  expect(anchors()[0].getAttribute('href')).toBe(botUrl);
+  expect(anchors()[0].getAttribute('target')).toBe('_blank');
+  expect(anchors()[1].getAttribute('href')).toBe(fileUrl);
 });
 
 test('a profile link does not open the currently displayed account again', () => {

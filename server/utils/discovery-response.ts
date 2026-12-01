@@ -16,7 +16,7 @@ export function discoveryDocumentsForEvent(event: DiscoveryEvent): DiscoveryDocu
   const baseUrl = useRuntimeConfig(event as H3Event).public.i18n?.baseUrl;
   const parsed = parseCanonicalOrigin(baseUrl);
   return resolveDiscoveryDocuments({
-    indexable: getSiteIndexable(event as Pick<RequestEvent, 'context'>),
+    indexable: getSiteIndexable(event),
     origin: parsed.ok ? parsed.origin : undefined,
   });
 }

@@ -121,9 +121,9 @@ test('cascades a multi-layer stack bottom-up in one atomic rebase after trunk mo
     remote: cwd,
     trunk: 'main',
     layers: [
-      { ...layers[0]!, expectedHeadOid: l1New },
-      { ...layers[1]!, expectedHeadOid: l2New },
-      { ...layers[2]!, expectedHeadOid: l3New },
+      { ...layers[0], expectedHeadOid: l1New },
+      { ...layers[1], expectedHeadOid: l2New },
+      { ...layers[2], expectedHeadOid: l3New },
     ],
     replayMode: 'replay-print',
     stackLockKey: nextLockKey(),

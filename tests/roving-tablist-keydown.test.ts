@@ -60,7 +60,7 @@ describe('handleRovingTablistKeydown', () => {
 
     expect(prevented).toBe(true);
     expect(selected).toEqual([1]);
-    expect(tabs[1]!.focused).toBe(true);
+    expect(tabs[1].focused).toBe(true);
   });
 
   test('ArrowLeft selects the previous tab', () => {

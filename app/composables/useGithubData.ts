@@ -665,7 +665,7 @@ export function useGithubData() {
       pageCache.value.notifications[queryKey] = {};
     }
 
-    const streamCache = notificationStreamCache.value[queryKey]!;
+    const streamCache = notificationStreamCache.value[queryKey];
     const queryCache = pageCache.value.notifications[queryKey] ?? {};
     const cachedData = queryCache[page];
     const cachedPageIsFilled = Boolean(

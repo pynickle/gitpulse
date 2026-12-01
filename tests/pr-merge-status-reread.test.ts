@@ -154,7 +154,7 @@ describe('stack merge polling', () => {
   });
 
   const fireNextTimer = async () => {
-    const [id, timer] = [...timers][0]!;
+    const [id, timer] = [...timers][0];
     timers.delete(id);
     delays.push(timer.delayMs);
     timer.run();
@@ -216,7 +216,7 @@ describe('stack merge polling', () => {
     const result = api.mergePullRequest('octo', 'app', 4, payload);
     await settle();
     api.resetMergeStatus();
-    api.setMergeStatus(openStatus({ headSha: 'new' }) as never);
+    api.setMergeStatus(openStatus({ headSha: 'new' }));
     merge.resolve({ merged: true });
 
     expect(await result).toBe(false);
@@ -249,7 +249,7 @@ describe('stack merge polling', () => {
     });
     await settle();
     api.resetMergeStatus();
-    api.setMergeStatus(openStatus({ headSha: 'new' }) as never);
+    api.setMergeStatus(openStatus({ headSha: 'new' }));
     update.resolve({});
 
     expect(await result).toBe(false);
@@ -266,7 +266,7 @@ describe('stack merge polling', () => {
     const result = api.deleteHeadBranch('octo', 'app', 4);
     await settle();
     api.resetMergeStatus();
-    api.setMergeStatus(openStatus({ headSha: 'new' }) as never);
+    api.setMergeStatus(openStatus({ headSha: 'new' }));
     mutation.resolve({ head_branch: { name: 'feature' } });
 
     expect(await result).toBe(false);

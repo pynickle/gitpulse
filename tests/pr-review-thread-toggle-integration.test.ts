@@ -184,7 +184,7 @@ describe('timeline review card thread toggle', () => {
       expect(toggle.querySelector('.pr-review-thread-toggle__spinner.is-active')).not.toBeNull();
       expect(toggle.disabled).toBe(false);
 
-      props.item.reviewComments[0]!.isResolved = true;
+      props.item.reviewComments[0].isResolved = true;
       props.resolvingReviewThreadId = null;
       await nextTick();
       expect(toggle.getAttribute('aria-pressed')).toBe('true');

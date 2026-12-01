@@ -90,7 +90,7 @@ let dom: ReturnType<typeof createVueDom>;
 function mountLabels(options: HarnessOptions) {
   const calls: FetchCall[] = [];
   const emitted: unknown[] = [];
-  const getLabels = options.getLabels ?? (async () => repoLabels as unknown);
+  const getLabels = options.getLabels ?? (async () => repoLabels);
   const apiFetch =
     options.apiFetch ??
     (async () => {

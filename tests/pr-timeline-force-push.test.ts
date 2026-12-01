@@ -64,7 +64,7 @@ const I18nT = defineComponent({
         if (index > cursor) {
           children.push(template.slice(cursor, index));
         }
-        const slotName = match[1]!;
+        const slotName = match[1];
         const slot = slots[slotName];
         if (slot) {
           children.push(...slot());

@@ -1,5 +1,4 @@
 import { extractRepoParams, executeGitHubRequest } from '#server/utils/repo-route-utils';
-import type { RepoLanguagesPayload } from '#shared/types/repos';
 
 /**
  * Proxy GitHub's language-bytes map for the repository detail language bar.
@@ -16,7 +15,7 @@ export default definePrivateApiCoalescedEventHandler(async (event) => {
         repo,
       });
 
-      return data as RepoLanguagesPayload;
+      return data;
     },
     'Failed to fetch repository languages'
   );

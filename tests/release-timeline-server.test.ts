@@ -166,11 +166,11 @@ test.each([true, false])(
     const result = await app.load({}, refresh);
     const page = result.pages.A;
     if (page?.status !== 'available') throw new Error('Expected an available release page');
-    expect(page.releases[0]!.notesSearchText.endsWith('修复 登录 问题 docs badge rawalt')).toBe(
+    expect(page.releases[0].notesSearchText.endsWith('修复 登录 问题 docs badge rawalt')).toBe(
       true
     );
-    expect(page.releases[0]!.notesSearchText).not.toContain('hidden');
-    expect(page.releases[1]!.notesSearchText).toBe('');
+    expect(page.releases[0].notesSearchText).not.toContain('hidden');
+    expect(page.releases[1].notesSearchText).toBe('');
   }
 );
 

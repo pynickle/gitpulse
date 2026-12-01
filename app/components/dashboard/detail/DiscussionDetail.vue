@@ -383,7 +383,9 @@ async function submitComment(body: string) {
     comments.value = appendUniqueById(comments.value, [cloneComment(payload.comment)]);
     commentsTotalCount.value = Math.max(commentsTotalCount.value + 1, comments.value.length);
   } catch (error) {
-    throw new Error(getFetchErrorMessage(error, t('discussionDetail.submitCommentFailed')));
+    throw new Error(getFetchErrorMessage(error, t('discussionDetail.submitCommentFailed')), {
+      cause: error,
+    });
   } finally {
     submittingComment.value = false;
   }
@@ -428,7 +430,7 @@ async function submitReply(comment: DiscussionComment, body: string) {
   } catch (error) {
     const message = getFetchErrorMessage(error, t('discussionDetail.submitReplyFailed'));
     setReplyError(comment.id, message);
-    throw new Error(message);
+    throw new Error(message, { cause: error });
   } finally {
     setIdInSet(submittingReplyIds, comment.id, false);
   }

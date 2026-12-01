@@ -185,11 +185,11 @@ async function fetchStackFromPullRequest(
   stackNumber: number,
   viewerPullNumber: number
 ): Promise<PullRequestStack | null> {
-  const response = (await octokit.graphql(PR_STACK_QUERY, {
+  const response = await octokit.graphql<GraphQLStackResponse>(PR_STACK_QUERY, {
     owner,
     repo,
     number: viewerPullNumber,
-  })) as GraphQLStackResponse;
+  });
   const stack = response.repository?.pullRequest?.stack;
   if (!stack || stack.number !== stackNumber) return null;
 

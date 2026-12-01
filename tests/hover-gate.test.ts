@@ -113,7 +113,7 @@ test('a hover rule inside @layer stays inside its layer when gated', async () =>
   expect(layerDeclarations).toEqual(['reset, vendor']);
   expect(vendorLayers).toHaveLength(1);
 
-  const vendorLayer = vendorLayers[0]!;
+  const vendorLayer = vendorLayers[0];
   const gatedInsideLayer: string[] = [];
   const ungatedInsideLayer: string[] = [];
   let mediaCount = 0;

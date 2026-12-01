@@ -75,7 +75,7 @@ const stubLayout = (rowHeight = ROW.height) => {
       right: rect.left + rect.width,
       bottom: rect.top + rect.height,
       toJSON: () => rect,
-    } as DOMRect;
+    };
   };
 };
 

@@ -140,7 +140,7 @@ function createTestHarness(isNarrow: boolean) {
     | null = null;
 
   const paneConfig = reactive({
-    kind: 'pull-request' as 'pull-request' | 'issue' | 'discussion' | 'release' | 'repository',
+    kind: 'pull-request',
     metadataCount: 4,
     additions: 1500,
     deletions: 3,
@@ -278,10 +278,7 @@ function createTestHarness(isNarrow: boolean) {
 
   const hostProps = reactive({
     issue: null as Record<string, unknown> | null,
-    pullRequest: { number: 12, title: 'Narrow overlay', state: 'open' } as Record<
-      string,
-      unknown
-    > | null,
+    pullRequest: { number: 12, title: 'Narrow overlay', state: 'open' },
     discussion: null as Record<string, unknown> | null,
     release: null as Record<string, unknown> | null,
     repository: null as Record<string, unknown> | null,

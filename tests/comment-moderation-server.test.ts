@@ -225,7 +225,7 @@ test('reads node identity, hidden state and only explicit capabilities at the HT
       viewerCanMinimize: true,
     },
   });
-  expect(calls[0]!.variables).toEqual({ ids: ['IC_1'] });
+  expect(calls[0].variables).toEqual({ ids: ['IC_1'] });
 });
 test('issue timeline pagination preserves existing identity and enriches hidden comments from GitHub nodes', async () => {
   void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
@@ -268,7 +268,7 @@ test('issue timeline pagination preserves existing identity and enriches hidden 
       },
     ],
   });
-  expect(restCalls[0]!.parameters).toMatchObject({ page: 2 });
+  expect(restCalls[0].parameters).toMatchObject({ page: 2 });
 });
 
 test('Workspace reads preserve inline comment IDs and enrich object capabilities', async () => {

@@ -182,7 +182,7 @@ let dom: ReturnType<typeof createVueDom>;
 const CheckListRows = await compileVue(
   'app/components/dashboard/pr/CheckListRows.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     '#shared/utils/pr-checks': prChecks,
     'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
     '~/composables/useRelativeTimeNow': { useRelativeTimeNow: () => shallowRef(0) },
@@ -198,7 +198,7 @@ const CheckListRows = await compileVue(
 const StackRebaseDialog = await compileVue(
   'app/components/dashboard/pr/PRStackRebaseDialog.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
     '~/utils/getFetchErrorMessage': { getFetchErrorMessage },
   },
@@ -206,7 +206,7 @@ const StackRebaseDialog = await compileVue(
 );
 
 const StackLayerList = await compileVue('app/components/dashboard/pr/PRStackLayerList.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
   '#shared/utils/pr-stack': prStack,
 });
@@ -215,7 +215,7 @@ const MergeBox = await compileVue(
   'app/components/dashboard/pr/PRMergeBox.vue',
   {
     ...githubProfileLinkModules,
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
     '#shared/utils/pr-checks': prChecks,
     '#shared/utils/pr-stack': prStack,
@@ -605,7 +605,7 @@ describe('PRMergeBox status reread', () => {
       trunk: 'main',
       count: 2,
       place: 2,
-      history: 'not-linear' as 'not-linear' | 'linear',
+      history: 'not-linear',
       layers: [
         {
           number: 101,
@@ -628,7 +628,7 @@ describe('PRMergeBox status reread', () => {
     store = createMergeStatusStore();
     // This pull request arrives without a terminal status, so the box reads its own.
     store.fetchMergeStatus = async () => {
-      heldAtCall.push(store.mergeStatus.value as Record<string, unknown> | null);
+      heldAtCall.push(store.mergeStatus.value);
       store.mergeStatus.value = openStatus();
       return null;
     };

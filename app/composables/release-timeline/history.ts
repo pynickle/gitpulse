@@ -82,15 +82,15 @@ export function createTimelineHistoryState({
       accept(snapshot);
       const saved = new Set(records.map(timelineReleaseKey));
       cache.value = {
-        ...cache.value!,
-        pending: cache.value!.pending.filter((record) => !saved.has(timelineReleaseKey(record))),
+        ...cache.value,
+        pending: cache.value.pending.filter((record) => !saved.has(timelineReleaseKey(record))),
       };
       setError('merge', null);
     } catch (error) {
       if (current(state.context)) setError('merge', describeError(error));
     } finally {
       if (current(state.context)) {
-        cache.value = { ...cache.value!, saving: false };
+        cache.value = { ...cache.value, saving: false };
         if (cache.value.pending.length && !cache.value.errors.merge) void save();
       }
     }
@@ -108,7 +108,7 @@ export function createTimelineHistoryState({
     } catch (error) {
       if (current(state.context)) setError('clear', describeError(error));
     } finally {
-      if (current(state.context)) cache.value = { ...cache.value!, clearing: false };
+      if (current(state.context)) cache.value = { ...cache.value, clearing: false };
     }
   };
   watch(

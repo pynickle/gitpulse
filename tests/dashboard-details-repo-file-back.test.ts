@@ -40,7 +40,7 @@ describe('dashboard repository detail routing', () => {
       path: '/dashboard',
       query: {
         repo: 'octo/repo',
-      } as Record<string, unknown>,
+      },
     });
     const repoRequests: string[] = [];
 

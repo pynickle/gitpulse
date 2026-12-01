@@ -284,7 +284,11 @@ describe('PRActions quick approval', () => {
 
     apiImpl = () => {
       if (mode === 'fail') {
-        return Promise.reject({ data: { statusMessage: 'Review failed on GitHub' } });
+        return Promise.reject(
+          Object.assign(new Error('Review failed on GitHub'), {
+            data: { statusMessage: 'Review failed on GitHub' },
+          })
+        );
       }
       return new Promise((resolve) => {
         resolvePending = resolve;

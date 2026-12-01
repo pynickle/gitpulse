@@ -289,8 +289,8 @@ test.each(['timeline', 'workspace', 'discussion', 'answer', 'review'] as const)(
       await flush();
       const triggers = view.root.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]');
       expect(triggers).toHaveLength(2);
-      triggers[0]!.focus();
-      triggers[0]!.click();
+      triggers[0].focus();
+      triggers[0].click();
       await flush();
       // A review is never deletable, so its one dialog is the reason picker.
       button(
@@ -304,7 +304,7 @@ test.each(['timeline', 'workspace', 'discussion', 'answer', 'review'] as const)(
       await flush();
       expect(writes).toHaveLength(0);
       expect(dom.document.activeElement === triggers[0]).toBe(true);
-      triggers[0]!.click();
+      triggers[0].click();
       await flush();
       button(dom.document, 'commentModeration.hide').click();
       const hideDialog = await findDialog(dom);

@@ -97,7 +97,7 @@ describe('filterReleaseTimelineGroups', () => {
         hidePrereleases: true,
       })
     ).toEqual([]);
-    expect(loaded[0]!.items).toEqual([widgets, preview]);
+    expect(loaded[0].items).toEqual([widgets, preview]);
   });
 
   test('returns the original groups when every condition is empty', () => {

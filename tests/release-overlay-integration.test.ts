@@ -589,7 +589,7 @@ test('a prerelease-only timeline uses the filter empty state, can be cleared and
 test('body navigation closes the drawer before changing the GitPulse surface', async () => {
   dom.mount(View);
   await click('.open-drawer');
-  requests[0]!.resolve({ ...releaseDetail(1), body: '/dashboard?repo=octo/widgets' });
+  requests[0].resolve({ ...releaseDetail(1), body: '/dashboard?repo=octo/widgets' });
   await settle();
   await click('.body-link');
   expect(navigation).toEqual([
@@ -601,7 +601,7 @@ test('body navigation closes the drawer before changing the GitPulse surface', a
 test('repository navigation and release titles close the drawer, while GitHub targets and downloads keep it open', async () => {
   dom.mount(View);
   await click('.open-drawer');
-  requests[0]!.resolve({
+  requests[0].resolve({
     ...releaseDetail(1),
     html_url: item.htmlUrl,
     body: 'https://github.com/octo/widgets/issues/9',
@@ -658,16 +658,16 @@ test('repository navigation and release titles close the drawer, while GitHub ta
 test('failed release details retain list and return controls and can be retried', async () => {
   dom.mount(View);
   await click('.open-drawer');
-  requests[0]!.reject(new Error('Detail unavailable'));
+  requests[0].reject(new Error('Detail unavailable'));
   await settle();
   expect(dom.document.querySelector('.release-drawer__error')?.textContent).toContain(
     'Detail unavailable'
   );
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(2)]));
+  requests[1].resolve(releasePage([listRelease(2)]));
   await settle();
   await click('.release-drawer-list__row');
-  requests[2]!.reject(new Error('Older release unavailable'));
+  requests[2].reject(new Error('Older release unavailable'));
   await settle();
   expect(
     dom.document.querySelector('[aria-label="releaseTimeline.returnToEntryRelease v1"]')
@@ -676,12 +676,12 @@ test('failed release details retain list and return controls and can be retried'
     dom.document.querySelector('[aria-label^="releaseTimeline.openRepositoryReleases"]')
   ).not.toBeNull();
   await click('.release-drawer__status button');
-  expect(requests[3]!.url).toBe('/api/releases/octo/widgets/2');
-  requests[3]!.resolve(releaseDetail(2));
+  expect(requests[3].url).toBe('/api/releases/octo/widgets/2');
+  requests[3].resolve(releaseDetail(2));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 2');
   await click('[aria-label="releaseTimeline.returnToEntryRelease v1"]');
-  expect(requests[4]!.url).toBe('/api/releases/octo/widgets/1');
+  expect(requests[4].url).toBe('/api/releases/octo/widgets/1');
 });
 
 test('the Repository Release List opens independently while Entry Release detail is loading', async () => {
@@ -762,17 +762,17 @@ test('list page, filter, scroll and expanded sheet survive detail browsing, then
   await nextTick();
   expect(dialog?.classList.contains('release-drawer--expanded')).toBe(true);
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(1)], 1, true));
+  requests[1].resolve(releasePage([listRelease(1)], 1, true));
   await settle();
   await click('.dashboard-pagination__next');
-  expect(requests[2]!.url).toBe('/api/releases/octo/widgets?page=2');
-  requests[2]!.resolve(releasePage([listRelease(2, { draft: true })], 2, true));
+  expect(requests[2].url).toBe('/api/releases/octo/widgets?page=2');
+  requests[2].resolve(releasePage([listRelease(2, { draft: true })], 2, true));
   await settle();
   await click('[data-filter="draft"]');
   const list = dom.document.querySelector<HTMLElement>('.release-drawer-list [role="region"]')!;
   list.scrollTop = 143;
   await click('.release-drawer-list__row');
-  requests[3]!.resolve(releaseDetail(2));
+  requests[3].resolve(releaseDetail(2));
   await settle();
   await showList();
   expect(list.scrollTop).toBe(143);
@@ -781,11 +781,11 @@ test('list page, filter, scroll and expanded sheet survive detail browsing, then
   );
   expect(dom.document.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('2');
   expect(dom.document.querySelector('.release-drawer-list__entry')).toBeNull();
-  expect(rows()[0]!.textContent).not.toContain('releasesPage.latest');
+  expect(rows()[0].textContent).not.toContain('releasesPage.latest');
   expect(dom.document.querySelector('.release-drawer')).toBe(dialog);
   expect(dialog?.classList.contains('release-drawer--expanded')).toBe(true);
   await click('[aria-label="releaseTimeline.returnToEntryRelease v1"]');
-  requests[0]!.resolve(releaseDetail(1));
+  requests[0].resolve(releaseDetail(1));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 1');
   await showList();
@@ -808,31 +808,31 @@ test('a stale detail cannot replace the list or another release, including after
   dom.mount(View);
   await click('.open-drawer');
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(2), listRelease(3)]));
+  requests[1].resolve(releasePage([listRelease(2), listRelease(3)]));
   await settle();
   await click('.release-drawer-list__row');
   await showList();
-  requests[0]!.resolve(releaseDetail(1));
+  requests[0].resolve(releaseDetail(1));
   await settle();
   expect(dom.document.querySelector<HTMLElement>('.release-drawer-list')?.style.display).not.toBe(
     'none'
   );
-  rows()[1]!.click();
+  rows()[1].click();
   await nextTick();
-  requests[3]!.resolve(releaseDetail(3));
+  requests[3].resolve(releaseDetail(3));
   await settle();
-  requests[2]!.resolve(releaseDetail(2));
+  requests[2].resolve(releaseDetail(2));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 3');
   await click('.release-drawer__close');
   await click('.open-drawer');
-  const late = requests[4]!;
+  const late = requests[4];
   await click('.release-drawer__close');
   await click('.open-drawer');
   late.resolve({ ...releaseDetail(1), name: 'Obsolete opening' });
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')).toBeNull();
-  requests[5]!.resolve(releaseDetail(1));
+  requests[5].resolve(releaseDetail(1));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 1');
 });
@@ -841,13 +841,13 @@ test('failed and empty lists keep filters, pagination and retry usable; Escape f
   dom.mount(View);
   await click('.open-drawer');
   await showList();
-  requests[1]!.reject(new Error('GitHub unavailable'));
+  requests[1].reject(new Error('GitHub unavailable'));
   await settle();
   expect(dom.document.querySelector('.release-drawer-list')?.textContent).toContain(
     'GitHub unavailable'
   );
   await click('.release-drawer-list__retry');
-  requests[2]!.resolve(releasePage([]));
+  requests[2].resolve(releasePage([]));
   await settle();
   expect(dom.document.querySelector('.release-drawer-list__empty')?.textContent).toContain(
     'releasesPage.empty'
@@ -872,7 +872,7 @@ test('drawer rows show one status and a separate Entry Release chip, and filters
   dom.mount(View);
   await click('.open-drawer');
   await showList();
-  requests[1]!.resolve(
+  requests[1].resolve(
     releasePage(
       [
         listRelease(4, {
@@ -892,20 +892,20 @@ test('drawer rows show one status and a separate Entry Release chip, and filters
   await nextTick();
   await nextTick();
   expect(rows()).toHaveLength(4);
-  expect(rows()[0]!.querySelectorAll('.release-drawer-list__status')).toHaveLength(1);
-  expect(rows()[0]!.textContent).toContain('releaseDetail.draft');
-  expect(rows()[0]!.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T00:00:00Z');
-  expect(rows()[0]!.textContent).toContain('Work in progress');
-  expect(rows()[2]!.textContent).toContain('releasesPage.latest');
-  expect(rows()[2]!.textContent).toContain('releaseTimeline.entryRelease');
-  expect(rows()[2]!.querySelector('.release-drawer-list__name')).toBeNull();
+  expect(rows()[0].querySelectorAll('.release-drawer-list__status')).toHaveLength(1);
+  expect(rows()[0].textContent).toContain('releaseDetail.draft');
+  expect(rows()[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T00:00:00Z');
+  expect(rows()[0].textContent).toContain('Work in progress');
+  expect(rows()[2].textContent).toContain('releasesPage.latest');
+  expect(rows()[2].textContent).toContain('releaseTimeline.entryRelease');
+  expect(rows()[2].querySelector('.release-drawer-list__name')).toBeNull();
   await click('[role="tab"][data-filter="prerelease"]');
   expect(rows()).toHaveLength(1);
-  expect(rows()[0]!.textContent).toContain('v3');
+  expect(rows()[0].textContent).toContain('v3');
   expect(dom.document.querySelector('.release-drawer-list__entry')).toBeNull();
   await click('[role="tab"][data-filter="draft"]');
   expect(rows()).toHaveLength(1);
-  expect(rows()[0]!.textContent).toContain('v4');
+  expect(rows()[0].textContent).toContain('v4');
   await click('[role="tab"][data-filter="stable"]');
   expect(rows()).toHaveLength(2);
   expect(requests).toHaveLength(2);
@@ -917,10 +917,10 @@ test('drawer rows show one status and a separate Entry Release chip, and filters
 test('an empty filtered page keeps pagination usable and selecting the Entry Release row agrees with return', async () => {
   dom.mount(View);
   await click('.open-drawer');
-  requests[0]!.resolve(releaseDetail(1));
+  requests[0].resolve(releaseDetail(1));
   await settle();
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(1)], 1, true));
+  requests[1].resolve(releasePage([listRelease(1)], 1, true));
   await settle();
   await click('[data-filter="draft"]');
   expect(dom.document.querySelector('.release-drawer-list__empty')?.textContent).toContain(
@@ -928,11 +928,11 @@ test('an empty filtered page keeps pagination usable and selecting the Entry Rel
   );
   expect(dom.document.querySelector('.release-drawer-list__entry')).toBeNull();
   await click('.dashboard-pagination__next');
-  requests[2]!.resolve(releasePage([listRelease(2, { draft: true })], 2));
+  requests[2].resolve(releasePage([listRelease(2, { draft: true })], 2));
   await settle();
   expect(rows()).toHaveLength(1);
   await click('.dashboard-pagination__prev');
-  requests[3]!.resolve(releasePage([listRelease(1)], 1, true));
+  requests[3].resolve(releasePage([listRelease(1)], 1, true));
   await settle();
   await click('[data-filter="all"]');
   await click('.release-drawer-list__row');
@@ -948,10 +948,10 @@ test('a release already loaded on the timeline retains its reaction bar when sel
   dom.mount(View);
   await click('.open-drawer');
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(2)]));
+  requests[1].resolve(releasePage([listRelease(2)]));
   await settle();
   await click('.release-drawer-list__row');
-  requests[2]!.resolve(releaseDetail(2));
+  requests[2].resolve(releaseDetail(2));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 2');
   expect(dom.document.querySelector('.release-timeline-reaction-bar')).not.toBeNull();
@@ -964,7 +964,7 @@ for (const dismiss of ['scrim', 'sheet', 'filter'] as const) {
     dom.mount(View);
     await click('.open-drawer');
     await showList();
-    requests[1]!.resolve(releasePage([listRelease(1)], 1, true));
+    requests[1].resolve(releasePage([listRelease(1)], 1, true));
     await settle();
     await click('[data-filter="draft"]');
     if (dismiss === 'scrim') await click('.release-drawer__scrim');
@@ -1000,23 +1000,23 @@ for (const dismiss of ['scrim', 'sheet', 'filter'] as const) {
 test('list-only releases use drawer detail without timeline reactions, and one step returns to cached Entry Release', async () => {
   dom.mount(View);
   await click('.open-drawer');
-  requests[0]!.resolve(releaseDetail(1));
+  requests[0].resolve(releaseDetail(1));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 1');
   expect(dom.document.querySelector('.release-timeline-reaction-bar')).not.toBeNull();
   await showList();
-  requests[1]!.resolve(releasePage([listRelease(2, { draft: true })]));
+  requests[1].resolve(releasePage([listRelease(2, { draft: true })]));
   await settle();
   expect(dom.document.querySelector('.release-drawer-list__entry')).toBeNull();
   await click('.release-drawer-list__row');
-  expect(requests[2]!.url).toBe('/api/releases/octo/widgets/2');
+  expect(requests[2].url).toBe('/api/releases/octo/widgets/2');
   expect(
     dom.document.querySelector('[aria-label="releaseTimeline.returnToEntryRelease v1"]')
   ).not.toBeNull();
   expect(
     dom.document.querySelector('[aria-label^="releaseTimeline.openRepositoryReleases"]')
   ).not.toBeNull();
-  requests[2]!.resolve(releaseDetail(2));
+  requests[2].resolve(releaseDetail(2));
   await settle();
   expect(dom.document.querySelector('.release-drawer-body__title')?.textContent).toBe('Release 2');
   expect(dom.document.querySelector('.release-timeline-reaction-bar')).toBeNull();
@@ -1086,12 +1086,12 @@ test('retained recovery summaries open through the existing Drawer and hand off 
   expect(dom.document.querySelector('.release-drawer__repo')?.textContent?.trim()).toBe(
     'octo/other'
   );
-  expect(requests[0]!.url).toBe('/api/releases/octo/other/9');
+  expect(requests[0].url).toBe('/api/releases/octo/other/9');
   expect(dom.document.querySelector('.recovered-history')).toBeNull();
   expect(dom.document.activeElement?.className).toBe('release-drawer__repo');
   expect(useModalState().openModalCount.value).toBe(1);
   await showList();
-  expect(requests[1]!.url).toBe('/api/releases/octo/other?page=1');
+  expect(requests[1].url).toBe('/api/releases/octo/other?page=1');
   await click('[aria-label="releaseTimeline.returnToEntryRelease v9"]');
   dom.document.querySelector<HTMLButtonElement>('.release-drawer__close')!.click();
   await nextTick();
