@@ -124,6 +124,7 @@ The test: Every changed line should trace directly to the user's request.
 
 - Oxlint runs the `unicorn`, `typescript`, `oxc`, `vue`, `import` and `promise` plugins with `correctness` at `deny`, so `bun run lint` fails on any diagnostic. Formatting, linting and hook commands: `CONTRIBUTING.md`.
 - Code outside `tests/` must not use Bun APIs, because deploy targets include Node (Vercel); `no-restricted-imports` bans `bun`/`bun:*` and `no-restricted-globals` bans `Bun` there, while `tests/**` is exempt because Bun is the only runner for them.
+- Code quality outranks the lint score. A rule that would make code worse, or whose hits are false positives, loses — drop the rule or narrow its options, never the code.
 
 ## Testing
 
