@@ -30,7 +30,7 @@ jobs:
       - name: Run prek
         uses: j178/prek-action@v3.1.2
         with:
-          prek-version: '0.5.x'
+          prek-version: '0.6.x'
 
   typecheck:
     name: Typecheck
