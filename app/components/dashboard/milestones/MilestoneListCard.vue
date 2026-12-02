@@ -76,7 +76,7 @@ const updatedLabel = computed(() =>
         </span>
       </div>
 
-      <p v-if="milestone.description" class="milestone-card__description">
+      <p class="milestone-card__description">
         {{ milestone.description }}
       </p>
 
@@ -170,7 +170,7 @@ const updatedLabel = computed(() =>
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(210px, 0.9fr);
   gap: 0.75rem 1.25rem;
-  align-items: start;
+  align-items: stretch;
   padding: 0.9rem 1rem;
   border: 1px solid var(--gitpulse-border);
   border-radius: 10px;
@@ -249,6 +249,7 @@ const updatedLabel = computed(() =>
   color: var(--gitpulse-text-muted);
   font-size: 0.84rem;
   line-height: 1.45;
+  min-block-size: calc(1.45em * 2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -306,7 +307,8 @@ const updatedLabel = computed(() =>
   align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
-  margin-top: 0.15rem;
+  margin-top: auto;
+  padding-top: 0.15rem;
 }
 
 .milestone-card__action-btn {

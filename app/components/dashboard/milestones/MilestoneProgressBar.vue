@@ -19,7 +19,10 @@ const percent = computed(() => getMilestoneCompletionPercent(openIssues, closedI
 <template>
   <div
     class="milestone-progress"
-    :class="{ 'milestone-progress--compact': compact }"
+    :class="{
+      'milestone-progress--compact': compact,
+      'milestone-progress--empty': percent === 0,
+    }"
     role="progressbar"
     :aria-valuenow="percent"
     aria-valuemin="0"
@@ -34,11 +37,16 @@ const percent = computed(() => getMilestoneCompletionPercent(openIssues, closedI
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: var(--gitpulse-surface-hover);
-  overflow: hidden;
+  background: color-mix(in srgb, var(--gitpulse-text-muted) 10%, var(--gitpulse-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gitpulse-border) 82%, transparent);
+  overflow: clip;
 
   &--compact {
     height: 6px;
+  }
+
+  &--empty {
+    background: color-mix(in srgb, var(--gitpulse-text-muted) 16%, var(--gitpulse-surface));
   }
 }
 
