@@ -414,7 +414,7 @@ test.each(['github', 'pat'] as const)(
   }
 );
 
-test('the approval page keeps a real Origin on its form POST instead of no-referrer', async () => {
+test('the approval page leaves security headers to route rules and keeps a real Origin', async () => {
   const attempt = await createAttempt();
   const browser = await request('/test/oauth-success');
   const cookie = browser.headers
@@ -424,6 +424,10 @@ test('the approval page keeps a real Origin on its form POST instead of no-refer
   const url = new URL(attempt.browserUrl);
   const page = await request(`${url.pathname}${url.search}`, undefined, cookie);
   expect(page.status).toBe(200);
+  // The fixture does not run Nitro route rules; the page loader must not replace
+  // the global framing and CSP headers with a weaker runtime policy.
+  expect(page.headers.get('x-frame-options')).toBeNull();
+  expect(page.headers.get('content-security-policy')).toBeNull();
   // A `no-referrer` policy would make the browser serialize this form's Origin
   // as the literal `null`, which the double-submit check rejects.
   expect(page.headers.get('referrer-policy')).toBe('same-origin');

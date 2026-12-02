@@ -17,11 +17,16 @@ import { appLocales, defaultLocaleCode } from '../shared/utils/app-locales';
 
 type RouteRule = Record<string, unknown>;
 
-const NATIVE_LOGIN_HEADERS = {
-  'Referrer-Policy': 'same-origin',
-  'Cache-Control': 'no-store',
+const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+};
+
+const NATIVE_LOGIN_HEADERS = {
+  ...SECURITY_HEADERS,
+  'Cache-Control': 'no-store',
 };
 
 interface PathCase {
@@ -139,16 +144,30 @@ test('both matchers resolve the same prerender decision for every path', async (
   }
 });
 
-test('native approval routes carry their response headers in every locale', async () => {
+test('all routes inherit global security headers in both matchers', async () => {
   const routeRules = await loadRouteRules();
-  const approvalPaths = ['/native-login', '/zh-cn/native-login'];
-  for (const path of approvalPaths) {
+  for (const path of [
+    '/',
+    '/zh-cn',
+    '/open',
+    '/zh-cn/open',
+    '/dashboard',
+    '/zh-cn/dashboard/settings',
+    '/api/user',
+    '/_nuxt/app.js',
+    '/foo',
+  ]) {
+    expect(resolveWithRou3(routeRules, path).headers, `rou3 ${path}`).toEqual(SECURITY_HEADERS);
+    expect(resolveWithRadix3(routeRules, path).headers, `radix3 ${path}`).toEqual(SECURITY_HEADERS);
+  }
+});
+
+test('native approval routes add no-store without losing global security headers', async () => {
+  const routeRules = await loadRouteRules();
+  for (const path of ['/native-login', '/zh-cn/native-login']) {
     expect(resolveWithRou3(routeRules, path).headers, `rou3 ${path}`).toEqual(NATIVE_LOGIN_HEADERS);
     expect(resolveWithRadix3(routeRules, path).headers, `radix3 ${path}`).toEqual(
       NATIVE_LOGIN_HEADERS
     );
-  }
-  for (const path of ['/', '/zh-cn', '/dashboard', '/zh-cn/dashboard']) {
-    expect(resolveWithRou3(routeRules, path).headers, `rou3 ${path}`).toBeUndefined();
   }
 });
