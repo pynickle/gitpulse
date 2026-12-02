@@ -82,7 +82,7 @@ function mountReference(item: Record<string, unknown>) {
   return dom.mount(Harness).root;
 }
 
-test('a connected Issue reuses the existing reference renderer', () => {
+test('a Linked Issue reuses the existing reference renderer', () => {
   const root = mountReference({
     kind: 'event',
     eventType: 'connected',

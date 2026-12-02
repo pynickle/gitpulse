@@ -214,7 +214,7 @@ A person named with @ inside the text of an issue or pull request.
 _Avoid_: mentioned this PR, mentioned PR
 
 **Cross-reference**:
-A citation from one issue or pull request to another issue or pull request, apart from a **Linked Pull Request** created by a closing keyword or a manual Development link.
+A citation from one issue or pull request to another issue or pull request, apart from a **Linked Pull Request** or **Linked Issue** created by a closing keyword or a manual Development link.
 _Avoid_: mentioned this PR, mentioned PR
 
 **Grouped Timeline Activity**:
