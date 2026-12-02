@@ -2017,6 +2017,11 @@ export function normalizePRIssueTimelineEvent(
           environment: rawEvent.deployment_status?.environment ?? rawEvent.environment,
         },
       };
+    case 'connected':
+    case 'disconnected': {
+      const item = normalizeIssueTimelineEvent(rawEvent, context);
+      return { ...item, source: item.source ?? item.subject };
+    }
   }
 
   return normalizeIssueTimelineEvent(rawEvent, context);

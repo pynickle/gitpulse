@@ -39,6 +39,19 @@ const EventBody = await compileVue(
   { useRelativeTimeNow: 'virtual:relative-time' }
 );
 
+const ReferenceEvents = await compileVue(
+  'app/components/dashboard/pr/PRTimelineReferenceEvents.vue',
+  {
+    'vue-i18n': { useI18n },
+    '~/composables/usePRTimelineEvents': {
+      parseRepoFullName: (value: string) => {
+        const [owner, repo] = value.split('/');
+        return owner && repo ? { owner, repo } : null;
+      },
+    },
+  }
+);
+
 let dom: ReturnType<typeof createVueDom> | undefined;
 afterEach(async () => {
   await dom?.cleanup();
@@ -60,6 +73,29 @@ function mountBody(item: Record<string, unknown>) {
   });
   return dom.mount(Harness).root;
 }
+
+function mountReference(item: Record<string, unknown>) {
+  dom = createVueDom({ useI18n });
+  const Harness = defineComponent({
+    setup: () => () => h(ReferenceEvents, { item, repoFullName: 'PCL-Community/PCL-CE' }),
+  });
+  return dom.mount(Harness).root;
+}
+
+test('a connected Issue reuses the existing reference renderer', () => {
+  const root = mountReference({
+    kind: 'event',
+    eventType: 'connected',
+    source: {
+      resourceType: 'issue',
+      number: 3757,
+      title: '[C#]: 无法删除模组：资源文件正在被占用',
+    },
+  });
+
+  expect(root.textContent).toContain('connected this PR to');
+  expect(root.textContent).toContain('[C#]: 无法删除模组：资源文件正在被占用');
+});
 
 test('an automatic base change names both branches and no person', () => {
   const root = mountState({

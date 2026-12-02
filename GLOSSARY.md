@@ -167,6 +167,10 @@ The Issue that another Issue duplicates. It may be open or closed and may belong
 A pull request attached to an Issue through GitHub Development — a closing keyword or a manual Development link — in any lifecycle state.
 _Avoid_: associated PR, related PR, connected PR, mentioned PR, cross-referenced PR
 
+**Linked Issue**:
+An Issue attached to a Pull Request through GitHub Development — a closing keyword or a manual Development link — in any lifecycle state. It is the Pull Request-side view of the relationship that appears as a Linked Pull Request on the Issue.
+_Avoid_: connected issue, associated issue, related issue, cross-referenced issue
+
 **Linked Pull Request Count**:
 How many Linked Pull Requests an Issue currently has.
 _Avoid_: associated PR count, related PR count

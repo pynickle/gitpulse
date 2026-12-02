@@ -269,6 +269,42 @@ describe('PR timeline server normalization', () => {
     }
   });
 
+  test('maps a subject-only connected event to the existing reference renderer', () => {
+    for (const event of ['connected', 'disconnected']) {
+      const [item] = normalizePRTimelineEvent(
+        {
+          id: 123,
+          node_id: 'COE_linked_issue',
+          event,
+          actor: user('CerikoSky'),
+          created_at: '2026-12-02T11:42:55Z',
+          subject: {
+            number: 3757,
+            title: '[C#]: 无法删除模组：资源文件正在被占用',
+            state: 'open',
+            repository: {
+              name: 'PCL-CE',
+              full_name: 'PCL-Community/PCL-CE',
+              owner: { login: 'PCL-Community' },
+            },
+          },
+        },
+        context
+      );
+
+      expect(item).toMatchObject({
+        eventType: event,
+        source: {
+          resourceType: 'issue',
+          number: 3757,
+          title: '[C#]: 无法删除模组：资源文件正在被占用',
+          state: 'open',
+          repository: { nameWithOwner: 'PCL-Community/PCL-CE' },
+        },
+      });
+    }
+  });
+
   test('attaches the actual Copilot effort to its submitted review', () => {
     const timeline = normalizePRTimelineEvent(
       { id: 2, event: 'reviewed', user: user('Copilot') },
