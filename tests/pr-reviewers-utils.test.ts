@@ -29,8 +29,10 @@ void mock.module(
   '#shared/types/comment-moderation',
   () => import('../shared/types/comment-moderation')
 );
-const timelineUtils = await import('../server/utils/github-timeline-utils');
-void mock.module('#server/utils/github-timeline-utils', () => timelineUtils);
+const githubPagination = await import('../server/utils/github-pagination');
+const timelineSupplement = await import('../server/utils/github-pr-timeline-supplement-utils');
+void mock.module('#server/utils/github-pagination', () => githubPagination);
+void mock.module('#server/utils/github-pr-timeline-supplement-utils', () => timelineSupplement);
 void mock.module(
   '#server/utils/zod-validation-utils',
   () => import('../server/utils/zod-validation-utils')

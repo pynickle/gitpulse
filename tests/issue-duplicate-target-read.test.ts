@@ -59,8 +59,20 @@ void mock.module(
   () => import('../server/utils/comment-moderation-utils')
 );
 void mock.module(
-  '#server/utils/github-timeline-utils',
-  () => import('../server/utils/github-timeline-utils')
+  '#server/utils/github-pagination',
+  () => import('../server/utils/github-pagination')
+);
+void mock.module(
+  '#server/utils/github-timeline-normalizers',
+  () => import('../server/utils/github-timeline-normalizers')
+);
+void mock.module(
+  '#server/utils/github-timeline-post-processing-utils',
+  () => import('../server/utils/github-timeline-post-processing-utils')
+);
+void mock.module(
+  '#server/utils/github-timeline-response-utils',
+  () => import('../server/utils/github-timeline-response-utils')
 );
 void mock.module(
   '#server/utils/issue-duplicate-target-utils',

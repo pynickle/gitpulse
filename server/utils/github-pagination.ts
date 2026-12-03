@@ -1,3 +1,5 @@
+import type { Octokit } from '@octokit/core';
+
 export interface PaginationMeta {
   page: number;
   perPage: number;
@@ -31,6 +33,67 @@ export function parsePaginationNumber(value: unknown, fallback: number, max?: nu
   }
 
   return max ? Math.min(parsedValue, max) : parsedValue;
+}
+
+function getResponseLinkHeader(response: {
+  headers?: Record<string, string | number | undefined>;
+}) {
+  const headers = response.headers;
+  const linkHeader = headers?.link ?? headers?.Link;
+
+  return typeof linkHeader === 'string' ? linkHeader : '';
+}
+
+function getResponseHasNextPage(response: {
+  headers?: Record<string, string | number | undefined>;
+}) {
+  return Boolean(parseLinkHeader(getResponseLinkHeader(response)).next);
+}
+
+export async function fetchPaginatedArray<T>(
+  octokit: Octokit,
+  route: string,
+  params: Record<string, unknown>,
+  perPage = 100
+): Promise<T[]> {
+  const results: T[] = [];
+  let page = 1;
+
+  while (true) {
+    const response = await octokit.request(route, {
+      ...params,
+      per_page: perPage,
+      page,
+    });
+
+    const pageItems = Array.isArray(response.data) ? (response.data as T[]) : [];
+    results.push(...pageItems);
+
+    if (!getResponseHasNextPage(response)) {
+      return results;
+    }
+
+    page += 1;
+  }
+}
+
+export async function fetchTimelinePage<T>(
+  octokit: Octokit,
+  route: string,
+  params: Record<string, unknown>,
+  page: number,
+  perPage = 100
+): Promise<{ items: T[]; hasNextPage: boolean }> {
+  const response = await octokit.request(route, {
+    ...params,
+    per_page: perPage,
+    page,
+  });
+
+  const items = Array.isArray(response.data) ? (response.data as T[]) : [];
+  const hasNextPage = getResponseHasNextPage(response);
+
+  return { items, hasNextPage };
 }
 
 export function parseLinkHeader(linkHeader: string | undefined) {

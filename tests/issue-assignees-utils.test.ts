@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 let paginatedUsers: unknown[] = [];
 
-void mock.module('#server/utils/github-timeline-utils', () => ({
+void mock.module('#server/utils/github-pagination', () => ({
   fetchPaginatedArray: async () => paginatedUsers,
 }));
 

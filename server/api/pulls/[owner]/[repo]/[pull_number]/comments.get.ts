@@ -3,13 +3,13 @@ import {
   restCommentModeration,
 } from '#server/utils/comment-moderation-utils';
 import { stringifyGitHubId } from '#server/utils/github-id-utils';
+import { fetchPaginatedArray } from '#server/utils/github-pagination';
 import {
   buildReviewThreadStatePayload,
   buildReviewThreadsByCommentId,
-  fetchPaginatedArray,
   fetchPRReviewThreads,
   getReviewThreadForComment,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-pr-review-threads-utils';
 
 interface PullReviewCommentResponse {
   id?: number | string;

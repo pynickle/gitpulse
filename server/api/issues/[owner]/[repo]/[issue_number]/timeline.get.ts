@@ -1,14 +1,18 @@
 import { enrichCommentModeration } from '#server/utils/comment-moderation-utils';
+import { fetchTimelinePage } from '#server/utils/github-pagination';
+import {
+  normalizeIssueTimelineEvent,
+  omitSkippedTimelineEvents,
+} from '#server/utils/github-timeline-normalizers';
+import {
+  normalizeTimelineStateItems,
+  sortTimelineItems,
+} from '#server/utils/github-timeline-post-processing-utils';
 import {
   buildIssueTimelineCapabilities,
   createUnsupportedWarnings,
-  fetchTimelinePage,
-  normalizeIssueTimelineEvent,
-  normalizeTimelineStateItems,
-  omitSkippedTimelineEvents,
-  sortTimelineItems,
   throwTimelineFatalError,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-timeline-response-utils';
 import { attachClosedEventDuplicateTargets } from '#server/utils/issue-duplicate-target-utils';
 
 export default definePrivateApiCoalescedEventHandler(async (event) => {

@@ -230,8 +230,20 @@ test('reads node identity, hidden state and only explicit capabilities at the HT
 test('issue timeline pagination preserves existing identity and enriches hidden comments from GitHub nodes', async () => {
   void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
   void mock.module(
-    '#server/utils/github-timeline-utils',
-    () => import('../server/utils/github-timeline-utils')
+    '#server/utils/github-pagination',
+    () => import('../server/utils/github-pagination')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-normalizers',
+    () => import('../server/utils/github-timeline-normalizers')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-post-processing-utils',
+    () => import('../server/utils/github-timeline-post-processing-utils')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-response-utils',
+    () => import('../server/utils/github-timeline-response-utils')
   );
   void mock.module('#server/utils/issue-duplicate-target-utils', () => ({
     attachClosedEventDuplicateTargets: async () => {},
@@ -277,8 +289,12 @@ test('Workspace reads preserve inline comment IDs and enrich object capabilities
     () => import('../server/utils/github-id-utils')
   );
   void mock.module(
-    '#server/utils/github-timeline-utils',
-    () => import('../server/utils/github-timeline-utils')
+    '#server/utils/github-pagination',
+    () => import('../server/utils/github-pagination')
+  );
+  void mock.module(
+    '#server/utils/github-pr-review-threads-utils',
+    () => import('../server/utils/github-pr-review-threads-utils')
   );
   const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/comments.get'))
     .default;
@@ -328,8 +344,24 @@ test('PR timeline distinguishes reviews, inline replies and CommitComment despit
   );
   void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
   void mock.module(
-    '#server/utils/github-timeline-utils',
-    () => import('../server/utils/github-timeline-utils')
+    '#server/utils/github-pagination',
+    () => import('../server/utils/github-pagination')
+  );
+  void mock.module(
+    '#server/utils/github-pr-timeline-supplement-utils',
+    () => import('../server/utils/github-pr-timeline-supplement-utils')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-normalizers',
+    () => import('../server/utils/github-timeline-normalizers')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-post-processing-utils',
+    () => import('../server/utils/github-timeline-post-processing-utils')
+  );
+  void mock.module(
+    '#server/utils/github-timeline-response-utils',
+    () => import('../server/utils/github-timeline-response-utils')
   );
   void mock.module(
     '#server/utils/pr-check-rollup-graphql-utils',

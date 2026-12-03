@@ -1,22 +1,27 @@
 import { enrichCommentModeration } from '#server/utils/comment-moderation-utils';
+import { fetchPaginatedArray, fetchTimelinePage } from '#server/utils/github-pagination';
 import {
   applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
   applyPRStackChanges,
-  assignCommitCheckRollups,
-  buildPRTimelineCapabilities,
-  createUnsupportedWarnings,
-  enrichPRTimelineWithReviewData,
-  fetchPaginatedArray,
   fetchPRTimelineSupplement,
   type PRTimelineSupplement,
-  fetchTimelinePage,
-  normalizePRTimelineItems,
+} from '#server/utils/github-pr-timeline-supplement-utils';
+import {
   normalizePRTimelineEvent,
   omitSkippedTimelineEvents,
+} from '#server/utils/github-timeline-normalizers';
+import {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
+  normalizePRTimelineItems,
   sortTimelineItems,
+} from '#server/utils/github-timeline-post-processing-utils';
+import {
+  buildPRTimelineCapabilities,
+  createUnsupportedWarnings,
   throwTimelineFatalError,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-timeline-response-utils';
 import { fetchCommitCheckRollups } from '#server/utils/pr-check-rollup-graphql-utils';
 
 function buildPullCommitLookup(commits: Record<string, any>[]) {

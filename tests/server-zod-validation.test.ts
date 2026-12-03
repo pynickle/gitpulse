@@ -33,8 +33,7 @@ void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
 void mock.module('#shared/utils/pr-checks', () => prChecks);
 void mock.module('#server/utils/github-pagination', () => githubPagination);
 void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-void mock.module('#server/utils/github-timeline-utils', () => ({
-  fetchPaginatedArray: async () => [],
+void mock.module('#server/utils/github-pr-timeline-supplement-utils', () => ({
   fetchPRReviewMetadata: async () => new Map(),
 }));
 void mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);

@@ -14,19 +14,20 @@ void mock.module(
 );
 
 const {
-  assignCommitCheckRollups,
   applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
   applyPRStackChanges,
-  enrichPRTimelineWithReviewData,
   fetchPRReviewMetadata,
   fetchPRTimelineSupplement,
-  normalizeIssueTimelineEvent,
-  normalizePRTimelineEvent,
+} = await import('../server/utils/github-pr-timeline-supplement-utils');
+const { normalizeIssueTimelineEvent, normalizePRTimelineEvent, omitSkippedTimelineEvents } =
+  await import('../server/utils/github-timeline-normalizers');
+const {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
   normalizeTimelineStateItems,
-  omitSkippedTimelineEvents,
   sortTimelineItems,
-} = await import('../server/utils/github-timeline-utils');
+} = await import('../server/utils/github-timeline-post-processing-utils');
 
 const context = { owner: 'gitpulse', repo: 'gitpulse' };
 
