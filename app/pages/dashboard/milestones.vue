@@ -83,6 +83,7 @@ const {
   fetchDetailItems,
   handleListSortSelect,
   handleDetailItemSortSelect,
+  resetDetailItemSort,
   loadCurrentView,
 } = useRepositoryMilestones({
   repoTarget,
@@ -294,7 +295,7 @@ watch(
   ([nextNumber], [prevNumber]) => {
     if (!repoTarget.value) return;
     if (nextNumber !== prevNumber) {
-      detailItemSort.value = 'updated-desc';
+      resetDetailItemSort();
       void loadCurrentView();
       return;
     }

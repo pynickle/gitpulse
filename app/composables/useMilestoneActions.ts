@@ -91,6 +91,14 @@ export function useMilestoneActions({
     formError.value = '';
   };
 
+  const applyUpdatedMilestone = async (updated: RepositoryMilestone) => {
+    if (toValue(isDetailMode) && detailMilestone.value?.number === updated.number) {
+      detailMilestone.value = updated;
+    } else {
+      await fetchMilestoneList(listPagination.value.page);
+    }
+  };
+
   const handleFormSubmit = async (payload: {
     title: string;
     due_on: string | null;
@@ -130,11 +138,7 @@ export function useMilestoneActions({
           }
         );
         formVisible.value = false;
-        if (toValue(isDetailMode) && detailMilestone.value?.number === updated.number) {
-          detailMilestone.value = updated;
-        } else {
-          await fetchMilestoneList(listPagination.value.page);
-        }
+        await applyUpdatedMilestone(updated);
       }
     } catch (err: unknown) {
       formError.value = getFetchErrorMessage(
@@ -206,12 +210,7 @@ export function useMilestoneActions({
         }
       );
       confirmVisible.value = false;
-
-      if (toValue(isDetailMode) && detailMilestone.value?.number === updated.number) {
-        detailMilestone.value = updated;
-      } else {
-        await fetchMilestoneList(listPagination.value.page);
-      }
+      await applyUpdatedMilestone(updated);
     } catch (err: unknown) {
       confirmError.value = getFetchErrorMessage(err, t('milestonesPage.actionFailed'));
     } finally {

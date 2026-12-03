@@ -233,6 +233,10 @@ export function useRepositoryMilestones({
     void fetchDetailItems(1);
   };
 
+  const resetDetailItemSort = () => {
+    detailItemSort.value = 'updated-desc';
+  };
+
   const loadCurrentView = async () => {
     if (!toValue(repoTarget)) return;
     if (isDetailMode.value) {
@@ -267,6 +271,7 @@ export function useRepositoryMilestones({
     fetchDetailItems,
     handleListSortSelect,
     handleDetailItemSortSelect,
+    resetDetailItemSort,
     loadCurrentView,
   };
 }
