@@ -59,6 +59,12 @@ The test: Every changed line should trace directly to the user's request.
 - Logical navigation history is **derived from the route** — pages and components must never record it manually. The client plugin feeds each `router.afterEach` into `useNavigationHistory` → `applyLogicalNavigationEvent` (`app/utils/navigationEntryRouting.ts`); logical Back/Home are the same function. New dashboard URL shapes must be added to `routeToNavigationEntry` and covered by `tests/navigation-entry-routing.test.ts`. An inadmissible dashboard child URL (`/dashboard/wiki` without `?repo=`) redirects to the dashboard root after the auth gate (`app/middleware/dashboard-route-shape.global.ts`); cover new child pages in `tests/dashboard-route-shape.test.ts`.
 - Dashboard child pages (`/dashboard/profile`, `/dashboard/releases`, `/dashboard/wiki`, …) must use the generic **Back + Home** header via `useNavigationRouting` unless explicitly required otherwise; never hardcode labels, back targets, or local route fallbacks — `resolveNavigationEntryRoute` is the only resolver.
 
+## Structure
+
+- A dashboard child page stays a thin route shell: the overlay header, the route, and which view is open. Data fetching, request-ID race guards, permissions, and CRUD modal state machines live in composables. A view with more than one panel lives in that feature's component directory.
+- A component owns its styles in `<style scoped lang="scss">` (ADR 0057). Shared rules are a partial each owner `@use`s inside that scoped block, so a parent does not carry an unscoped sheet for its children.
+- A composable that owns a workflow keeps the state machine, request cancellation, error recovery, and reset in that composable. HTTP for the workflow is called from there.
+
 ## Pointer contract (Web, ADR 0049)
 
 - A touch leaves no tint: a tap paints neither the platform highlight nor a hover background, a press paints nothing (it does not move or scale either), a filled control answers a press with its own deeper tone, and only the keyboard paints focus.

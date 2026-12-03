@@ -52,6 +52,7 @@ const FontPickerModal = defineComponent({
 
 const navigationUpdates: Array<Record<string, unknown>> = [];
 const releaseTimelineUpdates: Array<Record<string, unknown>> = [];
+const fontUpdates: Array<Record<string, unknown>> = [];
 
 const createSettingsState = () => ({
   fonts: {
@@ -77,67 +78,129 @@ const createSettingsState = () => ({
   releaseTimeline: { showReactions: true, showAssetsCount: false },
 });
 
+const settingsState = shallowRef(createSettingsState());
+const loadingState = shallowRef(false);
+const errorState = shallowRef('');
+
+const userSettingsModule = {
+  builtinAppFontOptions: [{ id: 'harmonyos-sans', label: 'HarmonyOS Sans' }],
+  builtinCodeFontOptions: [{ id: 'maple-mono', label: 'Maple Mono' }],
+  shikiLightThemeOptions: [{ id: 'github-light', label: 'GitHub Light' }],
+  shikiDarkThemeOptions: [{ id: 'github-dark', label: 'GitHub Dark' }],
+  useUserSettings: () => ({
+    settings: settingsState,
+    loading: loadingState,
+    error: errorState,
+    loadSettings: async () => {},
+    updateFonts: async (fonts: Record<string, unknown>) => {
+      fontUpdates.push(fonts);
+    },
+    updateAppearance: async () => {},
+    updateComposer: async () => {},
+    updateNavigation: async (navigation: Record<string, unknown>) => {
+      navigationUpdates.push(navigation);
+    },
+    updateNotificationBehavior: async () => {},
+    updateReleaseTimeline: async (releaseTimeline: Record<string, unknown>) => {
+      releaseTimelineUpdates.push(releaseTimeline);
+    },
+  }),
+};
+
+const settingsTypes = {
+  COMPOSER_LAYOUT_IDS: ['tabbed', 'split'],
+  NOTIFICATION_READ_MARK_DELAY_SECONDS: [3, 5],
+  PR_REVIEW_CODE_FONT_SIZES: [12, 14],
+};
+
+const appAutoImports = {
+  useI18n: () => ({ t: (key: string) => key }),
+  usePageMeta: () => {},
+  useNavigationRouting: () => ({
+    goBackToPreviousPage: async () => {},
+    goToDashboardHome: async () => {},
+    shouldShowHomeButton: shallowRef(false),
+  }),
+};
+
+const i18nAutoImports = { useI18n: '~test/app-autoimports' };
+
+const SettingsFontField = await compileVue(
+  'app/components/dashboard/settings/SettingsFontField.vue',
+  {
+    '@lucide/vue': { SearchIcon: svgStub },
+    '#shared/utils/user-settings': { normalizeSystemFontFamily: (value: string) => value },
+    '~/components/ui/FontPickerModal.vue': { default: FontPickerModal },
+    '~test/app-autoimports': appAutoImports,
+  }
+);
+
+const SettingsAppearancePanel = await compileVue(
+  'app/components/dashboard/settings/SettingsAppearancePanel.vue',
+  {
+    '#shared/types/user-settings': settingsTypes,
+    '#shared/utils/user-settings': { normalizeSystemFontFamily: (value: string) => value },
+    '~/components/dashboard/settings/SettingsFontField.vue': { default: SettingsFontField },
+    '~/components/ui/FilterDropdown.vue': { default: FilterDropdown },
+    '~/composables/useUserSettings': userSettingsModule,
+    '~test/app-autoimports': appAutoImports,
+  },
+  i18nAutoImports
+);
+
+const SettingsNotificationsPanel = await compileVue(
+  'app/components/dashboard/settings/SettingsNotificationsPanel.vue',
+  {
+    '#shared/types/user-settings': settingsTypes,
+    '~/components/ui/FilterDropdown.vue': { default: FilterDropdown },
+    '~/composables/useUserSettings': userSettingsModule,
+    '~test/app-autoimports': appAutoImports,
+  },
+  i18nAutoImports
+);
+
+const SettingsNavigationPanel = await compileVue(
+  'app/components/dashboard/settings/SettingsNavigationPanel.vue',
+  {
+    '@lucide/vue': {
+      CheckIcon: svgStub,
+      LayoutPanelLeftIcon: svgStub,
+    },
+    '~/components/ui/GitHubIcon.vue': { default: svgStub },
+    '~/composables/useUserSettings': userSettingsModule,
+    '~test/app-autoimports': appAutoImports,
+  },
+  i18nAutoImports
+);
+
 const SettingsPage = await compileVue(
   'app/pages/dashboard/settings.vue',
   {
     '@lucide/vue': {
       BellIcon: svgStub,
-      CheckIcon: svgStub,
       ChevronLeftIcon: svgStub,
-      LayoutPanelLeftIcon: svgStub,
       LinkIcon: svgStub,
       PaletteIcon: svgStub,
-      SearchIcon: svgStub,
     },
-    '#shared/types/user-settings': {
-      COMPOSER_LAYOUT_IDS: ['tabbed', 'split'],
-      NOTIFICATION_READ_MARK_DELAY_SECONDS: [3, 5],
-      PR_REVIEW_CODE_FONT_SIZES: [12, 14],
-    },
-    '#shared/utils/user-settings': { normalizeSystemFontFamily: (value: string) => value },
     '~/components/dashboard/overlay/DashboardOverlayFrame.vue': { default: OverlayFrame },
     '~/components/dashboard/settings/SettingsCategoryNav.vue': { default: SettingsCategoryNav },
-    '~/components/ui/FilterDropdown.vue': { default: FilterDropdown },
-    '~/components/ui/FontPickerModal.vue': { default: FontPickerModal },
-    '~/components/ui/GitHubIcon.vue': { default: svgStub },
+    '~/components/dashboard/settings/SettingsAppearancePanel.vue': {
+      default: SettingsAppearancePanel,
+    },
+    '~/components/dashboard/settings/SettingsNotificationsPanel.vue': {
+      default: SettingsNotificationsPanel,
+    },
+    '~/components/dashboard/settings/SettingsNavigationPanel.vue': {
+      default: SettingsNavigationPanel,
+    },
     '~/components/ui/ScrollArea.vue': { default: ScrollArea },
-    '~/composables/useUserSettings': {
-      builtinAppFontOptions: [{ id: 'harmonyos-sans', label: 'HarmonyOS Sans' }],
-      builtinCodeFontOptions: [{ id: 'maple-mono', label: 'Maple Mono' }],
-      shikiLightThemeOptions: [{ id: 'github-light', label: 'GitHub Light' }],
-      shikiDarkThemeOptions: [{ id: 'github-dark', label: 'GitHub Dark' }],
-      useUserSettings: () => ({
-        settings: shallowRef(createSettingsState()),
-        loading: shallowRef(false),
-        error: shallowRef(''),
-        loadSettings: async () => {},
-        updateFonts: async () => {},
-        updateAppearance: async () => {},
-        updateComposer: async () => {},
-        updateNavigation: async (navigation: Record<string, unknown>) => {
-          navigationUpdates.push(navigation);
-        },
-        updateNotificationBehavior: async () => {},
-        updateReleaseTimeline: async (releaseTimeline: Record<string, unknown>) => {
-          releaseTimelineUpdates.push(releaseTimeline);
-        },
-      }),
-    },
-    '~test/app-autoimports': {
-      useI18n: () => ({ t: (key: string) => key }),
-      usePageMeta: () => {},
-      useNavigationRouting: () => ({
-        goBackToPreviousPage: async () => {},
-        goToDashboardHome: async () => {},
-        shouldShowHomeButton: shallowRef(false),
-      }),
-    },
+    '~/composables/useUserSettings': userSettingsModule,
+    '~test/app-autoimports': appAutoImports,
   },
   {
     useI18n: '~test/app-autoimports',
     usePageMeta: '~test/app-autoimports',
     useNavigationRouting: '~test/app-autoimports',
-    useTemplateRef: 'vue',
   }
 );
 
@@ -179,6 +242,10 @@ beforeEach(() => {
   scrollTops.length = 0;
   navigationUpdates.length = 0;
   releaseTimelineUpdates.length = 0;
+  fontUpdates.length = 0;
+  settingsState.value = createSettingsState();
+  loadingState.value = false;
+  errorState.value = '';
   dom = createVueDom();
 });
 
@@ -247,6 +314,27 @@ describe('settings category switch', () => {
       expect.stringContaining('dashboard.settings.navigationTitle'),
     ]);
     expect(panelText(root)).toContain('dashboard.settings.navigationTitle');
+  });
+
+  test('saves an app font the reader types over the current name', async () => {
+    const root = await mountPage();
+    const value = root.querySelector<HTMLElement>('.settings__font-value');
+    expect(value?.textContent).toContain('HarmonyOS Sans');
+    value?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    await nextTick();
+
+    const input = root.querySelector<HTMLInputElement>('.settings__font-input');
+    expect(input?.value).toBe('HarmonyOS Sans');
+    if (!input) {
+      throw new Error('missing app font input');
+    }
+
+    input.value = 'JetBrains Mono';
+    input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    input.dispatchEvent(new dom.window.FocusEvent('blur', { bubbles: true }));
+    await nextTick();
+
+    expect(fontUpdates).toEqual([{ appFont: 'system', appSystemFont: 'JetBrains Mono' }]);
   });
 
   test('saves the release asset count visibility choice', async () => {
