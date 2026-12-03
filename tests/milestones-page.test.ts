@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, reactive, ref } from 'vue';
 
+import { useMilestoneActions } from '../app/composables/useMilestoneActions';
+import { useRepositoryMilestones } from '../app/composables/useRepositoryMilestones';
 import {
   createEmptyRepoPermissions,
   normalizeRepoPermissions,
@@ -252,6 +254,11 @@ const autoImports = {
   buildDashboardQueryFromNavigationEntry,
 };
 
+Object.assign(globalThis, {
+  useI18n: autoImports.useI18n,
+  useGitPulseApiFetch: autoImports.useGitPulseApiFetch,
+});
+
 const iconProxy = new Proxy({}, { get: () => iconStub });
 
 const MilestoneProgressBar = await compileVue(
@@ -339,6 +346,8 @@ const MilestonesPage = await compileVue(
     '~/components/ui/FilterDropdown.vue': { default: dropdownStub },
     '~/components/ui/GitHubIcon.vue': { default: iconStub },
     '~/components/ui/PageErrorState.vue': { default: pageErrorStub },
+    '~/composables/useMilestoneActions': { useMilestoneActions },
+    '~/composables/useRepositoryMilestones': { useRepositoryMilestones },
     'virtual:auto': autoImports,
   },
   {

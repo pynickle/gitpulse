@@ -10,6 +10,12 @@ export type MilestoneSortDirection = 'asc' | 'desc';
 
 export type MilestoneIssueSort = 'updated' | 'created' | 'comments';
 
+export type MilestoneDetailItemSortKey =
+  | 'updated-desc'
+  | 'created-desc'
+  | 'created-asc'
+  | 'comments-desc';
+
 export interface RepositoryMilestoneCreator {
   login: string;
   avatar_url?: string | null;

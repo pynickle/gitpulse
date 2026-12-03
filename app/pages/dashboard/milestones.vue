@@ -9,24 +9,16 @@ import {
   MilestoneIcon,
   PlusIcon,
 } from '@lucide/vue';
-import { computed, onMounted, ref, watch, type Component } from 'vue';
+import { computed, onMounted, watch, type Component } from 'vue';
 
 import type {
   MilestoneIssueItem,
-  MilestoneIssueSort,
-  MilestoneListSort,
-  MilestonePaginationMeta,
-  MilestoneSortDirection,
   MilestoneStateFilter,
   RepositoryMilestone,
-  RepositoryMilestoneListResponse,
-  MilestoneIssuesListResponse,
 } from '#shared/types/milestones';
 import ConfirmModal from '~/components/dashboard/ConfirmModal.vue';
 import DashboardPagination from '~/components/dashboard/DashboardPagination.vue';
-import MilestoneDetailView, {
-  type MilestoneDetailItemSortKey,
-} from '~/components/dashboard/milestones/MilestoneDetailView.vue';
+import MilestoneDetailView from '~/components/dashboard/milestones/MilestoneDetailView.vue';
 import MilestoneFormModal from '~/components/dashboard/milestones/MilestoneFormModal.vue';
 import MilestoneListCard from '~/components/dashboard/milestones/MilestoneListCard.vue';
 import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverlayFrame.vue';
@@ -34,8 +26,8 @@ import Button from '~/components/ui/Button.vue';
 import FilterDropdown, { type FilterItem } from '~/components/ui/FilterDropdown.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
 import PageErrorState from '~/components/ui/PageErrorState.vue';
-
-type ListSortPreset = 'due_on:asc' | 'due_on:desc' | 'completeness:desc' | 'completeness:asc';
+import { useMilestoneActions } from '~/composables/useMilestoneActions';
+import { useRepositoryMilestones } from '~/composables/useRepositoryMilestones';
 
 interface StateOption {
   value: MilestoneStateFilter;
@@ -44,20 +36,10 @@ interface StateOption {
   color: string;
 }
 
-const DEFAULT_PAGINATION = (): MilestonePaginationMeta => ({
-  page: 1,
-  perPage: 30,
-  hasPrev: false,
-  hasNext: false,
-  totalCount: null,
-  totalPages: 1,
-});
-
 const { t } = useI18n();
 const localePath = useLocalePath();
 const route = useRoute();
 const router = useRouter();
-const apiFetch = useGitPulseApiFetch();
 const { goBackToPreviousPage, goToDashboardHome, shouldShowHomeButton } = useNavigationRouting();
 const { openRepository } = useDashboardRepositoryNavigation();
 
@@ -78,45 +60,66 @@ const routeStateFilter = computed<MilestoneStateFilter>(
   () => parseMilestoneRouteState(route.query.state) ?? 'open'
 );
 
-const isDetailMode = computed(() => milestoneNumber.value !== null);
+const {
+  isDetailMode,
+  canManageMilestones,
+  listItems,
+  listPagination,
+  listLoading,
+  listError,
+  listSort,
+  detailMilestone,
+  detailLoading,
+  detailError,
+  detailItems,
+  detailItemsPagination,
+  detailItemsLoading,
+  detailItemsError,
+  detailItemSort,
+  initialLoading,
+  fetchPermissions,
+  fetchMilestoneList,
+  fetchDetailMilestone,
+  fetchDetailItems,
+  handleListSortSelect,
+  handleDetailItemSortSelect,
+  loadCurrentView,
+} = useRepositoryMilestones({
+  repoTarget,
+  milestoneNumber,
+  state: routeStateFilter,
+});
 
-const repoPermissions = ref(createEmptyRepoPermissions());
-const canManageMilestones = computed(() => repoPermissions.value.canManageMilestones);
-
-// List view state
-const listItems = ref<RepositoryMilestone[]>([]);
-const listPagination = ref<MilestonePaginationMeta>(DEFAULT_PAGINATION());
-const listLoading = ref(false);
-const listError = ref('');
-const listSort = ref<ListSortPreset>('due_on:asc');
-let listRequestId = 0;
-
-// Detail view state
-const detailMilestone = ref<RepositoryMilestone | null>(null);
-const detailLoading = ref(false);
-const detailError = ref('');
-const detailItems = ref<MilestoneIssueItem[]>([]);
-const detailItemsPagination = ref<MilestonePaginationMeta>(DEFAULT_PAGINATION());
-const detailItemsLoading = ref(false);
-const detailItemsError = ref('');
-const detailItemSort = ref<MilestoneDetailItemSortKey>('updated-desc');
-let detailRequestId = 0;
-let detailItemsRequestId = 0;
-
-// Create/Edit modal state
-const formVisible = ref(false);
-const formMode = ref<'create' | 'edit'>('create');
-const formTarget = ref<RepositoryMilestone | null>(null);
-const formSaving = ref(false);
-const formError = ref('');
-
-// Confirm modal state (close / reopen / delete)
-type ConfirmActionKind = 'close' | 'reopen' | 'delete';
-const confirmVisible = ref(false);
-const confirmKind = ref<ConfirmActionKind>('close');
-const confirmTarget = ref<RepositoryMilestone | null>(null);
-const confirmSaving = ref(false);
-const confirmError = ref('');
+const {
+  formVisible,
+  formMode,
+  formTarget,
+  formSaving,
+  formError,
+  confirmVisible,
+  confirmKind,
+  confirmSaving,
+  confirmError,
+  confirmModalTitle,
+  confirmModalDescription,
+  confirmModalActionLabel,
+  openCreateModal,
+  openEditModal,
+  closeFormModal,
+  handleFormSubmit,
+  openToggleStateConfirm,
+  openDeleteConfirm,
+  closeConfirmModal,
+  handleConfirmAction,
+} = useMilestoneActions({
+  repoTarget,
+  isDetailMode,
+  detailMilestone,
+  listPagination,
+  fetchMilestoneList,
+  router,
+  localePath,
+});
 
 const pageTitle = computed(() => {
   if (isDetailMode.value && detailMilestone.value && repoFullName.value) {
@@ -131,14 +134,6 @@ const pageTitle = computed(() => {
 });
 
 usePageMeta(pageTitle);
-
-const initialLoading = computed(() => {
-  if (!repoTarget.value) return false;
-  if (isDetailMode.value) {
-    return detailLoading.value && !detailMilestone.value && !detailError.value;
-  }
-  return listLoading.value && listItems.value.length === 0 && !listError.value;
-});
 
 const stateOptions = computed<StateOption[]>(() => [
   {
@@ -184,143 +179,6 @@ const listSortOptions = computed<FilterItem[]>(() => [
   },
 ]);
 
-const parseListSortPreset = (
-  preset: ListSortPreset
-): { sort: MilestoneListSort; direction: MilestoneSortDirection } => {
-  const [sort, direction] = preset.split(':') as [MilestoneListSort, MilestoneSortDirection];
-  return { sort, direction };
-};
-
-const parseDetailItemSort = (
-  preset: MilestoneDetailItemSortKey
-): { sort: MilestoneIssueSort; direction: MilestoneSortDirection } => {
-  switch (preset) {
-    case 'created-desc':
-      return { sort: 'created', direction: 'desc' };
-    case 'created-asc':
-      return { sort: 'created', direction: 'asc' };
-    case 'comments-desc':
-      return { sort: 'comments', direction: 'desc' };
-    default:
-      return { sort: 'updated', direction: 'desc' };
-  }
-};
-
-const fetchPermissions = async () => {
-  const target = repoTarget.value;
-  if (!target) {
-    repoPermissions.value = createEmptyRepoPermissions();
-    return;
-  }
-
-  try {
-    const data = await apiFetch<Parameters<typeof normalizeRepoPermissions>[0]>(
-      `/api/repos/${target.owner}/${target.repo}/permissions`
-    );
-    repoPermissions.value = normalizeRepoPermissions(data);
-  } catch {
-    repoPermissions.value = createEmptyRepoPermissions();
-  }
-};
-
-const fetchMilestoneList = async (page = 1) => {
-  const target = repoTarget.value;
-  if (!target) return;
-
-  const requestId = ++listRequestId;
-  listLoading.value = true;
-  listError.value = '';
-  const { sort, direction } = parseListSortPreset(listSort.value);
-
-  try {
-    const response = await apiFetch<RepositoryMilestoneListResponse>(
-      `/api/repos/${target.owner}/${target.repo}/milestones`,
-      {
-        query: {
-          state: routeStateFilter.value,
-          sort,
-          direction,
-          page,
-          per_page: 30,
-        },
-      }
-    );
-
-    if (requestId !== listRequestId) return;
-    listItems.value = response?.items ?? [];
-    listPagination.value = response?.pagination ?? DEFAULT_PAGINATION();
-  } catch (err: unknown) {
-    if (requestId !== listRequestId) return;
-    listError.value = getFetchErrorMessage(err, t('milestonesPage.loadError'));
-  } finally {
-    if (requestId === listRequestId) {
-      listLoading.value = false;
-    }
-  }
-};
-
-const fetchDetailMilestone = async () => {
-  const target = repoTarget.value;
-  const num = milestoneNumber.value;
-  if (!target || !num) return;
-
-  const requestId = ++detailRequestId;
-  detailLoading.value = true;
-  detailError.value = '';
-
-  try {
-    const data = await apiFetch<RepositoryMilestone>(
-      `/api/repos/${target.owner}/${target.repo}/milestones/${num}`
-    );
-    if (requestId !== detailRequestId) return;
-    detailMilestone.value = data;
-  } catch (err: unknown) {
-    if (requestId !== detailRequestId) return;
-    detailMilestone.value = null;
-    detailError.value = getFetchErrorMessage(err, t('milestonesPage.detailError'));
-  } finally {
-    if (requestId === detailRequestId) {
-      detailLoading.value = false;
-    }
-  }
-};
-
-const fetchDetailItems = async (page = 1) => {
-  const target = repoTarget.value;
-  const num = milestoneNumber.value;
-  if (!target || !num) return;
-
-  const requestId = ++detailItemsRequestId;
-  detailItemsLoading.value = true;
-  detailItemsError.value = '';
-  const { sort, direction } = parseDetailItemSort(detailItemSort.value);
-
-  try {
-    const response = await apiFetch<MilestoneIssuesListResponse>(
-      `/api/repos/${target.owner}/${target.repo}/milestones/${num}/issues`,
-      {
-        query: {
-          state: routeStateFilter.value,
-          sort,
-          direction,
-          page,
-          per_page: 30,
-        },
-      }
-    );
-    if (requestId !== detailItemsRequestId) return;
-    detailItems.value = response?.items ?? [];
-    detailItemsPagination.value = response?.pagination ?? DEFAULT_PAGINATION();
-  } catch (err: unknown) {
-    if (requestId !== detailItemsRequestId) return;
-    detailItemsError.value = getFetchErrorMessage(err, t('milestonesPage.itemsError'));
-  } finally {
-    if (requestId === detailItemsRequestId) {
-      detailItemsLoading.value = false;
-    }
-  }
-};
-
 const updateRouteStateInPlace = async (nextState: MilestoneStateFilter) => {
   const target = repoTarget.value;
   if (!target) return;
@@ -363,23 +221,6 @@ const handleListStateKeydown = (event: KeyboardEvent) => {
   });
 };
 
-const handleListSortSelect = (value: string) => {
-  if (
-    value === 'due_on:asc' ||
-    value === 'due_on:desc' ||
-    value === 'completeness:desc' ||
-    value === 'completeness:asc'
-  ) {
-    listSort.value = value;
-    void fetchMilestoneList(1);
-  }
-};
-
-const handleDetailItemSortSelect = (value: MilestoneDetailItemSortKey) => {
-  detailItemSort.value = value;
-  void fetchDetailItems(1);
-};
-
 const openMilestoneDetail = async (milestone: RepositoryMilestone) => {
   const target = repoTarget.value;
   if (!target) return;
@@ -418,179 +259,6 @@ const handleSelectMilestoneItem = async (item: MilestoneIssueItem) => {
   });
 };
 
-const openCreateModal = () => {
-  formMode.value = 'create';
-  formTarget.value = null;
-  formError.value = '';
-  formVisible.value = true;
-};
-
-const openEditModal = (milestone: RepositoryMilestone) => {
-  formMode.value = 'edit';
-  formTarget.value = milestone;
-  formError.value = '';
-  formVisible.value = true;
-};
-
-const closeFormModal = () => {
-  formVisible.value = false;
-  formError.value = '';
-};
-
-const handleFormSubmit = async (payload: {
-  title: string;
-  due_on: string | null;
-  description: string;
-}) => {
-  const target = repoTarget.value;
-  if (!target) return;
-
-  formSaving.value = true;
-  formError.value = '';
-
-  try {
-    if (formMode.value === 'create') {
-      await apiFetch<RepositoryMilestone>(`/api/repos/${target.owner}/${target.repo}/milestones`, {
-        method: 'POST',
-        body: {
-          title: payload.title,
-          ...(payload.due_on ? { due_on: payload.due_on } : {}),
-          description: payload.description,
-        },
-      });
-      formVisible.value = false;
-      await fetchMilestoneList(1);
-    } else if (formTarget.value) {
-      const updated = await apiFetch<RepositoryMilestone>(
-        `/api/repos/${target.owner}/${target.repo}/milestones/${formTarget.value.number}`,
-        {
-          method: 'PATCH',
-          body: {
-            title: payload.title,
-            due_on: payload.due_on,
-            description: payload.description,
-          },
-        }
-      );
-      formVisible.value = false;
-      if (isDetailMode.value && detailMilestone.value?.number === updated.number) {
-        detailMilestone.value = updated;
-      } else {
-        await fetchMilestoneList(listPagination.value.page);
-      }
-    }
-  } catch (err: unknown) {
-    formError.value = getFetchErrorMessage(
-      err,
-      formMode.value === 'create'
-        ? t('milestonesPage.form.createFailed')
-        : t('milestonesPage.form.updateFailed')
-    );
-  } finally {
-    formSaving.value = false;
-  }
-};
-
-const openToggleStateConfirm = (milestone: RepositoryMilestone) => {
-  confirmKind.value = milestone.state === 'open' ? 'close' : 'reopen';
-  confirmTarget.value = milestone;
-  confirmError.value = '';
-  confirmVisible.value = true;
-};
-
-const openDeleteConfirm = (milestone: RepositoryMilestone) => {
-  confirmKind.value = 'delete';
-  confirmTarget.value = milestone;
-  confirmError.value = '';
-  confirmVisible.value = true;
-};
-
-const closeConfirmModal = () => {
-  confirmVisible.value = false;
-  confirmError.value = '';
-};
-
-const confirmModalTitle = computed(() => {
-  const title = confirmTarget.value?.title ?? '';
-  if (confirmKind.value === 'close') {
-    return t('milestonesPage.confirmCloseTitle', { title });
-  }
-  if (confirmKind.value === 'reopen') {
-    return t('milestonesPage.confirmReopenTitle', { title });
-  }
-  return t('milestonesPage.confirmDeleteTitle', { title });
-});
-
-const confirmModalDescription = computed(() => {
-  if (confirmKind.value === 'delete') {
-    return t('milestonesPage.confirmDeleteDescription');
-  }
-  return undefined;
-});
-
-const confirmModalActionLabel = computed(() => {
-  if (confirmSaving.value) {
-    if (confirmKind.value === 'close') return t('milestonesPage.actions.closing');
-    if (confirmKind.value === 'reopen') return t('milestonesPage.actions.reopening');
-    return t('milestonesPage.actions.deleting');
-  }
-  if (confirmKind.value === 'close') return t('milestonesPage.actions.close');
-  if (confirmKind.value === 'reopen') return t('milestonesPage.actions.reopen');
-  return t('milestonesPage.actions.delete');
-});
-
-const handleConfirmAction = async () => {
-  const target = repoTarget.value;
-  const milestone = confirmTarget.value;
-  if (!target || !milestone) return;
-
-  confirmSaving.value = true;
-  confirmError.value = '';
-
-  try {
-    if (confirmKind.value === 'delete') {
-      await apiFetch(`/api/repos/${target.owner}/${target.repo}/milestones/${milestone.number}`, {
-        method: 'DELETE',
-      });
-      confirmVisible.value = false;
-
-      if (isDetailMode.value) {
-        const resolved = resolveNavigationEntryRoute({
-          type: 'milestones-list',
-          data: { owner: target.owner, repo: target.repo },
-        });
-        await router.replace({
-          path: localePath(resolved.path),
-          query: resolved.query,
-        });
-      } else {
-        await fetchMilestoneList(listPagination.value.page);
-      }
-      return;
-    }
-
-    const nextState = confirmKind.value === 'close' ? 'closed' : 'open';
-    const updated = await apiFetch<RepositoryMilestone>(
-      `/api/repos/${target.owner}/${target.repo}/milestones/${milestone.number}`,
-      {
-        method: 'PATCH',
-        body: { state: nextState },
-      }
-    );
-    confirmVisible.value = false;
-
-    if (isDetailMode.value && detailMilestone.value?.number === updated.number) {
-      detailMilestone.value = updated;
-    } else {
-      await fetchMilestoneList(listPagination.value.page);
-    }
-  } catch (err: unknown) {
-    confirmError.value = getFetchErrorMessage(err, t('milestonesPage.actionFailed'));
-  } finally {
-    confirmSaving.value = false;
-  }
-};
-
 const handleBack = async () => {
   await goBackToPreviousPage();
 };
@@ -610,16 +278,6 @@ const githubMilestonesUrl = computed(() =>
     ? `https://github.com/${repoTarget.value.owner}/${repoTarget.value.repo}/milestones`
     : ''
 );
-
-const loadCurrentView = async () => {
-  if (!repoTarget.value) return;
-  if (isDetailMode.value) {
-    await Promise.all([fetchDetailMilestone(), fetchDetailItems(1)]);
-  } else {
-    detailMilestone.value = null;
-    await fetchMilestoneList(1);
-  }
-};
 
 onMounted(() => {
   void fetchPermissions();
