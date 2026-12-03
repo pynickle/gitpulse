@@ -1,16 +1,19 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, mock, test } from 'bun:test';
 import { mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { createError } from 'h3';
 
+import * as storageEnv from '../shared/utils/user-settings-storage-env';
+
+void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
+
 import type { GitReplayMode } from '../server/utils/git-availability';
-import {
-  cleanupStaleStackRebaseTempDirs,
-  rebasePullRequestStack,
-  type StackRebaseLayerInput,
-} from '../server/utils/pr-stack-rebase-utils';
+const { cleanupStaleStackRebaseTempDirs, rebasePullRequestStack } =
+  await import('../server/utils/pr-stack-rebase-utils');
+import type { StackRebaseLayerInput } from '../server/utils/pr-stack-rebase-utils';
 
 Object.assign(globalThis, { createError });
 
@@ -624,3 +627,81 @@ test('cleanupStaleStackRebaseTempDirs removes only stale gitpulse-stack-* direct
   await expect(stat(staleDir)).rejects.toThrow();
   expect((await stat(freshDir)).isDirectory()).toBe(true);
 });
+
+test('cleanupStaleStackRebaseTempDirs defaults to a 15-minute expiration threshold', async () => {
+  const staleDir = await mkdtemp(join(tmpdir(), 'gitpulse-stack-default-stale-'));
+  const recentDir = await mkdtemp(join(tmpdir(), 'gitpulse-stack-default-recent-'));
+  tempDirs.push(staleDir, recentDir);
+
+  const twentyMinutesAgo = new Date(Date.now() - 20 * 60_000);
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000);
+  await utimes(staleDir, twentyMinutesAgo, twentyMinutesAgo);
+  await utimes(recentDir, fiveMinutesAgo, fiveMinutesAgo);
+
+  await cleanupStaleStackRebaseTempDirs();
+
+  await expect(stat(staleDir)).rejects.toThrow();
+  expect((await stat(recentDir)).isDirectory()).toBe(true);
+});
+
+for (const replayMode of ['replay-print', 'per-patch'] as const) {
+  test(`partial clone (${replayMode}): skips untouched historical blobs and lazy-fetches only 3-way merged blobs`, async () => {
+    const { cwd, commit } = await fixture();
+    await git(cwd, 'config', 'uploadpack.allowFilter', 'true');
+
+    await writeFile(join(cwd, 'untouched.bin'), 'large-historical-blob-never-needed\n');
+    await writeFile(join(cwd, 'shared.txt'), '1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n');
+    await git(cwd, 'add', '--', 'untouched.bin', 'shared.txt');
+    await git(cwd, 'commit', '--quiet', '-m', 'Initial with untouched blob and shared file');
+    const untouchedBlobOid = await git(cwd, 'rev-parse', 'HEAD:untouched.bin');
+
+    await git(cwd, 'switch', '-c', 'layer-1');
+    const l1Head = await commit(
+      'shared.txt',
+      '1\n2\n3\n4\n5\n6\n7\n8\n9\n10-from-layer',
+      'Layer edits tail of shared.txt'
+    );
+
+    await git(cwd, 'switch', 'main');
+    await commit(
+      'shared.txt',
+      '1-from-trunk\n2\n3\n4\n5\n6\n7\n8\n9\n10',
+      'Trunk edits head of shared.txt'
+    );
+
+    // Delete the untouched blob from the remote object store: a full fetch fails immediately,
+    // while a blobless partial clone (`--filter=blob:none`) succeeds and lazy-fetches only shared.txt.
+    const blobPath = join(
+      cwd,
+      '.git',
+      'objects',
+      untouchedBlobOid.slice(0, 2),
+      untouchedBlobOid.slice(2)
+    );
+    await rm(blobPath, { force: true });
+
+    const result = await rebasePullRequestStack({
+      remote: pathToFileURL(cwd).href,
+      trunk: 'main',
+      layers: [
+        {
+          number: 1,
+          state: 'open',
+          baseRef: 'main',
+          headRef: 'layer-1',
+          expectedHeadOid: l1Head,
+        },
+      ],
+      replayMode,
+      stackLockKey: nextLockKey(),
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      results: [{ number: 1, outcome: 'rebased' }],
+    });
+    expect(await git(cwd, 'show', 'layer-1:shared.txt')).toBe(
+      '1-from-trunk\n2\n3\n4\n5\n6\n7\n8\n9\n10-from-layer'
+    );
+  }, 30_000);
+}
