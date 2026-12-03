@@ -1,5 +1,5 @@
 /** Decode one path segment, keeping the raw text when percent-encoding is invalid. */
-export function decodePathSegment(segment: string) {
+function decodePathSegment(segment: string) {
   try {
     return decodeURIComponent(segment);
   } catch {
