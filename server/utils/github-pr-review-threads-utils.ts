@@ -1,6 +1,6 @@
 import type { Octokit } from '@octokit/core';
 
-import { fetchGraphQLConnectionNodes } from './github-graphql-utils';
+import { fetchGraphQLConnectionNodes, type GraphQLConnection } from './github-graphql-utils';
 import { stringifyGitHubId } from './github-id-utils';
 import { mapActor } from './github-timeline-mappers';
 import type { TimelineActorPayload, TimelineReviewCommentPayload } from './github-timeline-types';
@@ -69,13 +69,7 @@ const PR_REVIEW_THREADS_QUERY = `
 export interface PRReviewThreadsGraphQLResponse {
   repository?: {
     pullRequest?: {
-      reviewThreads?: {
-        nodes?: (TimelineReviewThreadPayload | null)[] | null;
-        pageInfo?: {
-          hasNextPage?: boolean;
-          endCursor?: string | null;
-        } | null;
-      } | null;
+      reviewThreads?: GraphQLConnection<TimelineReviewThreadPayload> | null;
     } | null;
   } | null;
 }

@@ -1,6 +1,6 @@
 import type { Octokit } from '@octokit/core';
 
-interface GraphQLConnection<T> {
+export interface GraphQLConnection<T> {
   nodes?: Array<T | null> | null;
   pageInfo?: {
     hasNextPage?: boolean | null;

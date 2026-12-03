@@ -2,7 +2,11 @@ import type { Octokit } from '@octokit/core';
 
 import { normalizeCopilotReviewEffort } from '#shared/utils/copilot-review';
 
-import { getPartialGraphQLData, fetchGraphQLConnectionNodes } from './github-graphql-utils';
+import {
+  getPartialGraphQLData,
+  fetchGraphQLConnectionNodes,
+  type GraphQLConnection,
+} from './github-graphql-utils';
 import {
   fetchPRReviewThreads,
   PR_REVIEW_THREADS_FIELDS,
@@ -164,13 +168,7 @@ interface PRReviewMetadataNode {
 interface PRReviewMetadataGraphQLResponse {
   repository?: {
     pullRequest?: {
-      reviews?: {
-        nodes?: Array<PRReviewMetadataNode | null> | null;
-        pageInfo?: {
-          hasNextPage?: boolean;
-          endCursor?: string | null;
-        } | null;
-      } | null;
+      reviews?: GraphQLConnection<PRReviewMetadataNode> | null;
     } | null;
   } | null;
 }
@@ -317,13 +315,7 @@ interface PRForcePushGraphQLNode {
 interface PRForcePushesGraphQLResponse {
   repository?: {
     pullRequest?: {
-      timelineItems?: {
-        nodes?: Array<PRForcePushGraphQLNode | null> | null;
-        pageInfo?: {
-          hasNextPage?: boolean;
-          endCursor?: string | null;
-        } | null;
-      } | null;
+      timelineItems?: GraphQLConnection<PRForcePushGraphQLNode> | null;
     } | null;
   } | null;
 }
@@ -339,18 +331,10 @@ interface PRStackChangeGraphQLNode {
   stackNumber?: number | null;
 }
 
-interface PRTimelinePageInfo {
-  hasNextPage?: boolean;
-  endCursor?: string | null;
-}
-
 interface PRAutomaticBaseChangesGraphQLResponse {
   repository?: {
     pullRequest?: {
-      automaticBaseChanges?: {
-        nodes?: Array<PRAutomaticBaseChangeGraphQLNode | null> | null;
-        pageInfo?: PRTimelinePageInfo | null;
-      } | null;
+      automaticBaseChanges?: GraphQLConnection<PRAutomaticBaseChangeGraphQLNode> | null;
     } | null;
   } | null;
 }
@@ -358,10 +342,7 @@ interface PRAutomaticBaseChangesGraphQLResponse {
 interface PRStackChangesGraphQLResponse {
   repository?: {
     pullRequest?: {
-      stackChanges?: {
-        nodes?: Array<PRStackChangeGraphQLNode | null> | null;
-        pageInfo?: PRTimelinePageInfo | null;
-      } | null;
+      stackChanges?: GraphQLConnection<PRStackChangeGraphQLNode> | null;
     } | null;
   } | null;
 }
