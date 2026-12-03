@@ -240,10 +240,14 @@ describe('stack rebase resource bounds', () => {
 });
 
 describe('distributed stack lock', () => {
-  test('acquires a Redis lock with 120s TTL and releases it after completing a rebase', async () => {
+  function configureRedisEnv() {
     process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = 'redis';
     process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = 'gitpulse:test';
     process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL = 'redis://localhost:6379';
+  }
+
+  test('acquires a Redis lock with 120s TTL and releases it after completing a rebase', async () => {
+    configureRedisEnv();
 
     const { cwd, l1Head } = await simpleStackFixture();
     const stackLockKey = 'acme/repo#42';
@@ -274,9 +278,7 @@ describe('distributed stack lock', () => {
   }, 30_000);
 
   test('rejects with 409 when another instance holds the Redis lock for the stack', async () => {
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = 'redis';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = 'gitpulse:test';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL = 'redis://localhost:6379';
+    configureRedisEnv();
 
     const { cwd, l1Head } = await simpleStackFixture();
     const stackLockKey = 'acme/repo#99';
@@ -309,9 +311,7 @@ describe('distributed stack lock', () => {
   }, 30_000);
 
   test('warns and falls back to the in-process lock when Redis errors', async () => {
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = 'redis';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = 'gitpulse:test';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL = 'redis://localhost:6379';
+    configureRedisEnv();
     activeRedisClient.failNext = true;
 
     const { cwd, l1Head } = await simpleStackFixture();

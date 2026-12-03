@@ -18,6 +18,7 @@ const commitOid = /^[0-9a-f]{40}$/;
 
 const TEMP_DIR_PREFIX = 'gitpulse-stack-';
 export const STACK_REBASE_TEMP_CLEANUP_INTERVAL_MS = 15 * 60_000;
+const STALE_TEMP_DIR_MAX_AGE_MS = 15 * 60_000;
 const MAX_CONCURRENT_GIT_REBASES = 3;
 const STACK_REBASE_TIMEOUT_MS = 90_000;
 const STACK_LOCK_KEY_PREFIX = 'stack-rebase-lock';
@@ -114,6 +115,8 @@ const COMMITTER = [
 
 const CONFLICT_MESSAGE = 'The stack layer could not be rebased cleanly';
 const STACK_CHANGED_MESSAGE = 'The stack has changed; reload before rebasing';
+const STACK_RUNNING_MESSAGE = 'A rebase is already running for this stack';
+const TIMEOUT_MESSAGE = 'Git rebase timed out on the server';
 const ACTIVE_STATES = new Set<PullRequestStackLayerState>(['open', 'draft']);
 
 const branchRef = (branch: string) => `refs/gitpulse/branches/${branch}`;
@@ -133,9 +136,7 @@ function warnGitFailure(error: GitExecError) {
 }
 
 /** Removes rebase workspaces a crashed or killed process left behind. */
-export async function cleanupStaleStackRebaseTempDirs(
-  maxAgeMs = STACK_REBASE_TEMP_CLEANUP_INTERVAL_MS
-) {
+export async function cleanupStaleStackRebaseTempDirs(maxAgeMs = STALE_TEMP_DIR_MAX_AGE_MS) {
   const root = tmpdir();
   let entries: string[];
   try {
@@ -380,7 +381,7 @@ async function acquireRemoteStackLock(stackLockKey: string): Promise<(() => Prom
   if (Number(acquired) !== 1) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A rebase is already running for this stack',
+      statusMessage: STACK_RUNNING_MESSAGE,
     });
   }
 
@@ -404,7 +405,7 @@ export async function rebasePullRequestStack(
   if (activeStacks.has(stackLockKey)) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A rebase is already running for this stack',
+      statusMessage: STACK_RUNNING_MESSAGE,
     });
   }
   if (activeRebases >= MAX_CONCURRENT_GIT_REBASES) {
@@ -492,7 +493,7 @@ async function runStackRebase({
   const git: LayerGit = async (args, { network = false, env: extraEnv = {} } = {}) => {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
-      throw createError({ statusCode: 504, statusMessage: 'Git rebase timed out on the server' });
+      throw createError({ statusCode: 504, statusMessage: TIMEOUT_MESSAGE });
     }
     try {
       const { stdout } = await exec('git', args, {
@@ -527,7 +528,7 @@ async function runStackRebase({
       }
       if (failure.killed || failure.signal === 'SIGTERM') {
         warnGitFailure(execError);
-        throw createError({ statusCode: 504, statusMessage: 'Git rebase timed out on the server' });
+        throw createError({ statusCode: 504, statusMessage: TIMEOUT_MESSAGE });
       }
       throw execError;
     }
