@@ -467,7 +467,7 @@ import {
   parseDashboardTab,
 } from '~/composables/useDashboardRouteState';
 import { RELEASE_TIMELINE_TAB, type DashboardTab } from '~/composables/useDashboardTabs';
-import { buildDashboardTabSwitchQuery } from '~/utils/dashboardUrlNavigationUtils';
+import { buildDashboardTabSwitchQuery } from '~/utils/dashboardNavigationEntry';
 import { getNotificationSubjectEnrichmentPresentation } from '~/utils/getNotificationSubjectEnrichmentPresentation';
 import { getQueryParamValue } from '~/utils/getQueryParamValue';
 import { parseGitHubRepoPath } from '~/utils/parseGitHubRepoPath';

@@ -1,10 +1,8 @@
 import type { LocationQueryRaw } from 'vue-router';
 
-import {
-  parseMilestoneRouteState,
-  parsePositiveMilestoneNumber,
-} from './dashboardUrlNavigationUtils';
+import { decodePathSegments } from './githubPathParsing';
 import { isGitHubWebHost } from './githubUrlUtils';
+import { parseMilestoneRouteState, parsePositiveMilestoneNumber } from './milestoneRouteQuery';
 
 const GITHUB_PACKAGE_TYPES = new Set(['npm', 'maven', 'rubygems', 'docker', 'nuget', 'container']);
 const GITHUB_WIKI_ACTIONS = new Set(['_new', '_edit', '_history', '_compare', '_pages']);
@@ -60,18 +58,6 @@ export interface GitPulseLaunchRoute {
   path: string;
   query: LocationQueryRaw;
   hash?: string;
-}
-
-function decodeSegment(segment: string) {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-function getSegments(url: URL) {
-  return url.pathname.split('/').filter(Boolean).map(decodeSegment);
 }
 
 function parseProfileEntry(url: URL, segments: string[]): LaunchEntry {
@@ -233,7 +219,7 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
 function parseGitHubPageEntry(url: URL): LaunchEntry {
   if (!isGitHubWebHost(url.hostname)) return null;
 
-  const segments = getSegments(url);
+  const segments = decodePathSegments(url.pathname);
   if (segments.length === 0) return null;
 
   const packageEntry = parsePackageEntry(segments);
@@ -290,7 +276,7 @@ export function resolveGitPulseLaunchRoute(
 
   if (
     isGitHubWebHost(url.hostname) &&
-    GITHUB_RESERVED_PATHS.has(getSegments(url)[0]?.toLowerCase() ?? '')
+    GITHUB_RESERVED_PATHS.has(decodePathSegments(url.pathname)[0]?.toLowerCase() ?? '')
   ) {
     return null;
   }

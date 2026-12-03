@@ -45,7 +45,7 @@ import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useDetailOverlayChrome } from '~/composables/useDetailOverlayChrome';
 import { useRepoDetailSession, type RepoDetailPanel } from '~/composables/useRepoDetailSession';
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
-import { createDashboardFileTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { createDashboardFileTarget } from '~/utils/dashboardUrlTarget';
 import type { RepoIssuePrState } from '~/utils/repoIssuePrSearchQuery';
 
 interface RepoStateFilterOption {

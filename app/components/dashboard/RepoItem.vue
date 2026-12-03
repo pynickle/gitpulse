@@ -58,7 +58,7 @@
 import { GitForkIcon, LockIcon, StarIcon } from '@lucide/vue';
 import { computed } from 'vue';
 
-import { createDashboardRepositoryTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { createDashboardRepositoryTarget } from '~/utils/dashboardUrlTarget';
 
 interface RepositoryListItem {
   name: string;

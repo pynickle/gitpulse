@@ -6,11 +6,11 @@ import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
 void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
-const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavigationUtils');
+const repoDetailPanelQuery = await import('../app/utils/repoDetailPanelQuery');
 const getQueryParamValue = await import('../app/utils/getQueryParamValue');
 const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
 
-void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
+void mock.module('~/utils/repoDetailPanelQuery', () => repoDetailPanelQuery);
 void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
 void mock.module('~/utils/repoIssuePrSearchQuery', () => repoIssuePrSearchQuery);
 

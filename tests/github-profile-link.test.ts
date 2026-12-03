@@ -4,12 +4,12 @@ import * as icons from '@lucide/vue';
 import { defineComponent, h, nextTick, provide, shallowRef } from 'vue';
 import { createMemoryHistory, createRouter, routeLocationKey, routerKey } from 'vue-router';
 
-import * as dashboardUrlNavigation from '../app/utils/dashboardUrlNavigationUtils';
+import * as dashboardUrlTarget from '../app/utils/dashboardUrlTarget';
 import { compileVue } from './helpers/compile-vue';
 import { compileGitHubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
 
-void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigation);
+void mock.module('~/utils/dashboardUrlTarget', () => dashboardUrlTarget);
 const { useGitHubLinkRouting } = await import('../app/composables/useGitHubLinkRouting');
 const profileLinkModules = await compileGitHubProfileLinkModules(useGitHubLinkRouting);
 const ProfileLink = profileLinkModules['~/components/ui/GitHubProfileLink.vue'].default;

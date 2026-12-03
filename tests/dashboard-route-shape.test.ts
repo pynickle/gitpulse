@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
-import type { DashboardNavigationEntry } from '../app/utils/dashboardUrlNavigationUtils';
+import type { DashboardNavigationEntry } from '../app/utils/dashboardNavigationEntry';
 import {
   isDashboardRouteShapeAdmissible,
   resolveNavigationEntryRoute,

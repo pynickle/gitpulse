@@ -11,11 +11,6 @@ import { createPullRequestDetailViewModel } from '~/utils/createPullRequestDetai
 import {
   DASHBOARD_DETAIL_QUERY_KEYS,
   clearDashboardDetailQuery,
-  createDashboardDiscussionTarget,
-  createDashboardIssueTarget,
-  createDashboardPullRequestReviewTarget,
-  createDashboardPullRequestTarget,
-  createDashboardReleaseTarget,
   parseDashboardDetailTarget,
   parseDashboardReleaseQuery,
   serializeDashboardDetailTarget,
@@ -25,7 +20,14 @@ import {
   type DashboardDetailTarget,
   type DashboardReleaseTarget,
   type ReleaseDashboardRef,
-} from '~/utils/dashboardUrlNavigationUtils';
+} from '~/utils/dashboardNavigationEntry';
+import {
+  createDashboardDiscussionTarget,
+  createDashboardIssueTarget,
+  createDashboardPullRequestReviewTarget,
+  createDashboardPullRequestTarget,
+  createDashboardReleaseTarget,
+} from '~/utils/dashboardUrlTarget';
 import { getQueryParamValue } from '~/utils/getQueryParamValue';
 import { parseGitHubRepoPath } from '~/utils/parseGitHubRepoPath';
 

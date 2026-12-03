@@ -15,7 +15,7 @@ import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverl
 import ReleaseListItemCard from '~/components/dashboard/releases/ReleaseListItemCard.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
 import PageErrorState from '~/components/ui/PageErrorState.vue';
-import { serializeReleaseQuery } from '~/utils/dashboardUrlNavigationUtils';
+import { serializeReleaseQuery } from '~/utils/dashboardNavigationEntry';
 
 type ReleaseTypeFilter = 'all' | 'stable' | 'prerelease' | 'draft';
 

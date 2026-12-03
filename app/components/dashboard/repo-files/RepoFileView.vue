@@ -29,7 +29,7 @@ import {
   createDashboardFileTarget,
   createDashboardRepositoryTarget,
   type GitHubFileDashboardView,
-} from '../../../utils/dashboardUrlNavigationUtils';
+} from '../../../utils/dashboardUrlTarget';
 
 interface FolderTreeNode {
   name: string;

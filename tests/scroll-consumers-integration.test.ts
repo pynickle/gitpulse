@@ -5,7 +5,7 @@ import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import { useAutocompletePanel } from '../app/composables/useAutocompletePanel';
 import { useCompactCount } from '../app/composables/useCompactCount';
 import { useRefreshableView } from '../app/composables/useRefreshableView';
-import * as dashboardTargets from '../app/utils/dashboardUrlNavigationUtils';
+import * as dashboardTargets from '../app/utils/dashboardUrlTarget';
 import { getQueryParamValue } from '../app/utils/getQueryParamValue';
 import { parseGitHubRepoPath } from '../app/utils/parseGitHubRepoPath';
 import { createSessionLruCache } from '../app/utils/sessionLruCache';
@@ -72,7 +72,7 @@ const FileView = await compileVue('app/components/dashboard/repo-files/RepoFileV
   '~/components/dashboard/FloatingRefreshButton.vue': { default: empty },
   '~/components/dashboard/repo-files/BranchSelector.vue': { default: empty },
   '~/components/ui/ScrollArea.vue': { default: ScrollArea },
-  '../../../utils/dashboardUrlNavigationUtils': dashboardTargets,
+  '../../../utils/dashboardUrlTarget': dashboardTargets,
 });
 
 test('the production file tree saves its viewport position and restores it when reopened', async () => {

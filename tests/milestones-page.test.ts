@@ -11,15 +11,17 @@ import {
 import {
   buildChildPageRouteFromNavigationEntry,
   buildDashboardQueryFromNavigationEntry,
-  parseMilestoneRouteState,
-  parsePositiveMilestoneNumber,
   serializeDashboardDetailTarget,
   serializeDashboardRepoTarget,
-} from '../app/utils/dashboardUrlNavigationUtils';
+} from '../app/utils/dashboardNavigationEntry';
 import { formatDurationFromNow } from '../app/utils/formatDurationFromNow';
 import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
 import { getQueryParamValue } from '../app/utils/getQueryParamValue';
 import { handleRovingTablistKeydown } from '../app/utils/handleRovingTablistKeydown';
+import {
+  parseMilestoneRouteState,
+  parsePositiveMilestoneNumber,
+} from '../app/utils/milestoneRouteQuery';
 import { resolveNavigationEntryRoute } from '../app/utils/navigationEntryRouting';
 import { parseGitHubRepoPath } from '../app/utils/parseGitHubRepoPath';
 import type {

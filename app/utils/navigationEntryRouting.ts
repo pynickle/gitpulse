@@ -6,18 +6,19 @@ import {
   clearDashboardDetailQuery,
   parseDashboardDetailTarget,
   parseDashboardReleaseQuery,
-  parseMilestoneRouteState,
-  parsePositiveMilestoneNumber,
+  type DashboardNavigationEntry,
+} from './dashboardNavigationEntry';
+import { getQueryParamValue } from './getQueryParamValue';
+import { parseMilestoneRouteState, parsePositiveMilestoneNumber } from './milestoneRouteQuery';
+import { parseGitHubRepoPath } from './parseGitHubRepoPath';
+import { parsePackageType } from './parsePackageType';
+import {
   parseRepoDetailListQuery,
   parseRepoDetailListSort,
   parseRepoDetailListState,
   parseRepoDetailPage,
   parseRepoDetailSection,
-  type DashboardNavigationEntry,
-} from './dashboardUrlNavigationUtils';
-import { getQueryParamValue } from './getQueryParamValue';
-import { parseGitHubRepoPath } from './parseGitHubRepoPath';
-import { parsePackageType } from './parsePackageType';
+} from './repoDetailPanelQuery';
 
 /**
  * Logical Navigation: route <-> entry derivation plus the sequential event

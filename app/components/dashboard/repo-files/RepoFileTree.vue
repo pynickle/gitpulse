@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 
 import type { RepoContentItem } from '~/composables/useRepoFiles';
-import { createDashboardFileTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { createDashboardFileTarget } from '~/utils/dashboardUrlTarget';
 
 const { owner, repo, items, currentBranch, defaultBranch } = defineProps<{
   owner: string;

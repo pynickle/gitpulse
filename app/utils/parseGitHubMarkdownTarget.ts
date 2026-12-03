@@ -1,3 +1,4 @@
+import { parsePositiveInteger } from './githubPathParsing';
 import { isGitHubApiHost, isGitHubWebHost, parseUrl } from './githubUrlUtils';
 
 export interface GitHubMarkdownTarget {
@@ -35,9 +36,9 @@ export function parseGitHubMarkdownTarget(href?: string | null): GitHubMarkdownT
 
   const [, owner, repo, rawType, rawNumber] = match;
   const type = getDetailType(rawType ?? '');
-  const number = Number.parseInt(rawNumber ?? '', 10);
+  const number = parsePositiveInteger(rawNumber);
 
-  if (!owner || !repo || !type || !Number.isSafeInteger(number) || number < 1) {
+  if (!owner || !repo || !type || number === null) {
     return null;
   }
 

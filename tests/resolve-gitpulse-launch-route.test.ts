@@ -4,7 +4,7 @@ import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
 
 void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
 
-const { parseDashboardUrlTarget } = await import('../app/utils/dashboardUrlNavigationUtils');
+const { parseDashboardUrlTarget } = await import('../app/utils/dashboardUrlTarget');
 const { resolveNavigationEntryRoute } = await import('../app/utils/navigationEntryRouting');
 const { normalizeGitHubRepoIssuePrLaunchQuery } =
   await import('../app/utils/repoIssuePrSearchQuery');

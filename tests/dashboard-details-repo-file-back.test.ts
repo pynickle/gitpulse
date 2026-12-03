@@ -6,7 +6,8 @@ import type { RepositoryDetailPayload } from '../shared/types/repos';
 
 const createPullRequestDetailViewModel =
   await import('../app/utils/createPullRequestDetailViewModel');
-const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavigationUtils');
+const dashboardNavigationEntry = await import('../app/utils/dashboardNavigationEntry');
+const dashboardUrlTarget = await import('../app/utils/dashboardUrlTarget');
 const getQueryParamValue = await import('../app/utils/getQueryParamValue');
 const parseGitHubRepoPath = await import('../app/utils/parseGitHubRepoPath');
 
@@ -14,7 +15,8 @@ void mock.module(
   '~/utils/createPullRequestDetailViewModel',
   () => createPullRequestDetailViewModel
 );
-void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
+void mock.module('~/utils/dashboardNavigationEntry', () => dashboardNavigationEntry);
+void mock.module('~/utils/dashboardUrlTarget', () => dashboardUrlTarget);
 void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
 void mock.module('~/utils/parseGitHubRepoPath', () => parseGitHubRepoPath);
 
