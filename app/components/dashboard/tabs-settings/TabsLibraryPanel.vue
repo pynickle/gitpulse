@@ -906,9 +906,11 @@ onBeforeUnmount(() => {
     background 0.15s ease;
 }
 
-.group-creator-tile:focus-within {
-  border-color: color-mix(in srgb, var(--gitpulse-accent) 50%, transparent);
-  background: var(--gitpulse-surface);
+@include hover-only {
+  .group-creator-tile:focus-within {
+    border-color: color-mix(in srgb, var(--gitpulse-accent) 50%, transparent);
+    background: var(--gitpulse-surface);
+  }
 }
 
 .group-creator-tile__icon {
@@ -1005,8 +1007,10 @@ html.dark .group-creator-tile {
   background: color-mix(in srgb, var(--gitpulse-surface-muted) 65%, transparent);
 }
 
-html.dark .group-creator-tile:focus-within {
-  background: var(--gitpulse-surface-raised);
+@include hover-only {
+  html.dark .group-creator-tile:focus-within {
+    background: var(--gitpulse-surface-raised);
+  }
 }
 
 html.dark .tab-subtitle-button {

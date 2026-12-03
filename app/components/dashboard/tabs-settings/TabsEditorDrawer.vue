@@ -80,169 +80,158 @@ const {
       </button>
     </header>
 
-    <ScrollArea class="drawer-body" media="(max-width: 1160px)">
-      <div class="drawer-body-flow">
-        <ScrollArea class="drawer-form" media="(min-width: 1161px)">
-          <div class="gp-field">
-            <label class="gp-label">{{ t('dashboard.tabsSettings.viewNameLabel') }}</label>
-            <div class="gp-control gp-control--icon-left">
-              <input v-model="newTab.name" class="gp-input" type="text" />
-              <span class="gp-control__icon"><SearchIcon :size="16" /></span>
+    <ScrollArea class="drawer-body" media="(max-width: 1160px)" content-class="drawer-body-flow">
+      <ScrollArea class="drawer-form" media="(min-width: 1161px)">
+        <div class="gp-field">
+          <label class="gp-label">{{ t('dashboard.tabsSettings.viewNameLabel') }}</label>
+          <div class="gp-control gp-control--icon-left">
+            <input v-model="newTab.name" class="gp-input" type="text" />
+            <span class="gp-control__icon"><SearchIcon :size="16" /></span>
+          </div>
+        </div>
+
+        <div class="gp-field">
+          <div class="subtitle-label-row">
+            <label class="gp-label subtitle-label-row__label" for="new-tab-subtitle">
+              {{ t('dashboard.tabsSettings.viewSubtitleLabel') }}
+            </label>
+            <div
+              class="segmented-row subtitle-mode-row"
+              role="radiogroup"
+              :aria-label="t('dashboard.tabsSettings.viewSubtitleLabel')"
+            >
+              <button
+                v-for="option in subtitleModeOptions"
+                :key="option.value"
+                class="segmented-button is-subtitle-mode"
+                :class="{ 'is-active': newTab.subtitleMode === option.value }"
+                type="button"
+                role="radio"
+                :aria-checked="newTab.subtitleMode === option.value"
+                @click="setSubtitleMode(option.value)"
+              >
+                {{ t(option.labelKey) }}
+              </button>
+            </div>
+          </div>
+          <div v-if="newTab.subtitleMode === 'custom'" class="gp-control gp-control--icon-left">
+            <input
+              id="new-tab-subtitle"
+              class="gp-input"
+              type="text"
+              :value="newTab.subtitle"
+              @input="handleSubtitleInput"
+            />
+            <span class="gp-control__icon"><ListFilterIcon :size="16" /></span>
+          </div>
+          <p v-if="newTab.subtitleMode === 'none'" class="gp-help subtitle-auto-hint">
+            {{ t('dashboard.tabsSettings.noSubtitleHint') }}
+          </p>
+        </div>
+
+        <section class="search-fields-panel">
+          <div class="section-label-row search-fields-panel__header">
+            <div class="section-label">
+              <span class="section-icon is-query" aria-hidden="true">
+                <ListFilterIcon :size="13" />
+              </span>
+              <span>{{ t('dashboard.tabsSettings.searchSyntaxLabel') }}</span>
+            </div>
+            <div class="search-section-actions">
+              <a class="github-test-link" :href="githubPreviewUrl" target="_blank" rel="noreferrer">
+                <GitHubIcon :size="13" aria-hidden="true" />
+                <span>{{ t('dashboard.tabsSettings.testInGithub') }}</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="endpoint-row">
+            <span class="endpoint-row__label">{{ t('dashboard.tabsSettings.endpointLabel') }}</span>
+            <div
+              class="segmented-row"
+              role="radiogroup"
+              :aria-label="t('dashboard.tabsSettings.endpointLabel')"
+            >
+              <button
+                v-for="endpoint in endpointOptions"
+                :key="endpoint.value"
+                class="segmented-button"
+                :class="{ 'is-active': newTab.query.endpoint === endpoint.value }"
+                type="button"
+                role="radio"
+                :aria-checked="newTab.query.endpoint === endpoint.value"
+                @click="setSearchEndpoint(endpoint.value)"
+              >
+                {{ t(endpoint.labelKey) }}
+              </button>
             </div>
           </div>
 
           <div class="gp-field">
-            <div class="subtitle-label-row">
-              <label class="gp-label subtitle-label-row__label" for="new-tab-subtitle">
-                {{ t('dashboard.tabsSettings.viewSubtitleLabel') }}
-              </label>
-              <div
-                class="segmented-row subtitle-mode-row"
-                role="radiogroup"
-                :aria-label="t('dashboard.tabsSettings.viewSubtitleLabel')"
-              >
-                <button
-                  v-for="option in subtitleModeOptions"
-                  :key="option.value"
-                  class="segmented-button is-subtitle-mode"
-                  :class="{ 'is-active': newTab.subtitleMode === option.value }"
-                  type="button"
-                  role="radio"
-                  :aria-checked="newTab.subtitleMode === option.value"
-                  @click="setSubtitleMode(option.value)"
-                >
-                  {{ t(option.labelKey) }}
-                </button>
-              </div>
-            </div>
-            <div v-if="newTab.subtitleMode === 'custom'" class="gp-control gp-control--icon-left">
-              <input
-                id="new-tab-subtitle"
-                class="gp-input"
-                type="text"
-                :value="newTab.subtitle"
-                @input="handleSubtitleInput"
-              />
-              <span class="gp-control__icon"><ListFilterIcon :size="16" /></span>
-            </div>
-            <p v-if="newTab.subtitleMode === 'none'" class="gp-help subtitle-auto-hint">
-              {{ t('dashboard.tabsSettings.noSubtitleHint') }}
-            </p>
-          </div>
-
-          <section class="search-fields-panel">
-            <div class="section-label-row search-fields-panel__header">
-              <div class="section-label">
-                <span class="section-icon is-query" aria-hidden="true">
-                  <ListFilterIcon :size="13" />
-                </span>
-                <span>{{ t('dashboard.tabsSettings.searchSyntaxLabel') }}</span>
-              </div>
-              <div class="search-section-actions">
-                <a
-                  class="github-test-link"
-                  :href="githubPreviewUrl"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <GitHubIcon :size="13" aria-hidden="true" />
-                  <span>{{ t('dashboard.tabsSettings.testInGithub') }}</span>
-                </a>
-              </div>
-            </div>
-
-            <div class="endpoint-row">
-              <span class="endpoint-row__label">{{
-                t('dashboard.tabsSettings.endpointLabel')
-              }}</span>
-              <div
-                class="segmented-row"
-                role="radiogroup"
-                :aria-label="t('dashboard.tabsSettings.endpointLabel')"
-              >
-                <button
-                  v-for="endpoint in endpointOptions"
-                  :key="endpoint.value"
-                  class="segmented-button"
-                  :class="{ 'is-active': newTab.query.endpoint === endpoint.value }"
-                  type="button"
-                  role="radio"
-                  :aria-checked="newTab.query.endpoint === endpoint.value"
-                  @click="setSearchEndpoint(endpoint.value)"
-                >
-                  {{ t(endpoint.labelKey) }}
-                </button>
-              </div>
-            </div>
-
-            <div class="gp-field">
-              <label class="gp-label">{{
-                t('dashboard.tabsSettings.searchSyntaxInputLabel')
-              }}</label>
-              <GitHubSearchSyntaxEditor
-                v-model="newTab.query.syntax"
-                :ast="searchSyntaxAst"
-                :placeholder="t('dashboard.tabsSettings.searchSyntaxPlaceholder')"
-              />
-            </div>
-
-            <GitHubSearchAstPanel
-              v-if="hasSearchSyntaxFeedback"
+            <label class="gp-label">{{ t('dashboard.tabsSettings.searchSyntaxInputLabel') }}</label>
+            <GitHubSearchSyntaxEditor
+              v-model="newTab.query.syntax"
               :ast="searchSyntaxAst"
-              :operator-warning-message="operatorWarningMessage"
-              :t="t"
+              :placeholder="t('dashboard.tabsSettings.searchSyntaxPlaceholder')"
             />
-          </section>
-        </ScrollArea>
-        <aside class="drawer-preview">
-          <div class="pr-header">
-            <div class="section-label drawer-preview__label">
-              <span class="section-icon is-preview" aria-hidden="true">
-                <RadarIcon :size="13" />
-              </span>
-              <span>{{ t('dashboard.tabsSettings.previewLabel') }}</span>
-            </div>
-            <div class="preview-pagination">
-              <button
-                type="button"
-                class="preview-page-btn"
-                :disabled="previewPage <= 1"
-                :aria-label="t('dashboard.pagination.previous')"
-                @click="goToPreviewPage(Math.max(1, previewPage - 1))"
-              >
-                <ChevronLeftIcon :size="14" aria-hidden="true" />
-              </button>
-              <span class="preview-page-info">
-                {{
-                  t('dashboard.tabsSettings.previewPage', {
-                    page: previewPage,
-                    total: previewTotalPages,
-                  })
-                }}
-              </span>
-              <button
-                type="button"
-                class="preview-page-btn"
-                :disabled="previewPage >= previewTotalPages"
-                :aria-label="t('dashboard.pagination.next')"
-                @click="goToPreviewPage(Math.min(previewTotalPages, previewPage + 1))"
-              >
-                <ChevronRightIcon :size="14" aria-hidden="true" />
-              </button>
-            </div>
           </div>
-          <ScrollArea class="preview-content">
-            <SearchResultPreview
-              :items="previewResult?.items ?? null"
-              :loading="previewLoading"
-              :error="previewError"
-              :loading-label="t('dashboard.tabsSettings.previewLoading')"
-              :waiting-label="t('dashboard.tabsSettings.previewWaiting')"
-              :empty-label="t('dashboard.tabsSettings.previewEmptyResults')"
-            />
-          </ScrollArea>
-        </aside>
-      </div>
+
+          <GitHubSearchAstPanel
+            v-if="hasSearchSyntaxFeedback"
+            :ast="searchSyntaxAst"
+            :operator-warning-message="operatorWarningMessage"
+            :t="t"
+          />
+        </section>
+      </ScrollArea>
+      <aside class="drawer-preview">
+        <div class="pr-header">
+          <div class="section-label drawer-preview__label">
+            <span class="section-icon is-preview" aria-hidden="true">
+              <RadarIcon :size="13" />
+            </span>
+            <span>{{ t('dashboard.tabsSettings.previewLabel') }}</span>
+          </div>
+          <div class="preview-pagination">
+            <button
+              type="button"
+              class="preview-page-btn"
+              :disabled="previewPage <= 1"
+              :aria-label="t('dashboard.pagination.previous')"
+              @click="goToPreviewPage(Math.max(1, previewPage - 1))"
+            >
+              <ChevronLeftIcon :size="14" aria-hidden="true" />
+            </button>
+            <span class="preview-page-info">
+              {{
+                t('dashboard.tabsSettings.previewPage', {
+                  page: previewPage,
+                  total: previewTotalPages,
+                })
+              }}
+            </span>
+            <button
+              type="button"
+              class="preview-page-btn"
+              :disabled="previewPage >= previewTotalPages"
+              :aria-label="t('dashboard.pagination.next')"
+              @click="goToPreviewPage(Math.min(previewTotalPages, previewPage + 1))"
+            >
+              <ChevronRightIcon :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <ScrollArea class="preview-content">
+          <SearchResultPreview
+            :items="previewResult?.items ?? null"
+            :loading="previewLoading"
+            :error="previewError"
+            :loading-label="t('dashboard.tabsSettings.previewLoading')"
+            :waiting-label="t('dashboard.tabsSettings.previewWaiting')"
+            :empty-label="t('dashboard.tabsSettings.previewEmptyResults')"
+          />
+        </ScrollArea>
+      </aside>
     </ScrollArea>
 
     <footer class="drawer-footer">
@@ -359,7 +348,9 @@ const {
   min-height: 0;
 }
 
-.drawer-body-flow {
+// SimpleBar stamps this class on its content node. That also sets
+// scroll-area--custom-content, which hides the library's table struts.
+:deep(.drawer-body-flow) {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   min-height: 0;
@@ -673,7 +664,7 @@ const {
     display: block;
   }
 
-  .drawer-body-flow {
+  :deep(.drawer-body-flow) {
     display: grid;
     grid-template-columns: 1fr;
     height: auto;
