@@ -3,6 +3,7 @@
     connected this issue to
     <ReferenceSubject
       :ref-subject="item.otherTarget"
+      :cross-repository="isOtherRepository(item.otherTarget)"
       @switch-issue="handleSwitchIssue"
       @switch-pull-request="handleSwitchPullRequest"
     />
@@ -12,6 +13,7 @@
     disconnected this issue from
     <ReferenceSubject
       :ref-subject="item.otherTarget"
+      :cross-repository="isOtherRepository(item.otherTarget)"
       @switch-issue="handleSwitchIssue"
       @switch-pull-request="handleSwitchPullRequest"
     />
@@ -124,7 +126,7 @@ const emit = defineEmits<{
   (e: 'switch-pull-request', owner: string, repo: string, pullNumber: number): void;
 }>();
 
-const isOtherRepository = (reference?: TimelineReference) =>
+const isOtherRepository = (reference?: TimelineReference | null) =>
   Boolean(reference?.repository) &&
   (reference?.repository?.owner?.login?.toLowerCase() !== repoOwner.toLowerCase() ||
     reference?.repository?.name?.toLowerCase() !== repoName.toLowerCase());

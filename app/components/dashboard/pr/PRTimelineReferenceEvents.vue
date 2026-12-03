@@ -1,5 +1,25 @@
 <template>
-  <template v-if="isSourceReferenceEvent">
+  <template v-if="item.eventType === 'connected' && item.source">
+    connected this PR to
+    <ReferenceSubject
+      :ref-subject="item.source"
+      :cross-repository="isOtherRepository(item.source)"
+      @switch-issue="handleSwitchIssue"
+      @switch-pull-request="handleSwitchPullRequest"
+    />
+  </template>
+
+  <template v-else-if="item.eventType === 'disconnected' && item.source">
+    disconnected this PR from
+    <ReferenceSubject
+      :ref-subject="item.source"
+      :cross-repository="isOtherRepository(item.source)"
+      @switch-issue="handleSwitchIssue"
+      @switch-pull-request="handleSwitchPullRequest"
+    />
+  </template>
+
+  <template v-else-if="isSourceReferenceEvent">
     <template v-if="!grouped">{{ sourceReferencePrefix }}</template>
     <a
       href="#"
@@ -130,22 +150,21 @@ const handleSwitchIssue = (owner: string, repo: string, issueNumber: number) => 
   emit('switch-issue', owner, repo, issueNumber);
 };
 
-const sourceReferencePrefix = computed(() => {
-  switch (item.eventType) {
-    case 'connected':
-      return 'connected this PR to';
-    case 'disconnected':
-      return 'disconnected this PR from';
-    case 'cross-referenced':
-      return 'referenced this in';
-    default:
-      return 'referenced this PR in';
-  }
-});
+const handleSwitchPullRequest = (owner: string, repo: string, pullNumber: number) => {
+  emit('switch-pull-request', owner, repo, pullNumber);
+};
 
-const isSourceReferenceEvent = computed(() =>
-  ['connected', 'disconnected', 'cross-referenced'].includes(item.eventType ?? '')
+const isOtherRepository = (reference?: TimelineReference | null) => {
+  const nameWithOwner = reference?.repository?.nameWithOwner;
+  if (!nameWithOwner) return false;
+  return nameWithOwner.toLowerCase() !== repoFullName.toLowerCase();
+};
+
+const sourceReferencePrefix = computed(() =>
+  item.eventType === 'cross-referenced' ? 'referenced this in' : 'referenced this PR in'
 );
+
+const isSourceReferenceEvent = computed(() => item.eventType === 'cross-referenced');
 
 const switchToIssueOrPR = (reference?: TimelineReference) => {
   if (!reference?.number) return;

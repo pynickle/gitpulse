@@ -230,6 +230,48 @@ describe('issue timeline REST event normalization', () => {
     });
     expect(item.subIssue).toBeUndefined();
   });
+
+  test('maps a connected pull request subject from its type when REST omits the web URL', () => {
+    const item = normalizeIssueTimelineEvent(
+      {
+        id: 37952393970,
+        node_id: 'COE_lADOLt7AZM8AAAABbi6n188AAAAI1iOS8g',
+        event: 'connected',
+        actor: user('CerikoSky'),
+        created_at: '2026-12-02T11:42:55Z',
+        subject: {
+          type: 'pull_request',
+          number: 3989,
+          title: 'chore(jij): 移除 JiJ',
+          state: 'open',
+          url: 'https://api.github.com/repos/PCL-Community/PCL-CE/pulls/3989',
+          repository: {
+            name: 'PCL-CE',
+            full_name: 'PCL-Community/PCL-CE',
+            owner: { login: 'PCL-Community' },
+          },
+        },
+      },
+      context
+    );
+
+    expect(item).toMatchObject({
+      kind: 'event',
+      eventType: 'connected',
+      subject: {
+        resourceType: 'pull-request',
+        number: 3989,
+        title: 'chore(jij): 移除 JiJ',
+        state: 'open',
+        repository: {
+          name: 'PCL-CE',
+          nameWithOwner: 'PCL-Community/PCL-CE',
+          owner: { login: 'PCL-Community' },
+        },
+      },
+    });
+    expect(item.source).toBeUndefined();
+  });
 });
 
 describe('PR timeline server normalization', () => {

@@ -2598,7 +2598,9 @@ function mapReference(item: Record<string, any> | undefined, context: TimelineRe
 
   return {
     resourceType:
-      item.pull_request || GITHUB_PULL_REFERENCE_PATH_PATTERN.test(htmlUrl?.pathname ?? '')
+      item.pull_request ||
+      item.type === 'pull_request' ||
+      GITHUB_PULL_REFERENCE_PATH_PATTERN.test(htmlUrl?.pathname ?? '')
         ? 'pull-request'
         : 'issue',
     number: item.number,
