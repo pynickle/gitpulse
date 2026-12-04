@@ -377,10 +377,9 @@ const {
   requestReviewerSelection,
   rerequestReviewer,
   removeReviewerRequest,
-  refreshAfterStateChange,
-  refreshAfterQuickReview,
-  refreshAfterHeadBranchUpdate,
-  refreshAfterBranchUpdate,
+  refreshPullRequestDetails: handlePullRequestHeadBranchUpdated,
+  refreshPullRequestAndTimeline: handlePullRequestStateUpdated,
+  refreshAfterQuickReview: handleQuickReviewSubmitted,
   updateLabels,
   updateMilestone,
   updateAssignees,
@@ -555,24 +554,10 @@ const handleCommitsPageChange = (page: number) => {
   void goToCommitsPage(page);
 };
 
-const handlePullRequestMerged = () => {
-  refreshAfterStateChange();
-};
-
-const handlePullRequestStateUpdated = () => {
-  refreshAfterStateChange();
-};
-
-const handleQuickReviewSubmitted = () => {
-  refreshAfterQuickReview();
-};
-
-const handlePullRequestHeadBranchUpdated = () => {
-  refreshAfterHeadBranchUpdate();
-};
+const handlePullRequestMerged = handlePullRequestStateUpdated;
 
 const handlePullRequestBranchUpdated = () => {
-  refreshAfterBranchUpdate();
+  handlePullRequestStateUpdated();
   void refreshCommits();
 };
 

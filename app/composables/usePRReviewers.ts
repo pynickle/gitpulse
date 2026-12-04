@@ -179,6 +179,12 @@ export function usePRReviewers({
     reviewerSummaryRequestId += 1;
   };
 
+  const createMutationGuard = () => {
+    const generation = resetGeneration;
+    const pullRequestIdentity = getIdentity();
+    return () => generation === resetGeneration && pullRequestIdentity === getIdentity();
+  };
+
   const loadReviewerSummary = async () => {
     const targetRepo = toValue(repoInfo);
     const pullNumber = toValue(pullRequest)?.number;
@@ -301,9 +307,7 @@ export function usePRReviewers({
       return;
     }
 
-    const generation = resetGeneration;
-    const pullRequestIdentity = getIdentity();
-    const isCurrent = () => generation === resetGeneration && pullRequestIdentity === getIdentity();
+    const isCurrent = createMutationGuard();
     submittingReviewerRequest.value = true;
     reviewerPickerError.value = '';
 
@@ -379,9 +383,7 @@ export function usePRReviewers({
       return;
     }
 
-    const generation = resetGeneration;
-    const pullRequestIdentity = getIdentity();
-    const isCurrent = () => generation === resetGeneration && pullRequestIdentity === getIdentity();
+    const isCurrent = createMutationGuard();
     reviewerPickerError.value = '';
 
     try {

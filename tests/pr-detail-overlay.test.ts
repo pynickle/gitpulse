@@ -368,7 +368,6 @@ const PRDetail = await compileVue(
   'app/components/dashboard/detail/PRDetail.vue',
   {
     '@lucide/vue': new Proxy({}, { get: () => iconStub }),
-    '#shared/utils/copilot-review': copilotReview,
     '#shared/utils/detail-overlay-presentation': detailOverlayPresentation,
     '~/components/dashboard/DashboardPagination.vue': {
       default: defineComponent(() => () => null),
@@ -521,6 +520,12 @@ describe('PRDetail behavioral safety net', () => {
           ],
         });
       }
+      if (call.url === '/api/pulls/acme/widgets/42/reviewers/candidates') {
+        throw createFetchError('Candidate fetch failed');
+      }
+      if (call.url.includes('/commits')) {
+        return { items: [], pagination: { page: 1, perPage: 30, hasPrev: false, hasNext: false } };
+      }
       if (call.url === '/api/pulls/acme/other/99/timeline') {
         return {
           timeline: [{ kind: 'comment', id: 'c-99', body: 'PR 99 comment' }],
@@ -559,7 +564,7 @@ describe('PRDetail behavioral safety net', () => {
       'Hydrated PR #42'
     );
 
-    // Open commits tab and open reviewer picker (after permissions resolve)
+    // Populate PR-scoped state (permissions, commits tab, Copilot effort, reviewer picker + error, quick review, review workspace)
     pr1PermissionsDeferred.resolve({
       push: true,
       canEditLabels: true,
@@ -572,6 +577,25 @@ describe('PRDetail behavioral safety net', () => {
     expect(latestMilestoneProps.canEditMilestone).toBe(true);
     expect(latestActionsProps.canRequestReviewers).toBe(true);
 
+    latestActionsEmit?.('open-commits');
+    latestActionsEmit?.('update:copilot-review-effort', 'max');
+    latestActionsEmit?.('review-submitted');
+    latestActionsEmit?.('open-reviewers');
+    await flushPromises();
+
+    expect(
+      root.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1]?.getAttribute('aria-selected')
+    ).toBe('true');
+    expect(latestActionsProps.copilotReviewEffort).toBe('max');
+    expect(latestMergeBoxProps.refreshVersion).toBe(1);
+    expect(latestModalProps.isVisible).toBe(true);
+    expect(latestActionsProps.reviewerError).toBe('Candidate fetch failed');
+    expect(useModalState().openModalCount.value).toBe(1);
+
+    latestActionsEmit?.('open-review');
+    await flushPromises();
+    expect(root.querySelector('.pr-review-workspace-stub')).not.toBeNull();
+
     // Switch to hydrated PR #99 before PR #42's timeline finishes
     const resetsBeforeSwitch = compactHeaderResets;
     currentPr.value = basePullRequest({
@@ -583,9 +607,18 @@ describe('PRDetail behavioral safety net', () => {
     });
     await flushPromises();
 
-    // Hydrated PR #99 skips /api/pulls/acme/other/99 detail fetch
+    // Hydrated PR #99 skips /api/pulls/acme/other/99 detail fetch and resets all PR-scoped state
     expect(apiCalls.some((c) => c.url === '/api/pulls/acme/other/99')).toBe(false);
     expect(compactHeaderResets).toBeGreaterThan(resetsBeforeSwitch);
+    expect(root.querySelector('.pr-review-workspace-stub')).toBeNull();
+    expect(
+      root.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.getAttribute('aria-selected')
+    ).toBe('true');
+    expect(latestModalProps.isVisible).toBe(false);
+    expect(useModalState().openModalCount.value).toBe(0);
+    expect(latestActionsProps.copilotReviewEffort).toBeUndefined();
+    expect(latestActionsProps.reviewerError).toBe('');
+    expect(latestMergeBoxProps.refreshVersion).toBe(0);
     expect(latestLabelsProps.canEditLabels).toBe(false);
     expect(latestAssigneesProps.canEditAssignees).toBe(false);
     expect(latestMilestoneProps.canEditMilestone).toBe(false);
@@ -1031,9 +1064,7 @@ describe('PRDetail behavioral safety net', () => {
     };
 
     dom = createVueDom();
-    const mounted = dom.mount(
-      defineComponent(() => () => h(PRDetail, { pullRequest: basePullRequest() }))
-    );
+    dom.mount(defineComponent(() => () => h(PRDetail, { pullRequest: basePullRequest() })));
     await flushPromises();
 
     // Effort inherits from Copilot summary item when not overridden
@@ -1078,7 +1109,6 @@ describe('PRDetail behavioral safety net', () => {
     await nextTick();
     expect(useModalState().openModalCount.value).toBe(0);
     expect(useModalState().isAnyModalOpen.value).toBe(false);
-    expect(mounted).toBeDefined();
   });
 
   test('surfaces detail hydration errors and reviewer summary fallback warnings without losing base PR', async () => {

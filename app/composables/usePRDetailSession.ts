@@ -220,7 +220,11 @@ export function usePRDetailSession({
     }
   };
 
-  const refreshAfterStateChange = () => {
+  const refreshPullRequestDetails = () => {
+    void fetchPullRequestDetails();
+  };
+
+  const refreshPullRequestAndTimeline = () => {
     void fetchPullRequestDetails();
     void timelineState.fetchTimeline();
   };
@@ -228,15 +232,6 @@ export function usePRDetailSession({
   const refreshAfterQuickReview = () => {
     mergeStatusRefreshVersion.value += 1;
     void reviewersState.loadReviewerSummary();
-    void timelineState.fetchTimeline();
-  };
-
-  const refreshAfterHeadBranchUpdate = () => {
-    void fetchPullRequestDetails();
-  };
-
-  const refreshAfterBranchUpdate = () => {
-    void fetchPullRequestDetails();
     void timelineState.fetchTimeline();
   };
 
@@ -314,7 +309,6 @@ export function usePRDetailSession({
     loadingMoreTimeline: timelineState.loadingMoreTimeline,
     resolvingReviewThreadId: timelineState.resolvingReviewThreadId,
     addTimelineEvent: timelineState.addTimelineEvent,
-    fetchTimeline: timelineState.fetchTimeline,
     loadMoreTimeline: timelineState.loadMoreTimeline,
     toggleReviewThreadResolved: timelineState.toggleReviewThreadResolved,
 
@@ -335,17 +329,14 @@ export function usePRDetailSession({
     openReviewerPicker: reviewersState.openReviewerPicker,
     closeReviewerPicker: reviewersState.closeReviewerPicker,
     clearReviewerPickerError: reviewersState.clearReviewerPickerError,
-    loadReviewerSummary: reviewersState.loadReviewerSummary,
     requestReviewerSelection: reviewersState.requestReviewerSelection,
     rerequestReviewer: reviewersState.rerequestReviewer,
     removeReviewerRequest: reviewersState.removeReviewerRequest,
 
     // Mutation & refresh coordinators
-    fetchPullRequestDetails,
-    refreshAfterStateChange,
+    refreshPullRequestDetails,
+    refreshPullRequestAndTimeline,
     refreshAfterQuickReview,
-    refreshAfterHeadBranchUpdate,
-    refreshAfterBranchUpdate,
     updateLabels,
     updateMilestone,
     updateAssignees,
