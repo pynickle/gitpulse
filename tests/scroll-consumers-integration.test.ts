@@ -26,6 +26,8 @@ void mock.module('~/utils/getQueryParamValue', () => ({ getQueryParamValue }));
 void mock.module('~/utils/parseGitHubRepoPath', () => ({ parseGitHubRepoPath }));
 void mock.module('~/utils/sessionLruCache', () => ({ createSessionLruCache }));
 const { useRepoFiles } = await import('../app/composables/useRepoFiles');
+const repoFileContent = await import('../app/utils/repoFileContent');
+const repoFileTree = await import('../app/utils/repoFileTree');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const i18n = { useI18n: () => ({ t: (key: string) => key }) };
@@ -52,28 +54,50 @@ const Composer = await compileVue('app/components/dashboard/composer/MarkdownCom
   '~/components/ui/MarkdownRenderer.vue': { default: empty },
   '~/components/ui/ScrollArea.vue': { default: ScrollArea },
 });
-const FileView = await compileVue('app/components/dashboard/repo-files/RepoFileView.vue', {
-  '@lucide/vue': Object.fromEntries(
-    [
-      'ArrowLeftIcon',
-      'CheckIcon',
-      'ChevronRightIcon',
-      'CopyIcon',
-      'DownloadIcon',
-      'FileIcon',
-      'FolderIcon',
-      'HouseIcon',
-      'LoaderCircleIcon',
-      'PanelLeftCloseIcon',
-      'PanelLeftOpenIcon',
-      'TextWrapIcon',
-    ].map((name) => [name, empty])
-  ),
-  '~/components/dashboard/FloatingRefreshButton.vue': { default: empty },
-  '~/components/dashboard/repo-files/BranchSelector.vue': { default: empty },
-  '~/components/ui/ScrollArea.vue': { default: ScrollArea },
-  '../../../utils/dashboardUrlTarget': dashboardTargets,
-});
+const treeIcons = Object.fromEntries(
+  [
+    'ChevronRightIcon',
+    'FileIcon',
+    'FolderIcon',
+    'LoaderCircleIcon',
+    'PanelLeftCloseIcon',
+    'PanelLeftOpenIcon',
+  ].map((name) => [name, empty])
+);
+const TreeSidebar = await compileVue(
+  'app/components/dashboard/repo-files/RepoFileTreeSidebar.vue',
+  {
+    '@lucide/vue': treeIcons,
+    '~/components/ui/ScrollArea.vue': { default: ScrollArea },
+    '~/utils/repoFileTree': repoFileTree,
+  },
+  {
+    compactRepoFileTreeRows: '~/utils/repoFileTree',
+    isSingleChildDirectoryChain: '~/utils/repoFileTree',
+  }
+);
+const FileView = await compileVue(
+  'app/components/dashboard/repo-files/RepoFileView.vue',
+  {
+    '@lucide/vue': Object.fromEntries(
+      ['ArrowLeftIcon', 'FileIcon', 'FolderIcon', 'HouseIcon', 'LoaderCircleIcon'].map((name) => [
+        name,
+        empty,
+      ])
+    ),
+    '~/components/dashboard/FloatingRefreshButton.vue': { default: empty },
+    '~/components/dashboard/repo-files/BranchSelector.vue': { default: empty },
+    '~/components/dashboard/repo-files/RepoFileTreeSidebar.vue': { default: TreeSidebar },
+    '~/utils/repoFileContent': repoFileContent,
+    '../../../utils/dashboardUrlTarget': dashboardTargets,
+  },
+  {
+    decodeRepoFileBase64: '~/utils/repoFileContent',
+    decodeRepoFileText: '~/utils/repoFileContent',
+    formatRepoFileSize: '~/utils/repoFileContent',
+    isBinaryRepoFile: '~/utils/repoFileContent',
+  }
+);
 
 test('the production file tree saves its viewport position and restores it when reopened', async () => {
   const dom = createVueDom({
