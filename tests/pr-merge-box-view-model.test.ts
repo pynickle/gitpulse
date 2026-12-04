@@ -172,7 +172,6 @@ describe('createPRMergeBoxChecklistViewModel — review, checks, currency, and m
     );
     expect(failing.checksRow).toEqual({
       tone: 'danger',
-      icon: 'x',
       title: 'Some checks were not successful',
       detail: '1 failed, 1 successful',
     });
@@ -190,7 +189,6 @@ describe('createPRMergeBoxChecklistViewModel — review, checks, currency, and m
     );
     expect(pending.checksRow).toEqual({
       tone: 'warning',
-      icon: 'dot',
       title: "Some checks haven't completed yet",
       detail: '1 in progress',
     });
@@ -210,7 +208,6 @@ describe('createPRMergeBoxChecklistViewModel — review, checks, currency, and m
     );
     expect(passing.checksRow).toEqual({
       tone: 'success',
-      icon: 'check',
       title: 'All checks have passed',
       detail: '1 successful',
     });

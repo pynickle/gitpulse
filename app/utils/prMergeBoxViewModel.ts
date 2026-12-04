@@ -14,7 +14,7 @@ export const ALL_PR_MERGE_METHODS: PRMergeMethod[] = ['merge', 'squash', 'rebase
 
 export type PRMergeBoxRowTone = 'success' | 'danger' | 'warning' | 'muted';
 
-export type PRMergeBoxRowIcon = 'check' | 'x' | 'clock' | 'alert' | 'layers' | 'dot';
+export type PRMergeBoxRowIcon = 'check' | 'x' | 'clock' | 'alert' | 'layers';
 
 export type PRMergeBoxStackBlockedCode =
   | 'stack_not_linear'
@@ -41,7 +41,6 @@ export interface PRMergeBoxReviewRow {
 
 export interface PRMergeBoxChecksRow {
   tone: CheckStatusTone;
-  icon: PRMergeBoxRowIcon;
   title: string;
   detail: string;
 }
@@ -168,7 +167,6 @@ function deriveChecksRow(
   if (tone === 'danger') {
     return {
       tone: 'danger',
-      icon: 'x',
       title: t('prReview.mergeBox.checksFailed'),
       detail,
     };
@@ -177,7 +175,6 @@ function deriveChecksRow(
   if (tone === 'warning') {
     return {
       tone: 'warning',
-      icon: 'dot',
       title: t('prReview.mergeBox.checksPending'),
       detail,
     };
@@ -185,7 +182,6 @@ function deriveChecksRow(
 
   return {
     tone: 'success',
-    icon: 'check',
     title: t('prReview.mergeBox.checksPassed'),
     detail,
   };

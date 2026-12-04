@@ -223,21 +223,16 @@
           :pull-number="pullNumber"
           :status="status"
           :stack="stack"
-          :is-multi-active-stack="checklist.isMultiActiveStack"
-          :landing-layers="checklist.landingLayers"
-          :stack-merge-blocked-code="checklist.stackMergeBlockedCode"
-          :allowed-merge-methods="checklist.allowedMergeMethods"
-          :show-merge-actions="checklist.showMergeActions"
-          :automation-badge-label="checklist.automationBadgeLabel"
+          :checklist="checklist"
           :loading="loading"
           :status-error="error"
           :merge-error="mergeError"
           :reset-token="interactionResetToken"
           :fetch-commit-defaults="loadCommitDefaults"
           :clear-commit-defaults="clearCommitDefaults"
-          :merge-pull-request="performMergePullRequest"
-          :merge-stack="performMergeStack"
-          :resume-stack-merge-poll="performResumeStackMergePoll"
+          :merge-pull-request="mergePullRequest"
+          :merge-stack="mergeStack"
+          :resume-stack-merge-poll="resumeStackMergePoll"
           :set-merge-error="setMergeError"
           @merged="emit('merged')"
         />
@@ -267,11 +262,7 @@ import PRMergeBoxFooter from '~/components/dashboard/pr/PRMergeBoxFooter.vue';
 import PRMergeBoxTerminalPanel from '~/components/dashboard/pr/PRMergeBoxTerminalPanel.vue';
 import PRStackLayerList from '~/components/dashboard/pr/PRStackLayerList.vue';
 import PRStackRebaseDialog from '~/components/dashboard/pr/PRStackRebaseDialog.vue';
-import type {
-  PRBranchUpdatePayload,
-  PRMergeCommitDefaults,
-  PRMergePayload,
-} from '~/composables/usePRMergeStatus';
+import type { PRBranchUpdatePayload, PRMergeCommitDefaults } from '~/composables/usePRMergeStatus';
 import {
   createPRMergeBoxChecklistViewModel,
   type PRMergeBoxRowIcon,
@@ -453,14 +444,6 @@ const performUpdateBranch = (payload: PRBranchUpdatePayload) => {
   suppressMergeabilityPoll = true;
   return updatePullRequestBranch(owner, repo, pullNumber, payload);
 };
-
-const performMergePullRequest = (payload: PRMergePayload) =>
-  mergePullRequest(owner, repo, pullNumber, payload);
-
-const performMergeStack = (payload: PRMergePayload) => mergeStack(owner, repo, pullNumber, payload);
-
-const performResumeStackMergePoll = (id: string) =>
-  resumeStackMergePoll(owner, repo, pullNumber, id);
 
 const setMergeError = (message: string) => {
   mergeError.value = message;

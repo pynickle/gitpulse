@@ -104,12 +104,9 @@ const {
   repo,
   pullNumber,
   currencyRow,
-  showBranchUpdate,
   branchMergeabilityKnown,
-  rebaseUpdateAllowed,
   headSha,
   statusError,
-  branchUpdateError,
   resetToken = 0,
   updateBranch,
 } = defineProps<{

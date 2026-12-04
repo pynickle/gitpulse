@@ -1,15 +1,19 @@
 <template>
   <div class="merge-box__actions">
-    <template v-if="showMergeActions">
+    <template v-if="checklist.showMergeActions">
       <p class="sr-only" role="status" aria-live="polite">
         {{ loadingCommitDefaults ? t('prReview.mergeBox.loadingCommitDefaults') : '' }}
       </p>
 
       <ul
-        v-if="confirming && isMultiActiveStack && landingLayers.length"
+        v-if="confirming && checklist.isMultiActiveStack && checklist.landingLayers.length"
         class="merge-box__stack-layers"
       >
-        <li v-for="layer in landingLayers" :key="layer.number" class="merge-box__stack-layer">
+        <li
+          v-for="layer in checklist.landingLayers"
+          :key="layer.number"
+          class="merge-box__stack-layer"
+        >
           <span class="merge-box__stack-layer-title">{{ layer.title }}</span>{{ stackLayerGap
           }}<span class="merge-box__stack-layer-meta">
             <span class="merge-box__stack-layer-number">#{{ layer.number }}</span>{{ stackLayerGap
@@ -54,7 +58,7 @@
             :aria-busy="mergeButtonBusy || undefined"
             :title="mergeBlockedReason || undefined"
             :aria-describedby="
-              !automationBadgeLabel && mergeBlockedReason ? mergeReasonId : undefined
+              !checklist.automationBadgeLabel && mergeBlockedReason ? mergeReasonId : undefined
             "
             @click="onMergeClick"
           >
@@ -84,7 +88,7 @@
           </button>
           <div v-if="dropdownOpen" class="merge-box__method-menu" role="menu">
             <button
-              v-for="method in allowedMergeMethods"
+              v-for="method in checklist.allowedMergeMethods"
               :key="method"
               type="button"
               class="merge-box__method-option"
@@ -102,9 +106,9 @@
           </div>
         </div>
 
-        <span v-if="automationBadgeLabel" class="merge-box__automation-pill">
+        <span v-if="checklist.automationBadgeLabel" class="merge-box__automation-pill">
           <ClockIcon :size="12" aria-hidden="true" />
-          <span>{{ automationBadgeLabel }}</span>
+          <span>{{ checklist.automationBadgeLabel }}</span>
         </span>
         <p v-else-if="mergeBlockedReason" :id="mergeReasonId" class="merge-box__blocked-reason">
           {{ mergeBlockedReason }}
@@ -164,10 +168,10 @@
       </form>
     </template>
 
-    <div v-else-if="automationBadgeLabel" class="merge-box__footer-row">
+    <div v-else-if="checklist.automationBadgeLabel" class="merge-box__footer-row">
       <span class="merge-box__automation-pill">
         <ClockIcon :size="12" aria-hidden="true" />
-        <span>{{ automationBadgeLabel }}</span>
+        <span>{{ checklist.automationBadgeLabel }}</span>
       </span>
     </div>
   </div>
@@ -185,11 +189,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } f
 import { useI18n } from 'vue-i18n';
 
 import type { PRMergeMethod, PRMergeStatus } from '#shared/types/pr-merge';
-import type {
-  PullRequestStack,
-  PullRequestStackLayer,
-  PullRequestStackLayerState,
-} from '#shared/types/pulls';
+import type { PullRequestStack, PullRequestStackLayerState } from '#shared/types/pulls';
 import type {
   PRMergeCommitDefaults,
   PRMergePayload,
@@ -198,6 +198,7 @@ import type {
 } from '~/composables/usePRMergeStatus';
 import {
   formatPRMergeMethodLabel,
+  type PRMergeBoxChecklistViewModel,
   type PRMergeBoxStackBlockedCode,
 } from '~/utils/prMergeBoxViewModel';
 
@@ -207,12 +208,7 @@ const {
   pullNumber,
   status,
   stack = null,
-  isMultiActiveStack,
-  landingLayers,
-  stackMergeBlockedCode,
-  allowedMergeMethods,
-  showMergeActions,
-  automationBadgeLabel,
+  checklist,
   loading,
   statusError,
   mergeError,
@@ -229,21 +225,31 @@ const {
   pullNumber: number;
   status: PRMergeStatus;
   stack?: PullRequestStack | null;
-  isMultiActiveStack: boolean;
-  landingLayers: PullRequestStackLayer[];
-  stackMergeBlockedCode: PRMergeBoxStackBlockedCode | null;
-  allowedMergeMethods: PRMergeMethod[];
-  showMergeActions: boolean;
-  automationBadgeLabel: string;
+  checklist: PRMergeBoxChecklistViewModel;
   loading: boolean;
   statusError: string | null;
   mergeError: string | null;
   resetToken?: number;
   fetchCommitDefaults: () => Promise<PRMergeCommitDefaults | null>;
   clearCommitDefaults: () => void;
-  mergePullRequest: (payload: PRMergePayload) => Promise<boolean>;
-  mergeStack: (payload: PRMergePayload) => Promise<PRStackMergeResult | null>;
-  resumeStackMergePoll: (id: string) => Promise<PRStackMergeResult | null>;
+  mergePullRequest: (
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    payload: PRMergePayload
+  ) => Promise<boolean>;
+  mergeStack: (
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    payload: PRMergePayload
+  ) => Promise<PRStackMergeResult | null>;
+  resumeStackMergePoll: (
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    id: string
+  ) => Promise<PRStackMergeResult | null>;
   setMergeError: (message: string) => void;
 }>();
 
@@ -253,7 +259,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const selectedMethod = shallowRef<PRMergeMethod>(allowedMergeMethods[0] ?? 'merge');
+const selectedMethod = shallowRef<PRMergeMethod>(checklist.allowedMergeMethods[0] ?? 'merge');
 const dropdownOpen = shallowRef(false);
 const confirming = shallowRef(false);
 const merging = shallowRef(false);
@@ -274,11 +280,11 @@ const mergeReasonId = useId();
 let identityVersion = 0;
 
 /** GitHub hides the method picker when there is nothing to choose between. */
-const showMethodMenu = computed(() => allowedMergeMethods.length > 1);
+const showMethodMenu = computed(() => checklist.allowedMergeMethods.length > 1);
 
 /** A method the repository or branch ruleset disables can never stay selected. */
 watch(
-  () => allowedMergeMethods,
+  () => checklist.allowedMergeMethods,
   (methods) => {
     if (!methods.includes(selectedMethod.value)) {
       selectedMethod.value = methods[0] ?? 'merge';
@@ -328,7 +334,7 @@ const mergeDisabled = computed(() => {
     return true;
   }
 
-  if (stackMergeBlockedCode) {
+  if (checklist.stackMergeBlockedCode) {
     return true;
   }
 
@@ -348,8 +354,8 @@ const mergeDisabled = computed(() => {
 /** Concise inline hint beside a disabled Merge button. */
 const mergeBlockedReason = computed(() => {
   if (!mergeDisabled.value) return '';
-  if (stackMergeBlockedCode) {
-    return reasonText(stackMergeBlockedCode);
+  if (checklist.stackMergeBlockedCode) {
+    return reasonText(checklist.stackMergeBlockedCode);
   }
   if (status.mergeableState === 'behind') {
     return t('prReview.mergeBox.mergeBehindHint');
@@ -387,7 +393,7 @@ const showCommitForm = computed(
     confirming.value &&
     !loadingCommitDefaults.value &&
     selectedMethod.value !== 'rebase' &&
-    landingLayers.length <= 1
+    checklist.landingLayers.length <= 1
 );
 
 /** The default text GitHub forms for a method. Rebase keeps every commit's own message. */
@@ -466,7 +472,7 @@ const checkStalledStackMerge = async () => {
   merging.value = true;
   stackMergePhase.value = 'in-progress';
   try {
-    const result = await resumeStackMergePoll(id);
+    const result = await resumeStackMergePoll(owner, repo, pullNumber, id);
     applyStackMergeResult(result, version);
   } finally {
     if (version === identityVersion) {
@@ -483,7 +489,7 @@ const performMerge = async () => {
   // Only a field the reader changed is sent. An untouched field keeps GitHub's own
   // default, which is the text we would otherwise have to reproduce byte for byte.
   // More than one Layer keeps each Layer's own Default Commit Message.
-  const includeCommitText = !isMultiActiveStack || landingLayers.length === 1;
+  const includeCommitText = !checklist.isMultiActiveStack || checklist.landingLayers.length === 1;
   const title =
     includeCommitText && showCommitForm.value && commitTitle.value !== prefillTitle.value
       ? commitTitle.value.trim()
@@ -501,16 +507,16 @@ const performMerge = async () => {
   const version = identityVersion;
   merging.value = true;
   try {
-    if (isMultiActiveStack && stack) {
+    if (checklist.isMultiActiveStack && stack) {
       if (stack.history !== 'linear') return;
 
       stackMergePhase.value = 'in-progress';
-      const result = await mergeStack(payload);
+      const result = await mergeStack(owner, repo, pullNumber, payload);
       applyStackMergeResult(result, version);
       return;
     }
 
-    const succeeded = await mergePullRequest(payload);
+    const succeeded = await mergePullRequest(owner, repo, pullNumber, payload);
     if (version !== identityVersion) return;
 
     if (succeeded) {
@@ -542,7 +548,7 @@ const onMergeClick = async () => {
 
   // Rebase writes one commit per change, each keeping its own message: no form.
   // A Stack Merge of more than one Layer keeps each Layer's own message too.
-  if (selectedMethod.value === 'rebase' || landingLayers.length > 1) {
+  if (selectedMethod.value === 'rebase' || checklist.landingLayers.length > 1) {
     return;
   }
 
@@ -588,7 +594,7 @@ watch(
     identityVersion += 1;
     resetInteractionState();
     merging.value = false;
-    selectedMethod.value = allowedMergeMethods[0] ?? 'merge';
+    selectedMethod.value = checklist.allowedMergeMethods[0] ?? 'merge';
   }
 );
 
