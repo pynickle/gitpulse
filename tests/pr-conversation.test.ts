@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, mock, test } from 'bun:test';
 
 import {
   computed,
@@ -27,6 +27,11 @@ import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { interpolateTranslation } from './helpers/translation';
 import { createVueDom } from './helpers/vue-dom';
+
+void mock.module('#shared/utils/pr-checks', () => prChecks);
+void mock.module('#shared/utils/pr-stack', () => prStack);
+
+const prMergeBoxViewModel = await import('../app/utils/prMergeBoxViewModel');
 
 const icon = defineComponent({ render: () => h('svg') });
 const slotStub = defineComponent({
@@ -196,31 +201,56 @@ const Header = await compileVue(
   }
 );
 
-const MergeBox = await compileVue(
-  'app/components/dashboard/pr/PRMergeBox.vue',
+const MergeBoxTerminalPanel = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxTerminalPanel.vue',
   {
     ...githubProfileLinkModules,
     '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
-    '#shared/utils/pr-checks': prChecks,
-    '#shared/utils/pr-stack': prStack,
-    '~/components/dashboard/pr/CheckListRows.vue': { default: slotStub },
-    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
-    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
     '~/components/ui/GitHubAvatar.vue': { default: slotStub },
-    '~/components/ui/ScrollArea.vue': { default: slotStub },
-    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
-    '~/composables/usePRMergeStatus': {
-      usePRMergeStatus: () => (useRealStackMerge ? readMergeStatus() : store),
-    },
     '~/composables/useRelativeTimeNow': relativeTime,
     '~/utils/formatDurationFromNow': { formatDurationFromNow: () => '' },
   },
   {
-    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
-    usePRMergeStatus: '~/composables/usePRMergeStatus',
     useRelativeTimeNow: '~/composables/useRelativeTimeNow',
     formatDurationFromNow: '~/utils/formatDurationFromNow',
+  }
+);
+
+const MergeBoxBranchUpdateRow = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': i18n,
+  }
+);
+
+const MergeBoxFooter = await compileVue('app/components/dashboard/pr/PRMergeBoxFooter.vue', {
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
+  'vue-i18n': i18n,
+  '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+});
+
+const MergeBox = await compileVue(
+  'app/components/dashboard/pr/PRMergeBox.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': i18n,
+    '~/components/dashboard/pr/CheckListRows.vue': { default: slotStub },
+    '~/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue': { default: MergeBoxBranchUpdateRow },
+    '~/components/dashboard/pr/PRMergeBoxFooter.vue': { default: MergeBoxFooter },
+    '~/components/dashboard/pr/PRMergeBoxTerminalPanel.vue': { default: MergeBoxTerminalPanel },
+    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
+    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
+    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
+    '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+    '~/composables/usePRMergeStatus': {
+      usePRMergeStatus: () => (useRealStackMerge ? readMergeStatus() : store),
+    },
+  },
+  {
+    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
+    usePRMergeStatus: '~/composables/usePRMergeStatus',
   }
 );
 
