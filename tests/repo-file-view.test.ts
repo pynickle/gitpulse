@@ -307,6 +307,38 @@ test('opens a nested directory and renders the file as plain text', async () => 
   }
 });
 
+test('keeps word wrap when the open file is left and opened again', async () => {
+  const browser = await mountBrowser(browserTree(), 'README.md');
+  try {
+    await browser.waitFor(
+      () => browser.root.querySelector('.repo-file-view__line-content') !== null
+    );
+    browser.root
+      .querySelector<HTMLButtonElement>('[aria-label="repoFileView.toggleWrap"]')
+      ?.click();
+    await nextTick();
+    expect(browser.root.querySelector('.repo-file-view__code-wrapper--wrap')).not.toBeNull();
+
+    await browser.waitFor(() => browser.root.querySelector('.repo-file-view__tree-root') !== null);
+    const rootButton = browser.root.querySelector('.repo-file-view__tree-root');
+    if (!rootButton) throw new Error('missing repository root in the folder tree');
+    browser.click(rootButton);
+    await browser.waitFor(() =>
+      [...browser.root.querySelectorAll('.repo-file-view__file-item')].some(
+        (item) =>
+          item.querySelector('.repo-file-view__file-name')?.textContent?.trim() === 'README.md'
+      )
+    );
+    browser.clickNamed('README.md');
+    await browser.waitFor(
+      () => browser.root.querySelector('.repo-file-view__line-content') !== null
+    );
+    expect(browser.root.querySelector('.repo-file-view__code-wrapper--wrap')).not.toBeNull();
+  } finally {
+    await browser.cleanup();
+  }
+});
+
 test('copies and downloads the decoded text of an open file', async () => {
   const browser = await mountBrowser(browserTree(), 'README.md');
   try {

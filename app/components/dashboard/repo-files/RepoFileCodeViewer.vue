@@ -15,15 +15,23 @@ import type { ShikiDarkThemeId, ShikiLightThemeId } from '#shared/types/user-set
 import ScrollArea from '~/components/ui/ScrollArea.vue';
 import type { RepoFileContent } from '~/composables/useRepoFiles';
 
-const { file } = defineProps<{
+const {
+  file,
+  wordWrap,
+  copied = false,
+} = defineProps<{
   file: RepoFileContent;
+  wordWrap: boolean;
+  copied?: boolean;
+}>();
+
+const emit = defineEmits<{
+  'update:wordWrap': [value: boolean];
+  copy: [];
 }>();
 
 const { t } = useI18n();
 const { settings } = useUserSettings();
-
-const wordWrap = ref(false);
-const copied = ref(false);
 const highlighter = shallowRef<HighlighterCore | null>(null);
 const highlightedHtml = ref('');
 const highlightLoading = ref(false);
@@ -194,10 +202,7 @@ const copyContent = async () => {
   if (!decodedContent.value) return;
   try {
     await navigator.clipboard.writeText(decodedContent.value);
-    copied.value = true;
-    setTimeout(() => {
-      copied.value = false;
-    }, 2000);
+    emit('copy');
   } catch {
     // Silently fail
   }
@@ -239,7 +244,7 @@ watch(
           :class="{ 'repo-file-view__toolbar-button--active': wordWrap }"
           :aria-label="t('repoFileView.toggleWrap')"
           :title="t('repoFileView.toggleWrap')"
-          @click="wordWrap = !wordWrap"
+          @click="emit('update:wordWrap', !wordWrap)"
         >
           <TextWrapIcon :size="14" aria-hidden="true" />
         </button>
@@ -315,6 +320,7 @@ watch(
 
 <style scoped lang="scss">
 @use '~/assets/scss/pointer' as *;
+@use './repo-file-shared' as *;
 
 .repo-file-view__viewer {
   flex: 1;
@@ -343,19 +349,7 @@ watch(
   overflow: hidden;
 }
 
-.repo-file-view__file-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex: 1;
-  min-width: 0;
-  color: var(--gitpulse-text-strong);
-  font-size: 0.82rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@include repo-file-name;
 
 .repo-file-view__toolbar-right {
   display: flex;
@@ -561,15 +555,13 @@ watch(
     );
   }
 }
-</style>
 
-<style lang="scss">
-html[data-color-mode='dark'] .repo-file-view__code .shiki {
+:global(html[data-color-mode='dark']) .repo-file-view__code .shiki {
   background-color: var(--shiki-dark-bg, var(--gitpulse-surface)) !important;
   color: var(--shiki-dark, var(--gitpulse-text-strong)) !important;
 }
 
-html[data-color-mode='dark'] .repo-file-view__code .shiki span {
+:global(html[data-color-mode='dark']) .repo-file-view__code .shiki span {
   color: var(--shiki-dark, inherit) !important;
 }
 </style>

@@ -50,6 +50,17 @@ interface FreshnessResponse {
 }
 
 const sidebarCollapsed = ref(false);
+const wordWrap = ref(false);
+const copied = ref(false);
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+const markCopied = () => {
+  copied.value = true;
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copied.value = false;
+  }, 2000);
+};
 
 const fetchContentFreshness = async () => {
   if (!currentFreshnessUrl.value) {
@@ -244,7 +255,14 @@ const openFilePath = async (path: string, view: GitHubFileDashboardView) => {
           @navigate="openFilePath"
         />
 
-        <RepoFileCodeViewer v-else-if="fileContent" :file="fileContent" />
+        <RepoFileCodeViewer
+          v-else-if="fileContent"
+          :file="fileContent"
+          :word-wrap="wordWrap"
+          :copied="copied"
+          @update:word-wrap="wordWrap = $event"
+          @copy="markCopied"
+        />
       </div>
     </div>
 

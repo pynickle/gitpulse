@@ -1,0 +1,15 @@
+@mixin repo-file-name {
+  .repo-file-view__file-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 1;
+    min-width: 0;
+    color: var(--gitpulse-text-strong);
+    font-size: 0.82rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

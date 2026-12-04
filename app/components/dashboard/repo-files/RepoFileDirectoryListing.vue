@@ -96,6 +96,7 @@ const navigateToItem = (item: RepoContentItem) => {
 
 <style scoped lang="scss">
 @use '~/assets/scss/pointer' as *;
+@use './repo-file-shared' as *;
 
 .repo-file-view__file-list {
   flex: 1;
@@ -175,19 +176,7 @@ const navigateToItem = (item: RepoContentItem) => {
   color: var(--gitpulse-text-muted);
 }
 
-.repo-file-view__file-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex: 1;
-  min-width: 0;
-  color: var(--gitpulse-text-strong);
-  font-size: 0.82rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@include repo-file-name;
 
 .repo-file-view__file-size {
   width: 6rem;
