@@ -69,21 +69,20 @@ const openParentRepository = async () => {
 };
 
 const repoBadges = computed(() => {
-  const badges: { icon: Component; label: string; tone: string }[] = [
+  const badges: { icon: Component; label: string }[] = [
     {
       icon: GitHubIcon,
       label: visibility.value,
-      tone: repository.private ? 'muted' : 'neutral',
     },
   ];
 
   // When parent is known, "Forked from …" already conveys fork status — skip the badge.
   if (repository.fork && !forkedFrom.value) {
-    badges.push({ icon: GitForkIcon, label: t('repoDetail.fork'), tone: 'neutral' });
+    badges.push({ icon: GitForkIcon, label: t('repoDetail.fork') });
   }
 
   if (repository.archived) {
-    badges.push({ icon: ArchiveIcon, label: t('repoDetail.archived'), tone: 'muted' });
+    badges.push({ icon: ArchiveIcon, label: t('repoDetail.archived') });
   }
 
   return badges;

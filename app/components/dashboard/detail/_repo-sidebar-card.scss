@@ -1,4 +1,4 @@
-// Shared Detail Sidebar card chrome for Repository Detail Overlay sidebar cards
+// Shared Detail Sidebar card chrome for Repository Detail Overlay cards
 // (stats, languages, contributors). Underscored zero-output partial: each card
 // @includes this mixin inside its own <style scoped lang="scss"> (ADR 0057).
 @mixin repo-sidebar-card {

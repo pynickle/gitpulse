@@ -545,7 +545,7 @@ describe('Repository Detail Overlay behavioral safety net', () => {
     expect(root.querySelector('.repo-detail-forked-from')).toBeNull();
   });
 
-  test('optimistically toggles Star, syncs sidebar stats and overlay chrome, and rolls back with transient error on failure', async () => {
+  test('optimistically toggles Star, syncs Detail Sidebar stats and overlay chrome, and rolls back with transient error on failure', async () => {
     const putDeferred = createDeferred<unknown>();
     const deleteDeferred = createDeferred<unknown>();
 
@@ -846,7 +846,7 @@ describe('Repository Detail Overlay behavioral safety net', () => {
       { name: 'SCSS', percent: '5%' },
     ]);
 
-    // Contributors card and GitHub footer link render in the sidebar.
+    // Contributors card and GitHub footer link render in the Detail Sidebar.
     expect(root.querySelector('.repo-contributors-card-stub')?.getAttribute('data-repo')).toBe(
       'acme/gitpulse'
     );
