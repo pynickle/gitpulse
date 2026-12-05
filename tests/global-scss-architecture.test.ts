@@ -350,6 +350,7 @@ describe('feature stylesheet ownership and modal shell extraction (#197)', () =>
 
     const consumers = [
       'components/dashboard/RepoItem.vue',
+      'components/dashboard/DashboardHomeList.vue',
       'components/dashboard/DashboardLoadingList.vue',
       'components/dashboard/GenericSearchItem.vue',
       'components/dashboard/IssuePrNotificationItem.vue',
@@ -646,8 +647,8 @@ describe('pure-SCSS cascade and in-house @layer reset (#198, #206)', () => {
     }
   });
 
-  test('dashboard.vue narrow scrollbar clearance works without !important and targets semantic pagination list', () => {
-    const root = compileSfcStyles('pages/dashboard.vue');
+  test('DashboardHomeList narrow scrollbar clearance works without !important and targets semantic pagination list', () => {
+    const root = compileSfcStyles('components/dashboard/DashboardHomeList.vue');
 
     const importantDecls: string[] = [];
     let hasNarrowRowMargin = false;
@@ -938,6 +939,7 @@ describe('layout styles (#200)', () => {
       'components/dashboard/DashboardLayout.vue',
       'components/dashboard/composer/MarkdownComposer.vue',
       'components/dashboard/DashboardPagination.vue',
+      'components/dashboard/DashboardHomeList.vue',
       'components/dashboard/DashboardLoadingList.vue',
       'components/dashboard/widgets/TabStats.vue',
       'components/auth/AuthenticatedLandingCard.vue',
@@ -1255,6 +1257,7 @@ describe('Public Shell, Auth, Pages, and Dashboard Home styles (#204)', () => {
       'components/native-login/NativeLoginCard.vue',
       'components/layouts/NavbarBrand.vue',
       'components/ui/LinkIcon.vue',
+      'components/dashboard/DashboardHomeList.vue',
       'components/dashboard/DashboardLoadingList.vue',
       'components/dashboard/GenericSearchItem.vue',
       'components/dashboard/IssuePrNotificationItem.vue',
@@ -1311,12 +1314,12 @@ describe('Public Shell, Auth, Pages, and Dashboard Home styles (#204)', () => {
     );
     expect(tabStatsSelectors.filter((sel) => sel.includes('.has-text-'))).toEqual([]);
 
-    const dashboardRoot = compileSfcStyles('pages/dashboard.vue');
+    const dashboardListRoot = compileSfcStyles('components/dashboard/DashboardHomeList.vue');
     let baseRowIndex = -1;
     let narrowRowIndex = -1;
     let index = 0;
-    dashboardRoot.walkRules((rule) => {
-      if (rule.selector === '.dashboard-list-row' && rule.parent === dashboardRoot) {
+    dashboardListRoot.walkRules((rule) => {
+      if (rule.selector === '.dashboard-list-row' && rule.parent === dashboardListRoot) {
         let hasBaseBottom = false;
         let hasBaseRight = false;
         rule.walkDecls((decl) => {

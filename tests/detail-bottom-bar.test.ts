@@ -4,11 +4,15 @@ import { defineComponent, h, nextTick, reactive, shallowRef, watch, type Compone
 
 import { resolveDetailSidebarSheetOpen } from '../app/utils/resolveDetailSidebarSheetOpen';
 import { resolveReleaseDrawerSheetGesture } from '../app/utils/resolveReleaseDrawerSheetGesture';
+import type { DiscussionDetailPayload } from '../shared/types/discussions';
+import type { IssueDetailPayload } from '../shared/types/issues';
+import type { PullRequestDetailViewModel } from '../shared/types/pulls';
 import * as composerPresentation from '../shared/utils/composer-presentation';
 import * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
 import * as prReviewPresentation from '../shared/utils/pr-review-workspace-presentation';
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
+import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
 
@@ -276,63 +280,49 @@ function createTestHarness(isNarrow: boolean) {
     resolveReleaseDrawerSheetGesture,
   });
 
-  const hostProps = reactive({
-    issue: null as Record<string, unknown> | null,
-    pullRequest: { number: 12, title: 'Narrow overlay', state: 'open' },
-    discussion: null as Record<string, unknown> | null,
-    release: null as Record<string, unknown> | null,
-    repository: null as Record<string, unknown> | null,
-    issueError: '',
-    pullRequestError: '',
-    discussionError: '',
-    releaseError: '',
-    repoError: '',
-    isIssueVisible: false,
-    isPullRequestVisible: true,
-    isDiscussionVisible: false,
-    isReleaseVisible: false,
-    isRepositoryVisible: false,
-    isPullRequestReviewRoute: false,
-    issueDetailKey: '',
-    pullRequestDetailKey: 'pr-12',
-    discussionDetailKey: '',
-    releaseDetailKey: '',
-    repositoryDetailKey: '',
-    loadingIssue: false,
-    loadingPullRequest: false,
-    loadingDiscussion: false,
-    loadingRelease: false,
-    loadingRepository: false,
-    sourceNotification: null,
-  });
+  const hostModel = createDetailOverlayHostModel();
+  hostModel.panes.pullRequest.visible.value = true;
+  hostModel.panes.pullRequest.key.value = 'pr-12';
+  hostModel.panes.pullRequest.data.value = {
+    number: 12,
+    title: 'Narrow overlay',
+    state: 'open',
+  } as PullRequestDetailViewModel;
 
   const switchPane = (kind: 'pull-request' | 'issue' | 'discussion' | 'release' | 'repository') => {
     paneConfig.kind = kind;
-    hostProps.isPullRequestVisible = kind === 'pull-request';
-    hostProps.isIssueVisible = kind === 'issue';
-    hostProps.isDiscussionVisible = kind === 'discussion';
-    hostProps.isReleaseVisible = kind === 'release';
-    hostProps.isRepositoryVisible = kind === 'repository';
-    hostProps.pullRequest =
-      kind === 'pull-request' ? { number: 12, title: 'PR', state: 'open' } : null;
-    hostProps.issue = kind === 'issue' ? { number: 7, title: 'Issue', state: 'open' } : null;
-    hostProps.discussion =
-      kind === 'discussion' ? { number: 9, title: 'Disc', isAnswered: false } : null;
-    hostProps.release = kind === 'release' ? { id: 3, tag_name: 'v1.0.0' } : null;
-    hostProps.repository =
+    hostModel.panes.pullRequest.visible.value = kind === 'pull-request';
+    hostModel.panes.issue.visible.value = kind === 'issue';
+    hostModel.panes.discussion.visible.value = kind === 'discussion';
+    hostModel.panes.release.visible.value = kind === 'release';
+    hostModel.panes.repository.visible.value = kind === 'repository';
+    hostModel.panes.pullRequest.data.value =
+      kind === 'pull-request'
+        ? ({ number: 12, title: 'PR', state: 'open' } as PullRequestDetailViewModel)
+        : null;
+    hostModel.panes.issue.data.value =
+      kind === 'issue'
+        ? ({ number: 7, title: 'Issue', state: 'open' } as IssueDetailPayload)
+        : null;
+    hostModel.panes.discussion.data.value =
+      kind === 'discussion'
+        ? ({ number: 9, title: 'Disc', isAnswered: false } as DiscussionDetailPayload)
+        : null;
+    hostModel.panes.release.data.value = kind === 'release' ? { id: 3, tag_name: 'v1.0.0' } : null;
+    hostModel.panes.repository.data.value =
       kind === 'repository' ? { id: 4, name: 'gitpulse', owner: { login: 'pynickle' } } : null;
-    hostProps.pullRequestDetailKey = kind === 'pull-request' ? 'pr-12' : '';
-    hostProps.issueDetailKey = kind === 'issue' ? 'issue-7' : '';
-    hostProps.discussionDetailKey = kind === 'discussion' ? 'disc-9' : '';
-    hostProps.releaseDetailKey = kind === 'release' ? 'rel-3' : '';
-    hostProps.repositoryDetailKey = kind === 'repository' ? 'repo-4' : '';
+    hostModel.panes.pullRequest.key.value = kind === 'pull-request' ? 'pr-12' : '';
+    hostModel.panes.issue.key.value = kind === 'issue' ? 'issue-7' : '';
+    hostModel.panes.discussion.key.value = kind === 'discussion' ? 'disc-9' : '';
+    hostModel.panes.release.key.value = kind === 'release' ? 'rel-3' : '';
+    hostModel.panes.repository.key.value = kind === 'repository' ? 'repo-4' : '';
   };
 
   return {
     dom,
     hidden,
     isNarrowViewport,
-    hostProps,
+    hostModel,
     paneConfig,
     openReviewCalls,
     submittedComments,
@@ -352,7 +342,7 @@ test('renders subject-specific slots across all 5 Detail Overlays and hides top-
   const harness = createTestHarness(true);
   try {
     const view = harness.dom.mount(
-      defineComponent({ setup: () => () => h(Host, harness.hostProps) })
+      defineComponent({ setup: () => () => h(Host, { model: harness.hostModel }) })
     );
     await settle();
 
@@ -420,7 +410,7 @@ test('PR Review button triggers review workspace and closes any open sheet', asy
   const harness = createTestHarness(true);
   try {
     const view = harness.dom.mount(
-      defineComponent({ setup: () => () => h(Host, harness.hostProps) })
+      defineComponent({ setup: () => () => h(Host, { model: harness.hostModel }) })
     );
     await settle();
 
@@ -441,7 +431,7 @@ test('enforces mutual exclusion between sidebar and composer sheets and retains 
   const harness = createTestHarness(true);
   try {
     const view = harness.dom.mount(
-      defineComponent({ setup: () => () => h(Host, harness.hostProps) })
+      defineComponent({ setup: () => () => h(Host, { model: harness.hostModel }) })
     );
     await settle();
 
@@ -524,16 +514,16 @@ test('suppresses the Detail Bottom Bar on wide viewports, feedback states, inlin
   });
   try {
     const view = harness.dom.mount(
-      defineComponent({ setup: () => () => h(Host, harness.hostProps) })
+      defineComponent({ setup: () => () => h(Host, { model: harness.hostModel }) })
     );
     await settle();
     expect(view.root.querySelector('.detail-bottom-bar')).not.toBeNull();
 
-    harness.hostProps.loadingPullRequest = true;
+    harness.hostModel.panes.pullRequest.loading.value = true;
     await settle();
     expect(view.root.querySelector('.detail-bottom-bar')).toBeNull();
 
-    harness.hostProps.loadingPullRequest = false;
+    harness.hostModel.panes.pullRequest.loading.value = false;
     await settle();
     expect(view.root.querySelector('.detail-bottom-bar')).not.toBeNull();
 
@@ -571,7 +561,7 @@ test('locked conversations disable and close the narrow composer sheet', async (
   const harness = createTestHarness(true);
   try {
     const view = harness.dom.mount(
-      defineComponent({ setup: () => () => h(Host, harness.hostProps) })
+      defineComponent({ setup: () => () => h(Host, { model: harness.hostModel }) })
     );
     await settle();
 

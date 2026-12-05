@@ -3,24 +3,20 @@ import { LoaderCircleIcon } from '@lucide/vue';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { DiscussionDetailPayload } from '#shared/types/discussions';
 import type { IssueDetailPayload } from '#shared/types/issues';
-import type { DashboardNotification } from '#shared/types/notifications';
 import type { PullRequestDetailViewModel } from '#shared/types/pulls';
-import type { ReleaseDetailPayload } from '#shared/types/releases';
-import type { RepositoryDetailPayload } from '#shared/types/repos';
 import DetailBottomBar from '~/components/dashboard/detail/DetailBottomBar.vue';
 import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverlayFrame.vue';
 import PageErrorState from '~/components/ui/PageErrorState.vue';
 import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useCommentModeration } from '~/composables/useCommentModeration';
 import { COMPOSER_BLEED_LAYER_ID } from '~/composables/useComposerBleedPosition';
+import type { DetailOverlayHostModel } from '~/composables/useDashboardDetails';
 import {
   DETAIL_SHEET_LAYER_ID,
   provideDetailOverlayChrome,
   type DetailOverlayPaneType,
 } from '~/composables/useDetailOverlayChrome';
-import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
 
 type DetailPaneType = DetailOverlayPaneType;
 type DetailSummaryTone = 'open' | 'closed' | 'merged' | 'draft' | 'answered' | 'unanswered';
@@ -57,86 +53,17 @@ interface DetailSummary {
 
 type DetailSummaryContent = Omit<DetailSummary, 'visible'>;
 
-const {
-  issue,
-  pullRequest,
-  discussion,
-  release,
-  repository,
-  issueError,
-  pullRequestError,
-  discussionError,
-  releaseError,
-  repoError,
-  isIssueVisible,
-  isPullRequestVisible,
-  isDiscussionVisible,
-  isReleaseVisible,
-  isRepositoryVisible,
-  issueDetailKey,
-  pullRequestDetailKey,
-  discussionDetailKey,
-  releaseDetailKey,
-  repositoryDetailKey,
-  loadingIssue,
-  loadingPullRequest,
-  loadingDiscussion,
-  loadingRelease,
-  loadingRepository,
-} = defineProps<{
-  issue: IssueDetailPayload | null;
-  pullRequest: PullRequestDetailViewModel | null;
-  discussion: DiscussionDetailPayload | null;
-  release: ReleaseDetailPayload | null;
-  repository: RepositoryDetailPayload | null;
-  issueError: string;
-  pullRequestError: string;
-  discussionError: string;
-  releaseError: string;
-  repoError: string;
-  isIssueVisible: boolean;
-  isPullRequestVisible: boolean;
-  isDiscussionVisible: boolean;
-  isReleaseVisible: boolean;
-  isRepositoryVisible: boolean;
-  isPullRequestReviewRoute: boolean;
-  issueDetailKey: string;
-  pullRequestDetailKey: string;
-  discussionDetailKey: string;
-  releaseDetailKey: string;
-  repositoryDetailKey: string;
-  loadingIssue: boolean;
-  loadingPullRequest: boolean;
-  loadingDiscussion: boolean;
-  loadingRelease: boolean;
-  loadingRepository: boolean;
-  sourceNotification: DashboardNotification | null;
+const { model } = defineProps<{
+  model: DetailOverlayHostModel;
 }>();
 
-const emit = defineEmits<{
-  (e: 'back'): void;
-  (e: 'home'): void;
-  (
-    e: 'switch-issue',
-    owner: string,
-    repo: string,
-    issueNumber: number,
-    openInOverlay?: boolean
-  ): void;
-  (
-    e: 'switch-pull-request',
-    owner: string,
-    repo: string,
-    pullNumber: number,
-    openReview?: boolean
-  ): void;
-  (e: 'switch-discussion', owner: string, repo: string, discussionNumber: number): void;
-  (e: 'open-issue', item: DashboardIssuePrEntity): void;
-  (e: 'open-pull-request', item: DashboardIssuePrEntity): void;
-  (e: 'open-pull-request-review'): void;
-  (e: 'close-pull-request-review'): void;
-  (e: 'retry'): void;
-}>();
+const issue = computed(() => model.panes.issue.data.value);
+const pullRequest = computed(() => model.panes.pullRequest.data.value);
+const discussion = computed(() => model.panes.discussion.data.value);
+const release = computed(() => model.panes.release.data.value);
+const repository = computed(() => model.panes.repository.data.value);
+const isPullRequestReviewRoute = computed(() => model.isPullRequestReviewRoute.value);
+const sourceNotification = computed(() => model.sourceNotification.value);
 
 const { t } = useI18n();
 const { shouldShowHomeButton } = useNavigationHistory();
@@ -158,61 +85,63 @@ const ReleaseDetail = defineAsyncComponent(loadReleaseDetail);
 const RepoDetail = defineAsyncComponent(loadRepoDetail);
 
 const activeDetailPane = computed<ActiveDetailPane | null>(() => {
-  if (isIssueVisible) {
+  const { panes } = model;
+
+  if (panes.issue.visible.value) {
     return {
       type: 'issue',
-      key: issueDetailKey,
-      loading: loadingIssue,
-      hasData: Boolean(issue),
-      error: issueError,
+      key: panes.issue.key.value,
+      loading: panes.issue.loading.value,
+      hasData: Boolean(panes.issue.data.value),
+      error: panes.issue.error.value,
       loadingTitle: t('detailOverlay.loading.issue'),
       errorTitle: t('detailOverlay.loadError.issue'),
     };
   }
 
-  if (isPullRequestVisible) {
+  if (panes.pullRequest.visible.value) {
     return {
       type: 'pull-request',
-      key: pullRequestDetailKey,
-      loading: loadingPullRequest,
-      hasData: Boolean(pullRequest),
-      error: pullRequestError,
+      key: panes.pullRequest.key.value,
+      loading: panes.pullRequest.loading.value,
+      hasData: Boolean(panes.pullRequest.data.value),
+      error: panes.pullRequest.error.value,
       loadingTitle: t('detailOverlay.loading.pullRequest'),
       errorTitle: t('detailOverlay.loadError.pullRequest'),
     };
   }
 
-  if (isDiscussionVisible) {
+  if (panes.discussion.visible.value) {
     return {
       type: 'discussion',
-      key: discussionDetailKey,
-      loading: loadingDiscussion,
-      hasData: Boolean(discussion),
-      error: discussionError,
+      key: panes.discussion.key.value,
+      loading: panes.discussion.loading.value,
+      hasData: Boolean(panes.discussion.data.value),
+      error: panes.discussion.error.value,
       loadingTitle: t('discussionDetail.loading'),
       errorTitle: t('detailOverlay.loadError.discussion'),
     };
   }
 
-  if (isReleaseVisible) {
+  if (panes.release.visible.value) {
     return {
       type: 'release',
-      key: releaseDetailKey,
-      loading: loadingRelease,
-      hasData: Boolean(release),
-      error: releaseError,
+      key: panes.release.key.value,
+      loading: panes.release.loading.value,
+      hasData: Boolean(panes.release.data.value),
+      error: panes.release.error.value,
       loadingTitle: t('releaseDetail.loading'),
       errorTitle: t('detailOverlay.loadError.release'),
     };
   }
 
-  if (isRepositoryVisible) {
+  if (panes.repository.visible.value) {
     return {
       type: 'repository',
-      key: repositoryDetailKey,
-      loading: loadingRepository,
-      hasData: Boolean(repository),
-      error: repoError,
+      key: panes.repository.key.value,
+      loading: panes.repository.loading.value,
+      hasData: Boolean(panes.repository.data.value),
+      error: panes.repository.error.value,
       loadingTitle: t('detailOverlay.loading.repository'),
       errorTitle: t('detailOverlay.loadError.repository'),
     };
@@ -284,12 +213,12 @@ const detailSidebarPaneIdentity = computed(() => {
 });
 
 const repositoryOwner = computed(() => {
-  const owner = repository?.owner;
+  const owner = repository.value?.owner;
   return owner && typeof owner === 'object' && 'login' in owner ? String(owner.login || '') : '';
 });
 
 const repositoryName = computed(() => {
-  return typeof repository?.name === 'string' ? repository.name : '';
+  return typeof repository.value?.name === 'string' ? repository.value.name : '';
 });
 
 const isContentLoading = computed(() => {
@@ -339,12 +268,12 @@ const detailSummary = computed<DetailSummary | null>(() => {
   const pane = activeDetailPane.value;
   if (!pane) return null;
 
-  if (pane.type === 'issue' && issue) {
-    const issueState = issueCompactState.value ?? issue;
+  if (pane.type === 'issue' && issue.value) {
+    const issueState = issueCompactState.value ?? issue.value;
     const state = issueState.state || 'closed';
     return {
-      title: issue.title,
-      number: issue.number,
+      title: issue.value.title,
+      number: issue.value.number,
       state,
       stateReason: issueState.state_reason,
       stateTone: getStateTone(state),
@@ -353,11 +282,11 @@ const detailSummary = computed<DetailSummary | null>(() => {
     };
   }
 
-  if (pane.type === 'pull-request' && pullRequest) {
-    const fallbackState = getPullRequestState(pullRequest);
+  if (pane.type === 'pull-request' && pullRequest.value) {
+    const fallbackState = getPullRequestState(pullRequest.value);
     const summary = pullRequestCompactSummary.value ?? {
-      title: pullRequest.title,
-      number: pullRequest.number,
+      title: pullRequest.value.title,
+      number: pullRequest.value.number,
       state: fallbackState,
       stateTone: getStateTone(fallbackState),
     };
@@ -369,11 +298,11 @@ const detailSummary = computed<DetailSummary | null>(() => {
     };
   }
 
-  if (pane.type === 'discussion' && discussion) {
-    const isAnswered = discussion.isAnswered;
+  if (pane.type === 'discussion' && discussion.value) {
+    const isAnswered = discussion.value.isAnswered;
     return {
-      title: discussion.title || t('discussionDetail.titleFallback'),
-      number: discussion.number,
+      title: discussion.value.title || t('discussionDetail.titleFallback'),
+      number: discussion.value.number,
       state: isAnswered ? 'answered' : 'unanswered',
       stateTone: isAnswered ? 'answered' : 'unanswered',
       subjectType: 'discussion',
@@ -390,8 +319,8 @@ const handleSwitchIssue = (
   issueNumber: number,
   openInOverlay?: boolean
 ) => {
-  if (openInOverlay) emit('switch-issue', owner, repo, issueNumber, true);
-  else emit('switch-issue', owner, repo, issueNumber);
+  if (openInOverlay) model.actions.switchIssue(owner, repo, issueNumber, true);
+  else model.actions.switchIssue(owner, repo, issueNumber);
 };
 
 const handleSwitchPullRequest = (
@@ -400,12 +329,12 @@ const handleSwitchPullRequest = (
   pullNumber: number,
   openReview?: boolean
 ) => {
-  if (openReview) emit('switch-pull-request', owner, repo, pullNumber, true);
-  else emit('switch-pull-request', owner, repo, pullNumber);
+  if (openReview) model.actions.switchPullRequest(owner, repo, pullNumber, true);
+  else model.actions.switchPullRequest(owner, repo, pullNumber);
 };
 
 const handleSwitchDiscussion = (owner: string, repo: string, discussionNumber: number) => {
-  emit('switch-discussion', owner, repo, discussionNumber);
+  model.actions.switchDiscussion(owner, repo, discussionNumber);
 };
 
 watch(activeDetailKey, () => {
@@ -415,12 +344,9 @@ watch(activeDetailKey, () => {
   pullRequestCompactSummary.value = null;
 });
 
-watch(
-  () => issue,
-  () => {
-    issueCompactState.value = null;
-  }
-);
+watch(issue, () => {
+  issueCompactState.value = null;
+});
 
 watch(detailSidebarPaneIdentity, (paneIdentity) => syncDetailSidebarPane(paneIdentity), {
   immediate: true,
@@ -499,8 +425,8 @@ onUnmounted(() => syncDetailSidebarPane(null));
       content-class="detail-host-content"
       content-unpadded
       content-clipped
-      @back="emit('back')"
-      @home="emit('home')"
+      @back="model.actions.back()"
+      @home="model.actions.home()"
     >
       <div class="detail-host-body" :style="keyboardInsetStyle">
         <div
@@ -538,7 +464,7 @@ onUnmounted(() => syncDetailSidebarPane(null));
                 <PageErrorState
                   :title="activeDetailPane.errorTitle"
                   :description="activeDetailPane.error"
-                  @retry="emit('retry')"
+                  @retry="model.actions.retry()"
                 />
               </div>
 
@@ -563,8 +489,8 @@ onUnmounted(() => syncDetailSidebarPane(null));
                   @update:review-active="isPullRequestReviewActive = $event"
                   @update:compact-header-visible="isCompactHeaderVisible = $event"
                   @update:compact-header-summary="pullRequestCompactSummary = $event"
-                  @open-review="emit('open-pull-request-review')"
-                  @close-review="emit('close-pull-request-review')"
+                  @open-review="model.actions.openPullRequestReview()"
+                  @close-review="model.actions.closePullRequestReview()"
                   @switch-issue="handleSwitchIssue"
                   @switch-pull-request="handleSwitchPullRequest"
                 />
@@ -592,8 +518,8 @@ onUnmounted(() => syncDetailSidebarPane(null));
                   :owner="repositoryOwner"
                   :repo="repositoryName"
                   :detail-sidebar-hidden="isDetailSidebarHidden"
-                  @open-issue="emit('open-issue', $event)"
-                  @open-pull-request="emit('open-pull-request', $event)"
+                  @open-issue="model.actions.openIssue($event)"
+                  @open-pull-request="model.actions.openPullRequest($event)"
                   @switch-issue="handleSwitchIssue"
                   @switch-pull-request="handleSwitchPullRequest"
                 />
