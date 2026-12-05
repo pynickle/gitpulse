@@ -1444,7 +1444,10 @@ describe('Detail Overlays, PR Review, Timeline, and Releases styles (#205)', () 
       'components/dashboard/detail/ReleaseDetail.vue',
       'components/dashboard/detail/RepoContributorsCard.vue',
       'components/dashboard/detail/RepoDetail.vue',
+      'components/dashboard/detail/RepoDetailHeader.vue',
+      'components/dashboard/detail/RepoLanguagesCard.vue',
       'components/dashboard/detail/RepoLatestCommitBar.vue',
+      'components/dashboard/detail/RepoStatsCard.vue',
       'components/dashboard/composer/MarkdownComposer.vue',
       'components/dashboard/repo-files/RepoFileView.vue',
       'components/dashboard/repo-files/RepoFileTreeSidebar.vue',
@@ -1512,6 +1515,34 @@ describe('Detail Overlays, PR Review, Timeline, and Releases styles (#205)', () 
       const root = compileSfcStyles(sfc);
       expect(findUngatedHoverSelectors(root), `${sfc} hover gating`).toEqual([]);
     }
+  });
+
+  test('repository Detail Sidebar cards share _repo-sidebar-card.scss without duplicating chrome in RepoDetail', () => {
+    expect(
+      compileScssAtPath('components/dashboard/detail/_repo-sidebar-card.scss').trim(),
+      '_repo-sidebar-card.scss is underscored and must emit zero CSS'
+    ).toBe('');
+
+    const sidebarCards = [
+      'components/dashboard/detail/RepoStatsCard.vue',
+      'components/dashboard/detail/RepoLanguagesCard.vue',
+      'components/dashboard/detail/RepoContributorsCard.vue',
+    ];
+    for (const card of sidebarCards) {
+      const root = compileSfcStyles(card);
+      const selectors = collectSelectors(root);
+      expect(selectors.some((selector) => selector.includes('.sidebar-card'))).toBe(true);
+      expect(selectors.some((selector) => selector.includes('.sidebar-card__header'))).toBe(true);
+      expect(selectors.some((selector) => selector.includes('.sidebar-card__content'))).toBe(true);
+      expect(findUngatedHoverSelectors(root), `${card} hover gating`).toEqual([]);
+    }
+
+    const repoDetailSelectors = collectSelectors(
+      compileSfcStyles('components/dashboard/detail/RepoDetail.vue')
+    );
+    expect(repoDetailSelectors.filter((selector) => selector.includes('.sidebar-card'))).toEqual(
+      []
+    );
   });
 
   test('tabs settings shell and library panel compile cleanly with ADR 0049 hover gating', () => {
