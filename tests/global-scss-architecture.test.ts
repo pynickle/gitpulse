@@ -655,6 +655,8 @@ describe('pure-SCSS cascade and in-house @layer reset (#198, #206)', () => {
     let hasNarrowRowRightClearance = false;
     let hasPaginationLastChildReset = false;
     let hasPaginationListFlexGrowZero = false;
+    let hasNarrowTitleStepDown = false;
+    let hasNarrowSubjectStepDown = false;
 
     root.walkRules((rule) => {
       if (rule.selector.includes('.dashboard-list-row')) {
@@ -693,6 +695,28 @@ describe('pure-SCSS cascade and in-house @layer reset (#198, #206)', () => {
           }
         });
       }
+      if (
+        rule.parent?.type === 'atrule' &&
+        (rule.parent as AtRule).name === 'media' &&
+        rule.selector.includes('.dashboard-main-card :deep(.dashboard-list-card__title)')
+      ) {
+        rule.walkDecls('font-size', (decl) => {
+          if (decl.value === '0.875rem') {
+            hasNarrowTitleStepDown = true;
+          }
+        });
+      }
+      if (
+        rule.parent?.type === 'atrule' &&
+        (rule.parent as AtRule).name === 'media' &&
+        rule.selector.includes('.dashboard-main-card :deep(.dashboard-list-card__subject)')
+      ) {
+        rule.walkDecls('font-size', (decl) => {
+          if (decl.value === '0.875rem') {
+            hasNarrowSubjectStepDown = true;
+          }
+        });
+      }
     });
 
     expect(importantDecls).toEqual([]);
@@ -700,6 +724,8 @@ describe('pure-SCSS cascade and in-house @layer reset (#198, #206)', () => {
     expect(hasNarrowRowRightClearance).toBe(true);
     expect(hasPaginationLastChildReset).toBe(true);
     expect(hasPaginationListFlexGrowZero).toBe(true);
+    expect(hasNarrowTitleStepDown).toBe(true);
+    expect(hasNarrowSubjectStepDown).toBe(true);
     expect(
       collectSelectors(root).filter((selector) => selector.includes('.pagination-list'))
     ).toEqual([]);

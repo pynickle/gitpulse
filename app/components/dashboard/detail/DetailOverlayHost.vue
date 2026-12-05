@@ -333,10 +333,6 @@ const handleSwitchPullRequest = (
   else model.actions.switchPullRequest(owner, repo, pullNumber);
 };
 
-const handleSwitchDiscussion = (owner: string, repo: string, discussionNumber: number) => {
-  model.actions.switchDiscussion(owner, repo, discussionNumber);
-};
-
 watch(activeDetailKey, () => {
   isPanePending.value = false;
   isPullRequestReviewActive.value = false;
@@ -503,7 +499,7 @@ onUnmounted(() => syncDetailSidebarPane(null));
                   @update:compact-header-visible="isCompactHeaderVisible = $event"
                   @switch-issue="handleSwitchIssue"
                   @switch-pull-request="handleSwitchPullRequest"
-                  @switch-discussion="handleSwitchDiscussion"
+                  @switch-discussion="model.actions.switchDiscussion"
                 />
 
                 <ReleaseDetail

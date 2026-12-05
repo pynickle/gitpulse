@@ -22,7 +22,6 @@ import { getNotificationSubjectEnrichmentPresentation } from '../app/utils/getNo
 import { resolveDashboardListContentState } from '../app/utils/resolveDashboardListContentState';
 import { resolveNotificationTodoSwipeGuide } from '../app/utils/resolveNotificationTodoSwipeGuide';
 import { shouldReplaceNotificationTodoControl } from '../app/utils/shouldReplaceNotificationTodoControl';
-import { withPendingPaginationPage } from '../app/utils/withPendingPaginationPage';
 import type { CustomTab } from '../shared/types/custom-search';
 import type { DiscussionDetailPayload } from '../shared/types/discussions';
 import type { IssueDetailPayload } from '../shared/types/issues';
@@ -39,11 +38,7 @@ import { createVueDom } from './helpers/vue-dom';
 void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
 
 const dashboardFilters = await import('../app/composables/useDashboardFilters');
-const dashboardRouteState = await import('../app/composables/useDashboardRouteState');
 const dashboardTabs = await import('../app/composables/useDashboardTabs');
-const customTabSettingsOptions = await import('../app/composables/useCustomTabSettingsOptions');
-const dashboardNavEntry = await import('../app/utils/dashboardNavigationEntry');
-const queryParamUtils = await import('../app/utils/getQueryParamValue');
 const { useDashboardHomeController } =
   await import('../app/composables/useDashboardHomeController');
 
@@ -1222,7 +1217,6 @@ describe('useDashboardHomeController navigation, loading, fetch-key, and view-mo
       query: { tab: 'notifications', page: '1' },
     });
     const pushedRoutes: Array<{ path: string; query: Record<string, unknown> }> = [];
-    const replacedRoutes: Array<{ path: string; query: Record<string, unknown> }> = [];
     const fetchCalls: Array<{ kind: string; args: unknown[] }> = [];
     const badgeCounts = reactive<Record<string, number>>({});
     const activeTabId = ref('notifications');
@@ -1268,7 +1262,6 @@ describe('useDashboardHomeController navigation, loading, fetch-key, and view-mo
           );
         },
         replace: async (target: { path: string; query: Record<string, unknown> }) => {
-          replacedRoutes.push(target);
           route.query = Object.fromEntries(
             Object.entries(target.query).map(([key, value]) => [key, String(value)])
           );
@@ -1370,14 +1363,6 @@ describe('useDashboardHomeController navigation, loading, fetch-key, and view-mo
         },
       }),
       useDashboardTabs: dashboardTabs.useDashboardTabs,
-      resolveCustomTabSubtitle: customTabSettingsOptions.resolveCustomTabSubtitle,
-      buildDashboardTabSwitchQuery: dashboardNavEntry.buildDashboardTabSwitchQuery,
-      getQueryParamValue: queryParamUtils.getQueryParamValue,
-      withPendingPaginationPage,
-      buildDashboardQuery: dashboardRouteState.buildDashboardQuery,
-      isDashboardListTab: dashboardRouteState.isDashboardListTab,
-      parseDashboardPage: dashboardRouteState.parseDashboardPage,
-      parseDashboardTab: dashboardRouteState.parseDashboardTab,
     };
 
     const originals = new Map(

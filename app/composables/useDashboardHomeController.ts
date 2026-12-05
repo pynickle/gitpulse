@@ -175,10 +175,6 @@ export function useDashboardHomeController(options: DashboardHomeControllerOptio
 
   const { groups, toggleGroupCollapsed } = useTabGroups();
 
-  const sidebarGroups = computed(() => {
-    return groups.value;
-  });
-
   const customSidebarGroups = computed(() => {
     return groups.value.filter((group) => group.source !== 'system');
   });
@@ -258,8 +254,7 @@ export function useDashboardHomeController(options: DashboardHomeControllerOptio
   });
 
   const routeFilterFetchKey = computed(() => {
-    const customTabId = getQueryParamValue(route.query.tab);
-    const customTab = customTabId ? getCustomTabById(customTabId) : null;
+    const customTab = selectedCustomTab.value;
 
     if (customTab) {
       return JSON.stringify({
@@ -519,10 +514,6 @@ export function useDashboardHomeController(options: DashboardHomeControllerOptio
     }
   };
 
-  const handleSidebarGroupToggle = (groupId: string) => {
-    toggleGroupCollapsed(groupId);
-  };
-
   const handleSidebarTabSelect = async (tabId: string) => {
     if (getCustomTabById(tabId)) {
       setActiveTabId(tabId);
@@ -642,7 +633,7 @@ export function useDashboardHomeController(options: DashboardHomeControllerOptio
     filterSourceStates,
     issuePrFetchOptions,
     pullRequestFetchOptions,
-    sidebarGroups,
+    sidebarGroups: groups,
     sidebarTabs,
     activityGroups,
     activeTabId,
@@ -672,15 +663,11 @@ export function useDashboardHomeController(options: DashboardHomeControllerOptio
     toggleNotificationTodo,
     markNotificationAsRead,
     refreshCurrentTabSafely,
-    loadRouteTabSafely,
-    switchTabSafely,
     goToPage,
-    handleSidebarGroupToggle,
+    handleSidebarGroupToggle: toggleGroupCollapsed,
     handleSidebarTabSelect,
     handleActivityGroupSelect,
     handleFilterUpdate,
     clearVisibleFilters,
   };
 }
-
-export type DashboardHomeController = ReturnType<typeof useDashboardHomeController>;

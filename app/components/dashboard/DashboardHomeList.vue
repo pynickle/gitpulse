@@ -646,9 +646,10 @@ const handleListRowKeydown = (event: KeyboardEvent, open: () => void) => {
   }
 
   // Row titles step down one size: the action column is a single-button width here, so
-  // the shortened line is the whole gain the row needs.
-  :deep(.dashboard-list-card__title),
-  :deep(.dashboard-list-card__subject) {
+  // the shortened line is the whole gain the row needs. Prefix with `.dashboard-main-card`
+  // so specificity (0,3,0) beats async row cards' scoped `1rem` rule (0,2,0).
+  .dashboard-main-card :deep(.dashboard-list-card__title),
+  .dashboard-main-card :deep(.dashboard-list-card__subject) {
     font-size: 0.875rem;
   }
 }
