@@ -6,26 +6,46 @@ import { isSupportedGitVersion, parseGitVersion } from '../../server/utils/git-a
 
 let verifiedHostGit = false;
 
+export type HostGitVersionProbe = () => { exitCode: number; stdout: string; stderr: string };
+
+const defaultGitVersionProbe: HostGitVersionProbe = () => {
+  const result = Bun.spawnSync(['git', '--version'], { stderr: 'pipe' });
+  return {
+    exitCode: result.exitCode,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  };
+};
+
 /**
  * Codifies `git >= 2.40` as the sole external host CLI prerequisite for the root
  * test suite, failing fast with an actionable diagnostic if missing or outdated.
  */
-export function assertHostGitVersion(): void {
-  if (verifiedHostGit) return;
-  const result = Bun.spawnSync(['git', '--version'], { stderr: 'pipe' });
-  if (result.exitCode !== 0) {
+export function assertHostGitVersion(probe?: HostGitVersionProbe): void {
+  if (!probe && verifiedHostGit) return;
+  let result: { exitCode: number; stdout: string; stderr: string };
+  try {
+    result = (probe ?? defaultGitVersionProbe)();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `GitPulse root tests require git >= 2.40 on PATH, but running \`git --version\` failed: ${result.stderr.toString().trim() || `exit ${result.exitCode}`}`
+      `GitPulse root tests require git >= 2.40 on PATH, but running \`git --version\` failed: ${detail}`,
+      { cause: error }
     );
   }
-  const output = result.stdout.toString().trim();
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `GitPulse root tests require git >= 2.40 on PATH, but running \`git --version\` failed: ${result.stderr.trim() || `exit ${result.exitCode}`}`
+    );
+  }
+  const output = result.stdout.trim();
   const parsed = parseGitVersion(output);
   if (!isSupportedGitVersion(parsed)) {
     throw new Error(
       `GitPulse root tests require git >= 2.40 on PATH, but found "${output || 'unknown'}". Upgrade Git before running the root test suite.`
     );
   }
-  verifiedHostGit = true;
+  if (!probe) verifiedHostGit = true;
 }
 
 function buildIsolatedGitEnv(globalConfig: string): Record<string, string> {
@@ -41,6 +61,35 @@ function buildIsolatedGitEnv(globalConfig: string): Record<string, string> {
   return base;
 }
 
+async function createGitSandbox(repoDirName: string) {
+  assertHostGitVersion();
+  const root = await mkdtemp(join(tmpdir(), 'gitpulse-test-repo-'));
+  const cwd = join(root, repoDirName);
+  const globalConfig = join(root, 'empty-gitconfig');
+  const emptyHooks = join(root, 'empty-hooks');
+  await Promise.all([mkdir(cwd), mkdir(emptyHooks), writeFile(globalConfig, '')]);
+
+  const env = buildIsolatedGitEnv(globalConfig);
+  const normalizedHooks = emptyHooks.replaceAll('\\', '/');
+
+  const runGit = async (...args: string[]) => {
+    const proc = Bun.spawn(['git', ...args], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (exitCode !== 0) throw new Error(stderr);
+    return stdout.trim();
+  };
+
+  const cleanup = async () => {
+    await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  };
+
+  return { root, cwd, env, normalizedHooks, runGit, cleanup };
+}
+
 export interface StackFixtureRepo {
   cwd: string;
   git: (...args: string[]) => Promise<string>;
@@ -54,28 +103,9 @@ export interface StackFixtureRepo {
  * configs, templates, hooks, and `core.autocrlf` disabled.
  */
 export async function createStackFixtureRepo(): Promise<StackFixtureRepo> {
-  assertHostGitVersion();
-  const root = await mkdtemp(join(tmpdir(), 'gitpulse-test-repo-'));
-  const cwd = join(root, 'repo');
-  const globalConfig = join(root, 'empty-gitconfig');
-  const emptyHooks = join(root, 'empty-hooks');
-  await Promise.all([mkdir(cwd), mkdir(emptyHooks), writeFile(globalConfig, '')]);
-
-  const env = buildIsolatedGitEnv(globalConfig);
-
-  const runGit = async (...args: string[]) => {
-    const proc = Bun.spawn(['git', ...args], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    if (exitCode !== 0) throw new Error(stderr);
-    return stdout.trim();
-  };
+  const { cwd, normalizedHooks, runGit, cleanup } = await createGitSandbox('repo');
 
   await runGit('init', '--quiet', '--template=', '-b', 'main');
-  const normalizedHooks = emptyHooks.replaceAll('\\', '/');
   await appendFile(
     join(cwd, '.git', 'config'),
     [
@@ -100,14 +130,7 @@ export async function createStackFixtureRepo(): Promise<StackFixtureRepo> {
     return runGit('rev-parse', 'HEAD');
   };
 
-  return {
-    cwd,
-    git: runGit,
-    commit,
-    cleanup: async () => {
-      await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-    },
-  };
+  return { cwd, git: runGit, commit, cleanup };
 }
 
 export interface FastImportCommit {
@@ -166,29 +189,10 @@ function encodeFastImportStream(commits: readonly FastImportCommit[]): string {
 export async function createBareStackFixture(
   commits: readonly FastImportCommit[]
 ): Promise<BareStackFixtureRepo> {
-  assertHostGitVersion();
-  const root = await mkdtemp(join(tmpdir(), 'gitpulse-test-repo-'));
-  const cwd = join(root, 'remote.git');
-  const globalConfig = join(root, 'empty-gitconfig');
-  const emptyHooks = join(root, 'empty-hooks');
+  const { root, cwd, env, normalizedHooks, runGit, cleanup } = await createGitSandbox('remote.git');
   const marksFile = join(root, 'marks.txt');
-  await Promise.all([mkdir(cwd), mkdir(emptyHooks), writeFile(globalConfig, '')]);
-
-  const env = buildIsolatedGitEnv(globalConfig);
-
-  const runGit = async (...args: string[]) => {
-    const proc = Bun.spawn(['git', ...args], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(proc.stdout).text(),
-      new Response(proc.stderr).text(),
-      proc.exited,
-    ]);
-    if (exitCode !== 0) throw new Error(stderr);
-    return stdout.trim();
-  };
 
   await runGit('init', '--bare', '--quiet', '--template=', '-b', 'main');
-  const normalizedHooks = emptyHooks.replaceAll('\\', '/');
   await appendFile(
     join(cwd, 'config'),
     ['[core]', '\tautocrlf = false', `\thooksPath = ${normalizedHooks}`, ''].join('\n')
@@ -215,12 +219,5 @@ export async function createBareStackFixture(
     if (match) marks[Number(match[1])] = match[2]!;
   }
 
-  return {
-    cwd,
-    marks,
-    git: runGit,
-    cleanup: async () => {
-      await rm(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
-    },
-  };
+  return { cwd, marks, git: runGit, cleanup };
 }

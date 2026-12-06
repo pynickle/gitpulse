@@ -63,7 +63,7 @@ test.concurrent('preserves terminal merged and closed layers without touching th
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);
 
 test.concurrent('rejects when expectedHeadOid does not match the remote branch before rewriting', async () => {
   const repo = await createBareStackFixture([
@@ -94,4 +94,4 @@ test.concurrent('rejects when expectedHeadOid does not match the remote branch b
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);

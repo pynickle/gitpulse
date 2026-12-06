@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 
@@ -55,9 +55,15 @@ class FakeRedisRateLimitClient {
 }
 
 let activeRedisClient = new FakeRedisRateLimitClient();
+const realRedis = await import('redis');
 void mock.module('redis', () => ({
+  ...realRedis,
   createClient: () => activeRedisClient,
 }));
+
+afterAll(() => {
+  void mock.module('redis', () => realRedis);
+});
 
 const originalTrustProxy = process.env.NUXT_GITPULSE_TRUST_PROXY;
 const originalVercel = process.env.VERCEL;

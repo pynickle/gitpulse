@@ -14,6 +14,18 @@ import { normalizeQuery } from './helpers/normalize-query';
 
 const PAGES_DIR = resolve(import.meta.dir, '../app/pages');
 
+function toNuxtRoutePath(relativeVuePath: string): string {
+  const withoutExt = relativeVuePath.replaceAll('\\', '/').replace(/\.vue$/, '');
+  const segments = withoutExt.split('/').map((segment) => {
+    if (/^\[\.\.\.(.+)\]$/.test(segment)) {
+      return `:${segment.slice(4, -1)}(.*)*`;
+    }
+    return segment.replace(/\[([^\]]+)\]/g, ':$1');
+  });
+  if (segments.at(-1) === 'index') segments.pop();
+  return segments.length === 0 ? '/' : `/${segments.join('/')}`;
+}
+
 function scanNuxtPages(dir = PAGES_DIR): NuxtPage[] {
   const pages: NuxtPage[] = [];
   const walk = (current: string) => {
@@ -22,16 +34,7 @@ function scanNuxtPages(dir = PAGES_DIR): NuxtPage[] {
       if (entry.isDirectory()) {
         walk(fullPath);
       } else if (entry.name.endsWith('.vue')) {
-        const rel = relative(PAGES_DIR, fullPath)
-          .replaceAll('\\', '/')
-          .replace(/\.vue$/, '');
-        const routePath =
-          rel === 'index'
-            ? '/'
-            : rel.endsWith('/index')
-              ? `/${rel.slice(0, -'/index'.length)}`
-              : `/${rel}`;
-        pages.push({ path: routePath, file: fullPath });
+        pages.push({ path: toNuxtRoutePath(relative(PAGES_DIR, fullPath)), file: fullPath });
       }
     }
   };

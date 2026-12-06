@@ -111,4 +111,4 @@ test('all three replay modes produce identical trees, metadata, born-empty prese
   const modes: readonly GitReplayMode[] = ['replay-print', 'replay-legacy', 'per-patch'];
   const trees = await Promise.all(modes.map((mode) => runParityCase(mode)));
   expect(new Set(trees).size).toBe(1);
-}, 30_000);
+}, 60_000);

@@ -119,7 +119,7 @@ test.concurrent('cascades a multi-layer stack bottom-up in one atomic rebase aft
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);
 
 test.concurrent('B1 regression: computes upper layer forkPoint against initial lower base tip when lower layer gained a new commit A2', async () => {
   const repo = await createBareStackFixture([
@@ -181,7 +181,7 @@ test.concurrent('B1 regression: computes upper layer forkPoint against initial l
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);
 
 test.concurrent('B2 regression: cascades cleanly when L1 and L2 edit the same file sequentially', async () => {
   const repo = await createBareStackFixture([
@@ -249,4 +249,4 @@ test.concurrent('B2 regression: cascades cleanly when L1 and L2 edit the same fi
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);

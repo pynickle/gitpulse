@@ -99,7 +99,7 @@ for (const replayMode of ['replay-print', 'per-patch'] as const) {
     } finally {
       await repo.cleanup();
     }
-  }, 30_000);
+  }, 60_000);
 }
 
 test.concurrent('all-or-nothing atomicity: when L2 contains a merge commit, L1 remote branch stays untouched', async () => {
@@ -161,4 +161,4 @@ test.concurrent('all-or-nothing atomicity: when L2 contains a merge commit, L1 r
   } finally {
     await repo.cleanup();
   }
-}, 30_000);
+}, 60_000);

@@ -8,7 +8,6 @@ const ALIAS_ROOTS: ReadonlyArray<readonly [prefix: string, relativeDir: string]>
   ['#shared/', 'shared'],
   ['#server/', 'server'],
   ['~/', 'app'],
-  ['@/', 'app'],
 ];
 
 const PRELOAD_ALIAS_SCOPES: ReadonlyArray<readonly [prefix: string, relativeDir: string]> = [

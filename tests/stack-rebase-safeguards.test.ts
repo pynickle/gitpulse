@@ -52,7 +52,9 @@ class FakeRedisLockClient {
 
 let activeRedisClient = new FakeRedisLockClient();
 
+const realRedis = await import('redis');
 void mock.module('redis', () => ({
+  ...realRedis,
   createClient: () => activeRedisClient,
 }));
 
@@ -95,6 +97,7 @@ afterEach(async () => {
 });
 
 afterAll(() => {
+  void mock.module('redis', () => realRedis);
   restoreGlobals();
 });
 

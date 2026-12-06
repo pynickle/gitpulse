@@ -5,7 +5,6 @@ import {
 } from '../utils/pr-stack-rebase-utils';
 
 export interface GitAvailabilityPluginOptions {
-  resolveAvailability?: typeof resolveGitAvailability;
   cleanupStaleTempDirs?: () => Promise<void> | void;
 }
 
@@ -13,7 +12,6 @@ export function registerGitAvailabilityPlugin(
   nitroApp: { hooks: { hook: (name: 'close', callback: () => void) => void } },
   options: GitAvailabilityPluginOptions = {}
 ): Promise<void> {
-  const resolveAvailability = options.resolveAvailability ?? resolveGitAvailability;
   const cleanupStaleTempDirs = options.cleanupStaleTempDirs ?? cleanupStaleStackRebaseTempDirs;
 
   let closed = false;
@@ -29,7 +27,7 @@ export function registerGitAvailabilityPlugin(
 
   return (async () => {
     // One probe per process. A deployment that switched Git off spawns nothing.
-    const availability = await resolveAvailability();
+    const availability = await resolveGitAvailability();
     void cleanupStaleTempDirs();
     if (closed || !availability.available) {
       return;

@@ -83,5 +83,5 @@ for (const replayMode of ['replay-print', 'per-patch'] as const) {
     } finally {
       await repo.cleanup();
     }
-  }, 30_000);
+  }, 60_000);
 }

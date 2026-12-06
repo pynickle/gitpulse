@@ -4,6 +4,7 @@ import { h } from 'vue';
 
 import { compileVue } from './helpers/compile-vue';
 import { patchGlobals, saveEnvKeys, setEnvPath } from './helpers/globals';
+import { assertHostGitVersion } from './helpers/stack-rebase-fixture';
 import { createVueDom } from './helpers/vue-dom';
 import { resolveNuxtAliasPath, sanitizeTestEnv } from './preload';
 
@@ -42,13 +43,28 @@ describe('Bun test preload harness', () => {
     });
   });
 
-  test('resolves #shared, #server, ~, and @ aliases to repository source files', () => {
+  test('resolves #shared, #server, and ~ aliases to repository source files', () => {
     expect(resolveNuxtAliasPath('#shared/utils/env-boolean')).toEndWith('env-boolean.ts');
     expect(resolveNuxtAliasPath('#shared/data/theme-palette.json')).toEndWith('theme-palette.json');
     expect(resolveNuxtAliasPath('#server/utils/csrf-utils')).toEndWith('csrf-utils.ts');
     expect(resolveNuxtAliasPath('~/utils/csrf')).toEndWith('csrf.ts');
-    expect(resolveNuxtAliasPath('@/utils/csrf')).toEndWith('csrf.ts');
     expect(resolveNuxtAliasPath('node:path')).toBeNull();
+  });
+
+  test('assertHostGitVersion surfaces actionable diagnostics when git is missing or outdated', () => {
+    expect(() =>
+      assertHostGitVersion(() => {
+        throw Object.assign(new Error('Executable not found in $PATH: "git"'), { code: 'ENOENT' });
+      })
+    ).toThrow(/git >= 2\.40 on PATH.*Executable not found/);
+
+    expect(() =>
+      assertHostGitVersion(() => ({
+        exitCode: 0,
+        stdout: 'git version 2.39.4\n',
+        stderr: '',
+      }))
+    ).toThrow(/git >= 2\.40 on PATH.*2\.39\.4.*Upgrade Git/);
   });
 
   test('imports modules through #shared and ~/ aliases without per-file mock.module shims', async () => {

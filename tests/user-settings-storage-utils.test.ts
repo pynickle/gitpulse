@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,9 +15,15 @@ const originalFallbackRedisUrl = process.env.REDIS_URL;
 
 const createClient = mock(() => new FakeRedisClient());
 
+const realRedis = await import('redis');
 void mock.module('redis', () => ({
+  ...realRedis,
   createClient,
 }));
+
+afterAll(() => {
+  void mock.module('redis', () => realRedis);
+});
 
 const storageUtils = await import('../server/utils/user-settings-storage-utils');
 const REDIS_URL_ENV_KEY = 'NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL';
