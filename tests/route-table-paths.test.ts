@@ -1,12 +1,45 @@
 import { expect, test } from 'bun:test';
+import { readdirSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 
-import routeTablePaths from '../.nuxt/route-table-paths.mjs';
+import type { NuxtPage } from '@nuxt/schema';
+
 import { isDashboardRouteShapeAdmissible } from '../app/utils/navigationEntryRouting';
+import { collectPagePaths, withLocalePrefixes } from '../modules/route-table';
 import { DEFAULT_AUTH_RETURN_PATH } from '../shared/utils/auth-return-route';
 import { admitAuthReturnTo } from '../shared/utils/route-admission';
 import { createRouteMatcher } from '../shared/utils/route-matcher';
+import { patchEnv, patchGlobals } from './helpers/globals';
 import { normalizeQuery } from './helpers/normalize-query';
 
+const PAGES_DIR = resolve(import.meta.dir, '../app/pages');
+
+function scanNuxtPages(dir = PAGES_DIR): NuxtPage[] {
+  const pages: NuxtPage[] = [];
+  const walk = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const fullPath = join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.name.endsWith('.vue')) {
+        const rel = relative(PAGES_DIR, fullPath)
+          .replaceAll('\\', '/')
+          .replace(/\.vue$/, '');
+        const routePath =
+          rel === 'index'
+            ? '/'
+            : rel.endsWith('/index')
+              ? `/${rel.slice(0, -'/index'.length)}`
+              : `/${rel}`;
+        pages.push({ path: routePath, file: fullPath });
+      }
+    }
+  };
+  walk(dir);
+  return pages;
+}
+
+const routeTablePaths = withLocalePrefixes(collectPagePaths(scanNuxtPages()));
 const match = createRouteMatcher(routeTablePaths);
 
 function admit(returnTo: string) {
@@ -14,21 +47,14 @@ function admit(returnTo: string) {
 }
 
 test('staticRoutes leaves unknown paths unmatched and dashboard children for the shape check', async () => {
-  const originalDefineConfig = Object.getOwnPropertyDescriptor(globalThis, 'defineNuxtConfig');
-  const originalPersonalMode = process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED;
-  Object.assign(globalThis, { defineNuxtConfig: (config: unknown) => config });
-  process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED = 'true';
+  const restoreGlobals = patchGlobals({ defineNuxtConfig: (config: unknown) => config });
+  const restoreEnv = patchEnv({ NUXT_AUTH_PERSONAL_MODE_ENABLED: 'true' });
   try {
     const { default: config } = await import('../nuxt.config');
     expect(config.experimental?.staticRoutes).toBe(true);
   } finally {
-    if (originalDefineConfig) {
-      Object.defineProperty(globalThis, 'defineNuxtConfig', originalDefineConfig);
-    } else {
-      Reflect.deleteProperty(globalThis, 'defineNuxtConfig');
-    }
-    if (originalPersonalMode === undefined) delete process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED;
-    else process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED = originalPersonalMode;
+    restoreGlobals();
+    restoreEnv();
   }
 
   // A root catch-all would disable early404, so every path would load the app.
@@ -53,7 +79,7 @@ test('staticRoutes leaves unknown paths unmatched and dashboard children for the
   ).toBe(true);
 });
 
-test('the prepared page table admits localized session surfaces and rejects unknown paths', () => {
+test('the derived page table admits localized session surfaces and rejects unknown paths', () => {
   expect(routeTablePaths.length).toBeGreaterThan(0);
   expect(admit('/open?url=https%3A%2F%2Fgithub.com%2Fowner%2Frepo')).toBe(
     '/open?url=https%3A%2F%2Fgithub.com%2Fowner%2Frepo'

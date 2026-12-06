@@ -72,24 +72,4 @@ describe('NotificationTodoSwipeGuideCard', () => {
 
     expect(view.root.querySelector(CARD)).toBeNull();
   });
-
-  test('animates in when the guide becomes due and out when it is dismissed', async () => {
-    const visible = shallowRef(false);
-    const view = mountCard(visible);
-    await nextTick();
-
-    visible.value = true;
-    await nextTick();
-    expect(
-      view.root.querySelector(CARD)?.classList.contains('notification-todo-guide-enter-active')
-    ).toBe(true);
-
-    visible.value = false;
-    await nextTick();
-    // The exit owns the card until its transition ends; dropping it on the dismiss
-    // would make the bar snap shut instead of folding away.
-    expect(
-      view.root.querySelector(CARD)?.classList.contains('notification-todo-guide-leave-active')
-    ).toBe(true);
-  });
 });

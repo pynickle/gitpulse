@@ -1,33 +1,23 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
-
-void mock.module(
-  '#server/utils/github-graphql-utils',
-  () => import('../server/utils/github-graphql-utils')
-);
-void mock.module('#shared/utils/reactions', () => reactions);
-void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-
-const {
+import {
   applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
   applyPRStackChanges,
   fetchPRReviewMetadata,
   fetchPRTimelineSupplement,
-} = await import('../server/utils/github-pr-timeline-supplement-utils');
-const { normalizeIssueTimelineEvent, normalizePRTimelineEvent, omitSkippedTimelineEvents } =
-  await import('../server/utils/github-timeline-normalizers');
-const {
+} from '../server/utils/github-pr-timeline-supplement-utils';
+import {
+  normalizeIssueTimelineEvent,
+  normalizePRTimelineEvent,
+  omitSkippedTimelineEvents,
+} from '../server/utils/github-timeline-normalizers';
+import {
   assignCommitCheckRollups,
   enrichPRTimelineWithReviewData,
   normalizeTimelineStateItems,
   sortTimelineItems,
-} = await import('../server/utils/github-timeline-post-processing-utils');
+} from '../server/utils/github-timeline-post-processing-utils';
 
 const context = { owner: 'gitpulse', repo: 'gitpulse' };
 

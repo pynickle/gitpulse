@@ -1,10 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
-
-void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
-
-const {
+import {
   buildRepoIssuePrSearchQuery,
   inspectRepoIssuePrUserQuery,
   normalizeGitHubRepoIssuePrLaunchQuery,
@@ -12,7 +8,7 @@ const {
   normalizeRepoIssuePrState,
   stripRepoIssuePrSortQualifiers,
   stripRepoIssuePrStateQualifiers,
-} = await import('../app/utils/repoIssuePrSearchQuery');
+} from '../app/utils/repoIssuePrSearchQuery';
 
 describe('repo issue/PR list search query', () => {
   test('defaults to open items scoped to the repository', () => {

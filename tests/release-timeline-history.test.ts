@@ -1,8 +1,6 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
-import * as env from '../shared/utils/user-settings-storage-env';
-void mock.module('#shared/utils/user-settings-storage-env', () => env);
-const { createTimelineHistoryService } = await import('../server/utils/timeline-history-utils');
+import { createTimelineHistoryService } from '../server/utils/timeline-history-utils';
 import type { UserSettingsStorageAdapter } from '../server/utils/user-settings-storage-utils';
 import type { TimelineHistory } from '../shared/types/timeline-history';
 

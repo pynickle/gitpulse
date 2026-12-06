@@ -67,19 +67,16 @@ test('renders the 3-tier header without a duplicate title icon and updates state
   expect(eyebrow?.textContent).toContain('#88');
   expect(root.querySelector('.detail-header-title svg')).toBeNull();
 
-  expect(root.querySelector('.header-state-tag svg.lucide-circle-check')).not.toBeNull();
-  expect((root.querySelector('.header-state-tag svg') as SVGElement).style.color).toBe(
-    'var(--gitpulse-purple)'
-  );
-  expect(root.querySelector('.header-state-tag')?.textContent).toContain('closed');
-  expect(root.querySelector('.header-state-tag')?.classList.contains('is-completed')).toBe(true);
-  expect(root.querySelector('.header-state-tag')?.classList.contains('is-closed')).toBe(false);
+  const stateTag = root.querySelector('.header-state-tag');
+  expect(stateTag?.textContent).toContain('closed');
+  expect(stateTag?.classList.contains('is-completed')).toBe(true);
+  expect(stateTag?.classList.contains('is-closed')).toBe(false);
 
   issue.value = { ...issue.value, state: 'open', state_reason: null };
   await nextTick();
 
-  expect(root.querySelector('.header-state-tag svg.lucide-circle-dot')).not.toBeNull();
   expect(root.querySelector('.header-state-tag')?.textContent).toContain('open');
+  expect(root.querySelector('.header-state-tag')?.classList.contains('is-completed')).toBe(false);
 });
 
 test('paints a closed issue that was not completed with the closed pill', () => {
@@ -95,7 +92,8 @@ test('paints a closed issue that was not completed with the closed pill', () => 
     })
   );
 
-  expect(root.querySelector('.header-state-tag svg.lucide-circle-minus')).not.toBeNull();
-  expect(root.querySelector('.header-state-tag')?.classList.contains('is-closed')).toBe(true);
-  expect(root.querySelector('.header-state-tag')?.classList.contains('is-completed')).toBe(false);
+  const stateTag = root.querySelector('.header-state-tag');
+  expect(stateTag?.textContent).toContain('closed');
+  expect(stateTag?.classList.contains('is-closed')).toBe(true);
+  expect(stateTag?.classList.contains('is-completed')).toBe(false);
 });

@@ -6,7 +6,6 @@ import type {
   PullRequestCheckRollup,
 } from '../shared/types/pr-checks';
 import {
-  CHECK_OUTCOME_GROUP_ORDER,
   CHECK_ROLLUP_CONTEXT_LIMIT,
   readPullRequestCheckRollup,
   toPullRequestChecksView,
@@ -117,31 +116,21 @@ describe('Check Rollup presentation view', () => {
     ]);
   });
 
-  test('reads a neutral conclusion without breaking the green check', () => {
-    // 8 success + 1 neutral yields rollup state SUCCESS.
-    const nodes = [
-      ...Array.from({ length: 8 }, (_, index) => checkRun(`suite-${index}`, 'SUCCESS')),
-      checkRun('informational', 'NEUTRAL'),
-    ];
+  test('counts neutral and skipped jobs as passed next to successes without breaking green checks', () => {
+    const view = toPullRequestChecksView(
+      rollup('SUCCESS', [
+        checkRun('build', 'SUCCESS'),
+        checkRun('informational', 'NEUTRAL'),
+        checkRun('docs', 'SKIPPED'),
+      ])
+    );
 
-    const view = toPullRequestChecksView(rollup('SUCCESS', nodes));
-
-    expect(view.tone).toBe('success');
-    expect(view.passedCount).toBe(9);
-    expect(view.totalCount).toBe(9);
-  });
-
-  test('counts a skipped job as passed next to successes', () => {
-    // 99 success + 1 skipped yields SUCCESS.
-    const nodes = [
-      ...Array.from({ length: 99 }, (_, index) => checkRun(`job-${index}`, 'SUCCESS')),
-      checkRun('docs', 'SKIPPED'),
-    ];
-
-    const view = toPullRequestChecksView(rollup('SUCCESS', nodes));
-
-    expect(view.tone).toBe('success');
-    expect(view.passedCount).toBe(100);
+    expect(view).toMatchObject({
+      tone: 'success',
+      passedCount: 3,
+      failedCount: 0,
+      totalCount: 3,
+    });
   });
 
   test('reports danger when any check failed', () => {
@@ -161,14 +150,6 @@ describe('Check Rollup presentation view', () => {
       totalCount: 3,
     });
     expect(view.groups.map((group) => group.kind)).toEqual(['failure', 'success', 'skipped']);
-  });
-
-  test('counts neutral and skipped as passed but never as failures', () => {
-    const view = toPullRequestChecksView(
-      rollup('SUCCESS', [checkRun('info', 'NEUTRAL'), checkRun('docs', 'SKIPPED')])
-    );
-
-    expect(view).toMatchObject({ passedCount: 2, failedCount: 0, totalCount: 2 });
   });
 
   test('leaves the failed count null so a truncated rollup cannot under-report', () => {
@@ -280,14 +261,6 @@ describe('Check Rollup presentation view', () => {
   });
 
   test('orders groups failure, pending, success, neutral, skipped', () => {
-    expect(CHECK_OUTCOME_GROUP_ORDER).toEqual([
-      'failure',
-      'pending',
-      'success',
-      'neutral',
-      'skipped',
-    ]);
-
     const view = toPullRequestChecksView(
       rollup('FAILURE', [
         checkRun('skipped-job', 'SKIPPED'),
@@ -298,7 +271,13 @@ describe('Check Rollup presentation view', () => {
       ])
     );
 
-    expect(view.groups.map((group) => group.kind)).toEqual(CHECK_OUTCOME_GROUP_ORDER);
+    expect(view.groups.map((group) => group.kind)).toEqual([
+      'failure',
+      'pending',
+      'success',
+      'neutral',
+      'skipped',
+    ]);
     expect(view.groups.every((group) => group.checks.length > 0)).toBe(true);
   });
 

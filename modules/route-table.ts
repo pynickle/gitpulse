@@ -18,7 +18,7 @@ const localePrefixes = appLocales
  * The router then prefixes every non-default locale. Apply that same prefix
  * here so the server sees the routes the browser resolves.
  */
-function withLocalePrefixes(paths: readonly string[]): string[] {
+export function withLocalePrefixes(paths: readonly string[]): string[] {
   const localized = new Set(paths);
   for (const path of paths) {
     if (localePrefixes.some((code) => path === `/${code}` || path.startsWith(`/${code}/`))) {
@@ -29,7 +29,7 @@ function withLocalePrefixes(paths: readonly string[]): string[] {
   return [...localized].sort();
 }
 
-function collectPagePaths(pages: NuxtPage[]): string[] {
+export function collectPagePaths(pages: NuxtPage[]): string[] {
   const paths = new Set<string>();
 
   const visit = (page: NuxtPage, parent: string) => {

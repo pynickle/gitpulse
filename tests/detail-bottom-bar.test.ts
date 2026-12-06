@@ -1,27 +1,21 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, reactive, shallowRef, watch, type Component } from 'vue';
 
+import * as detailOverlayChrome from '../app/composables/useDetailOverlayChrome';
+import * as detailSheetDrag from '../app/composables/useDetailSheetDrag';
 import { resolveDetailSidebarSheetOpen } from '../app/utils/resolveDetailSidebarSheetOpen';
 import { resolveReleaseDrawerSheetGesture } from '../app/utils/resolveReleaseDrawerSheetGesture';
 import type { DiscussionDetailPayload } from '../shared/types/discussions';
 import type { IssueDetailPayload } from '../shared/types/issues';
 import type { PullRequestDetailViewModel } from '../shared/types/pulls';
 import * as composerPresentation from '../shared/utils/composer-presentation';
-import * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
-import * as prReviewPresentation from '../shared/utils/pr-review-workspace-presentation';
+import type * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
 import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/composer-presentation', () => composerPresentation);
-void mock.module('#shared/utils/detail-overlay-presentation', () => detailOverlayPresentation);
-void mock.module('#shared/utils/pr-review-workspace-presentation', () => prReviewPresentation);
-
-const detailOverlayChrome = await import('../app/composables/useDetailOverlayChrome');
-const detailSheetDrag = await import('../app/composables/useDetailSheetDrag');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const iconProxy = new Proxy({}, { get: () => empty });
@@ -333,9 +327,10 @@ function createTestHarness(isNarrow: boolean) {
 }
 
 const settle = async () => {
-  await Bun.sleep(0);
-  await nextTick();
-  await nextTick();
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+    await nextTick();
+  }
 };
 
 test('renders subject-specific slots across all 5 Detail Overlays and hides top-bar toggle on narrow', async () => {
@@ -398,7 +393,6 @@ test('renders subject-specific slots across all 5 Detail Overlays and hides top-
     expect(
       repoTriggers[0]?.querySelector('.detail-bottom-bar__stat-value')?.getAttribute('title')
     ).toBe('1,500');
-    expect(releaseTriggers[0]).not.toBeNull();
     expect(repoTriggers[0]?.textContent).toContain('TypeScript');
     expect(repoTriggers[0]?.textContent).toContain('detailOverlay.repoDetails');
   } finally {

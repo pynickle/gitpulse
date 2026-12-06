@@ -21,11 +21,7 @@ import fsDriver from 'unstorage/drivers/fs-lite';
 
 import * as authReturn from '../../shared/utils/auth-return-route';
 import * as searchText from '../../shared/utils/release-note-search-text';
-import * as env from '../../shared/utils/user-settings-storage-env';
 
-void mock.module('#shared/utils/auth-return-route', () => authReturn);
-void mock.module('#shared/utils/user-settings-storage-env', () => env);
-void mock.module('#shared/utils/release-note-search-text', () => searchText);
 // `deriveSecret` from `nuxt/server` reads `appSecret` through this module, which a
 // real build replaces with the configured runtime config. Defer to the `useRuntimeConfig`
 // this harness installs on `globalThis` so the sealed session and the handoff grant key

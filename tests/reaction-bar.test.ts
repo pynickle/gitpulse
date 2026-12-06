@@ -80,7 +80,16 @@ beforeEach(() => {
   fetchImpl = async () => ({ items: sampleItems });
 });
 
+const mountedViews: Array<{ unmount: () => void }> = [];
+const originalMount = dom.mount.bind(dom);
+dom.mount = ((component) => {
+  const mounted = originalMount(component);
+  mountedViews.push(mounted);
+  return mounted;
+}) as typeof dom.mount;
+
 afterEach(() => {
+  for (const mounted of mountedViews.splice(0).reverse()) mounted.unmount();
   dom.document.body.innerHTML = '';
 });
 

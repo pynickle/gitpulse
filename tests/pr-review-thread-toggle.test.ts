@@ -10,16 +10,15 @@ const icon = (name: string) =>
     setup: () => () => h('svg', { 'data-icon': name }),
   });
 
-const loadToggle = () =>
-  compileVue(
-    'app/components/dashboard/pr/PRReviewThreadToggle.vue',
-    {
-      '@lucide/vue': { CheckIcon: icon('check'), CircleIcon: icon('circle') },
-      '~/components/ui/LoadingIcon.vue': { default: icon('loader') },
-      'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
-    },
-    { useI18n: 'vue-i18n' }
-  );
+const Toggle = (await compileVue(
+  'app/components/dashboard/pr/PRReviewThreadToggle.vue',
+  {
+    '@lucide/vue': { CheckIcon: icon('check'), CircleIcon: icon('circle') },
+    '~/components/ui/LoadingIcon.vue': { default: icon('loader') },
+    'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
+  },
+  { useI18n: 'vue-i18n' }
+)) as Component;
 
 // The button's accessible name is its visible (not aria-hidden) state label.
 const exposedLabel = (root: Element) =>
@@ -35,7 +34,6 @@ const activeSpinner = (root: Element) =>
   null;
 
 const mountToggle = async (props: Record<string, unknown>) => {
-  const Toggle = (await loadToggle()) as Component;
   const dom = createVueDom();
   const toggles: number[] = [];
   const view = dom.mount(

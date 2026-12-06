@@ -1,15 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as markdownMentions from '../shared/utils/markdown-mentions';
+import useGitHubAutolinks from '../app/composables/useGitHubAutolinks';
 import {
   buildGitHubMentionUrl,
   findMarkdownMentionTrigger,
   isValidGitHubMentionLogin,
 } from '../shared/utils/markdown-mentions';
-
-void mock.module('#shared/utils/markdown-mentions', () => markdownMentions);
-
-const { default: useGitHubAutolinks } = await import('../app/composables/useGitHubAutolinks');
 
 describe('markdown mentions', () => {
   test('detects textarea mention triggers at GitHub-style boundaries', () => {

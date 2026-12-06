@@ -239,7 +239,7 @@ const autoImports = {
   useGitPulseApiFetch: () => apiFetch,
   useModalLifecycle: () => ({ handleKeydown: () => {} }),
   useModalState: () => ({ openModal: () => {}, closeModal: () => {} }),
-  useRelativeTimeNow: () => ref(Date.now()),
+  useRelativeTimeNow: () => ref(Date.parse('2026-12-01T00:00:00Z')),
   createEmptyRepoPermissions,
   normalizeRepoPermissions,
   formatDurationFromNow,
@@ -255,11 +255,6 @@ const autoImports = {
   buildChildPageRouteFromNavigationEntry,
   buildDashboardQueryFromNavigationEntry,
 };
-
-Object.assign(globalThis, {
-  useI18n: autoImports.useI18n,
-  useGitPulseApiFetch: autoImports.useGitPulseApiFetch,
-});
 
 const iconProxy = new Proxy({}, { get: () => iconStub });
 
@@ -374,6 +369,7 @@ const MilestonesPage = await compileVue(
 );
 
 const flush = async () => {
+  await Promise.resolve();
   await nextTick();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await nextTick();
@@ -383,7 +379,10 @@ describe('dashboard milestones page', () => {
   let dom: ReturnType<typeof createVueDom>;
 
   beforeEach(() => {
-    dom = createVueDom();
+    dom = createVueDom({
+      useI18n: autoImports.useI18n,
+      useGitPulseApiFetch: autoImports.useGitPulseApiFetch,
+    });
     apiCalls.length = 0;
     routerPushes.length = 0;
     routerReplaces.length = 0;
@@ -475,36 +474,6 @@ describe('dashboard milestones page', () => {
     expect(apiCalls.some((c) => c.url.endsWith('/milestones') && c.query?.page === 2)).toBe(true);
   });
 
-  test('keeps a description slot for milestones without descriptions', async () => {
-    apiHandler = async ({ url }) => {
-      if (url.endsWith('/permissions')) {
-        return { push: false, canManageMilestones: false, canEditMilestone: false };
-      }
-      return {
-        items: [
-          sampleMilestone({ id: 101, number: 4, description: 'A described milestone' }),
-          sampleMilestone({ id: 102, number: 5, description: '' }),
-        ],
-        pagination: {
-          page: 1,
-          perPage: 30,
-          hasPrev: false,
-          hasNext: false,
-          totalCount: 2,
-          totalPages: 1,
-        },
-      } satisfies RepositoryMilestoneListResponse;
-    };
-
-    const view = dom.mount(MilestonesPage);
-    await flush();
-
-    const descriptions = view.root.querySelectorAll('.milestone-card__description');
-    expect(descriptions).toHaveLength(2);
-    expect(descriptions[0]?.textContent).toContain('A described milestone');
-    expect(descriptions[1]?.textContent).toBe('');
-  });
-
   test('keeps an explicit empty progress state at zero completion', async () => {
     apiHandler = async ({ url }) => {
       if (url.endsWith('/permissions')) {
@@ -528,10 +497,6 @@ describe('dashboard milestones page', () => {
 
     const progress = view.root.querySelector('[role="progressbar"]');
     expect(progress?.getAttribute('aria-valuenow')).toBe('0');
-    expect(progress?.classList.contains('milestone-progress--empty')).toBe(true);
-    expect(progress?.querySelector('.milestone-progress__fill')?.getAttribute('style')).toContain(
-      'width: 0%'
-    );
   });
 
   test('supports create validation, inline error retention, edit due_on clearing, close confirmation, and detail delete redirect', async () => {

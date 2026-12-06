@@ -1,25 +1,19 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
+import * as detailOverlayChrome from '../app/composables/useDetailOverlayChrome';
+import * as detailSheetDrag from '../app/composables/useDetailSheetDrag';
 import { createFocusTrapController } from '../app/utils/createFocusTrapController';
 import { filterDetailPeoplePickerCandidates } from '../app/utils/filterDetailPeoplePickerCandidates';
 import { resolveDetailSidebarSheetOpen } from '../app/utils/resolveDetailSidebarSheetOpen';
 import { resolveReleaseDrawerSheetGesture } from '../app/utils/resolveReleaseDrawerSheetGesture';
 import type { PullRequestDetailViewModel } from '../shared/types/pulls';
-import * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
-import * as prReviewPresentation from '../shared/utils/pr-review-workspace-presentation';
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
 import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/detail-overlay-presentation', () => detailOverlayPresentation);
-void mock.module('#shared/utils/pr-review-workspace-presentation', () => prReviewPresentation);
-
-const detailOverlayChrome = await import('../app/composables/useDetailOverlayChrome');
-const detailSheetDrag = await import('../app/composables/useDetailSheetDrag');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const iconProxy = new Proxy({}, { get: () => empty });

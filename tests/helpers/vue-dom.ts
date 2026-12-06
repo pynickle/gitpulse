@@ -19,6 +19,9 @@ export function createVueDom(extraGlobals: Record<string, unknown> = {}) {
     window,
     document,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    SVGElement: window.SVGElement,
+    SVGSVGElement: window.SVGSVGElement,
     Element: window.Element,
     // Vue's v-model update hook instanceof-checks these against the element's root
     // node, so a test that writes a bound field programmatically needs them present.

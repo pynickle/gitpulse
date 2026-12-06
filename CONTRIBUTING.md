@@ -82,8 +82,10 @@ Run the core quality checks from the repository root:
 bun run fmt:check
 bun run lint
 bunx nuxi typecheck
-bun test --parallel
+bun test --parallel tests
 ```
+
+The root test suite requires `git >= 2.40` on `PATH` for the real-Git Stack Rebase integration tests and needs neither `.nuxt/` build artifacts nor Python.
 
 If you changed the browser extension, also run:
 
@@ -103,7 +105,6 @@ hook locally, run the same checks manually before pushing.
 
 The native client is an independent package in `flutter/`. Use its pinned stable
 Flutter SDK and committed lockfile; run Flutter formatting, analysis and tests
-from that directory in addition to the root checks. Its HTTP contract tests need
-Bun and the root dependencies. See [Flutter distribution and acceptance](docs/flutter-release.md)
+from that directory in addition to the root checks. Its HTTP contract tests need Bun and the root dependencies; its Python packaging tests run from `flutter/` via `python3 -m unittest discover -s tool -t tool -v`. See [Flutter distribution and acceptance](docs/flutter-release.md)
 for the commands, platform prerequisites, release signing and Android owner
 acceptance. Flutter CI runs separately from the existing web/extension jobs.

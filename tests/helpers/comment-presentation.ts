@@ -1,5 +1,3 @@
-import { mock } from 'bun:test';
-
 import * as comarkVue from '@comark/vue';
 import * as icons from '@lucide/vue';
 import * as comark from 'comark';
@@ -8,21 +6,14 @@ import security from 'comark/plugins/security';
 import * as Vue from 'vue';
 
 import * as deferredElementLoad from '../../app/components/ui/deferredElementLoad';
+import * as autolinks from '../../app/composables/useGitHubAutolinks';
+import * as settings from '../../app/composables/useUserSettings';
 import * as markdownContext from '../../app/utils/markdownRepoPathUtils';
 import * as avatarUrl from '../../shared/utils/github-avatar-url';
 import * as colorModeMedia from '../../shared/utils/markdown-color-mode-source-media';
 import * as mermaidPreviewHeight from '../../shared/utils/mermaid-preview-height';
 import { compileVue } from './compile-vue';
 import { githubProfileLinkModules } from './github-profile-link';
-
-void mock.module('#shared/utils/user-settings', () => import('../../shared/utils/user-settings'));
-void mock.module('#shared/utils/bundled-fonts', () => import('../../shared/utils/bundled-fonts'));
-void mock.module(
-  '#shared/utils/markdown-mentions',
-  () => import('../../shared/utils/markdown-mentions')
-);
-const settings = await import('../../app/composables/useUserSettings');
-const autolinks = await import('../../app/composables/useGitHubAutolinks');
 
 // Load production presentation too: the moderation tests observe the real Markdown
 // document and avatar, rather than replacing comment content with a test component.

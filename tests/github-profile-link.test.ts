@@ -1,16 +1,13 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import * as icons from '@lucide/vue';
 import { defineComponent, h, nextTick, provide, shallowRef } from 'vue';
 import { createMemoryHistory, createRouter, routeLocationKey, routerKey } from 'vue-router';
 
-import * as dashboardUrlTarget from '../app/utils/dashboardUrlTarget';
+import { useGitHubLinkRouting } from '../app/composables/useGitHubLinkRouting';
 import { compileVue } from './helpers/compile-vue';
 import { compileGitHubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('~/utils/dashboardUrlTarget', () => dashboardUrlTarget);
-const { useGitHubLinkRouting } = await import('../app/composables/useGitHubLinkRouting');
 const profileLinkModules = await compileGitHubProfileLinkModules(useGitHubLinkRouting);
 const ProfileLink = profileLinkModules['~/components/ui/GitHubProfileLink.vue'].default;
 const SearchItem = await compileVue(

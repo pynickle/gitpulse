@@ -209,6 +209,8 @@ const NOTIFICATIONS_CONTENT = 'dashboard.settings.notificationReadSection';
 const NAVIGATION_CONTENT = 'dashboard.settings.linkTargetSection';
 
 let dom: ReturnType<typeof createVueDom>;
+let pendingFrames = new Map<number, FrameRequestCallback>();
+let nextFrameId = 1;
 
 const mountPage = async () => {
   const { root } = dom.mount(defineComponent({ setup: () => () => h(SettingsPage) }));
@@ -222,12 +224,12 @@ const clickCategory = async (root: ParentNode, index: number) => {
   await nextTick();
 };
 
-// The staged swap resolves over animation frames. Wait for the outcome instead of guessing
-// a delay: the assertions that follow are what actually check the result.
-const waitUntil = async (predicate: () => boolean) => {
-  const deadline = Date.now() + 2000;
-  while (!predicate() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
+const flushTransition = async () => {
+  for (let pass = 0; pass < 8 && pendingFrames.size > 0; pass += 1) {
+    const callbacks = [...pendingFrames.values()];
+    pendingFrames.clear();
+    for (const callback of callbacks) callback(pass * 16);
+    await nextTick();
   }
 };
 
@@ -246,10 +248,22 @@ beforeEach(() => {
   settingsState.value = createSettingsState();
   loadingState.value = false;
   errorState.value = '';
-  dom = createVueDom();
+  pendingFrames = new Map();
+  nextFrameId = 1;
+  dom = createVueDom({
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      const id = nextFrameId++;
+      pendingFrames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id: number) => {
+      pendingFrames.delete(id);
+    },
+  });
 });
 
 afterEach(async () => {
+  pendingFrames.clear();
   await dom.cleanup();
 });
 
@@ -272,8 +286,9 @@ describe('settings category switch', () => {
     expect(panelText(root)).not.toContain(NOTIFICATIONS_CONTENT);
     expect(root.querySelectorAll('.settings__content')).toHaveLength(1);
 
-    await waitUntil(() => panelText(root).includes(NOTIFICATIONS_CONTENT));
+    await flushTransition();
 
+    expect(panelText(root)).toContain(NOTIFICATIONS_CONTENT);
     expect(panelText(root)).not.toContain(APPEARANCE_CONTENT);
     expect(root.querySelectorAll('.settings__content')).toHaveLength(1);
   });
@@ -286,7 +301,7 @@ describe('settings category switch', () => {
     // The panel still on screen keeps its reading position while it fades away.
     expect(scrollTops).toEqual([]);
 
-    await waitUntil(() => scrollTops.length > 0);
+    await flushTransition();
 
     expect(scrollTops).toEqual([0]);
   });
@@ -295,12 +310,13 @@ describe('settings category switch', () => {
     const root = await mountPage();
 
     await clickCategory(root, 2);
-    await waitUntil(() => panelText(root).includes(NAVIGATION_CONTENT));
+    await flushTransition();
     expect(panelText(root)).toContain(NAVIGATION_CONTENT);
 
     await clickCategory(root, 0);
-    await waitUntil(() => panelText(root).includes(APPEARANCE_CONTENT));
+    await flushTransition();
 
+    expect(panelText(root)).toContain(APPEARANCE_CONTENT);
     expect(panelText(root)).not.toContain(NAVIGATION_CONTENT);
   });
 
@@ -308,7 +324,7 @@ describe('settings category switch', () => {
     const root = await mountPage();
 
     await clickCategory(root, 2);
-    await waitUntil(() => panelText(root).includes(NAVIGATION_CONTENT));
+    await flushTransition();
 
     expect(currentRows(root)).toEqual([
       expect.stringContaining('dashboard.settings.navigationTitle'),
@@ -337,77 +353,51 @@ describe('settings category switch', () => {
     expect(fontUpdates).toEqual([{ appFont: 'system', appSystemFont: 'JetBrains Mono' }]);
   });
 
-  test('saves the release asset count visibility choice', async () => {
-    const root = await mountPage();
-    const input = root.querySelector<HTMLInputElement>(
-      'input[aria-label="dashboard.settings.releaseTimelineShowAssetsCountLabel"]'
-    );
-    expect(input?.checked).toBe(false);
-    if (!input) {
-      throw new Error('missing release asset count toggle');
+  test.each([
+    {
+      label: 'dashboard.settings.releaseTimelineShowAssetsCountLabel',
+      categoryIndex: null,
+      initial: false,
+      next: true,
+      readUpdates: () => releaseTimelineUpdates,
+      expected: [{ showAssetsCount: true }],
+    },
+    {
+      label: 'dashboard.settings.previewSingleLinkedPullRequestLabel',
+      categoryIndex: 2,
+      initial: true,
+      next: false,
+      readUpdates: () => navigationUpdates,
+      expected: [{ previewSingleLinkedPullRequest: false }],
+    },
+    {
+      label: 'dashboard.settings.hideUnrequestedCopilotLabel',
+      categoryIndex: 2,
+      initial: true,
+      next: false,
+      readUpdates: () => navigationUpdates,
+      expected: [{ hideUnrequestedCopilot: false }],
+    },
+  ])(
+    'toggling $label persists the updated preference',
+    async ({ label, categoryIndex, initial, next, readUpdates, expected }) => {
+      const root = await mountPage();
+      if (categoryIndex !== null) {
+        await clickCategory(root, categoryIndex);
+        await flushTransition();
+      }
+
+      const input = root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+      expect(input?.checked).toBe(initial);
+      if (!input) {
+        throw new Error(`missing toggle ${label}`);
+      }
+
+      input.checked = next;
+      input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      await nextTick();
+
+      expect(readUpdates()).toEqual(expected);
     }
-
-    input.checked = true;
-    const previousInputElement = globalThis.HTMLInputElement;
-    globalThis.HTMLInputElement = dom.window.HTMLInputElement;
-    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-    globalThis.HTMLInputElement = previousInputElement;
-    await nextTick();
-
-    expect(releaseTimelineUpdates).toEqual([{ showAssetsCount: true }]);
-  });
-
-  test('shows the single linked pull request list until the reader turns it off', async () => {
-    const root = await mountPage();
-
-    await clickCategory(root, 2);
-    await waitUntil(() =>
-      panelText(root).includes('dashboard.settings.previewSingleLinkedPullRequestLabel')
-    );
-
-    const input = root.querySelector<HTMLInputElement>(
-      'input[aria-label="dashboard.settings.previewSingleLinkedPullRequestLabel"]'
-    );
-    expect(input?.checked).toBe(true);
-    if (!input) {
-      throw new Error('missing single linked pull request preview toggle');
-    }
-
-    input.checked = false;
-    // The handler's `instanceof HTMLInputElement` reads this realm, not happy-dom's.
-    const previousInputElement = globalThis.HTMLInputElement;
-    globalThis.HTMLInputElement = dom.window.HTMLInputElement;
-    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-    globalThis.HTMLInputElement = previousInputElement;
-    await nextTick();
-
-    expect(navigationUpdates).toEqual([{ previewSingleLinkedPullRequest: false }]);
-  });
-
-  test('hides an unrequested Copilot review until the reader turns it off', async () => {
-    navigationUpdates.length = 0;
-    const root = await mountPage();
-
-    await clickCategory(root, 2);
-    await waitUntil(() =>
-      panelText(root).includes('dashboard.settings.hideUnrequestedCopilotLabel')
-    );
-
-    const input = root.querySelector<HTMLInputElement>(
-      'input[aria-label="dashboard.settings.hideUnrequestedCopilotLabel"]'
-    );
-    expect(input?.checked).toBe(true);
-    if (!input) {
-      throw new Error('missing unrequested Copilot hiding toggle');
-    }
-
-    input.checked = false;
-    const previousInputElement = globalThis.HTMLInputElement;
-    globalThis.HTMLInputElement = dom.window.HTMLInputElement;
-    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-    globalThis.HTMLInputElement = previousInputElement;
-    await nextTick();
-
-    expect(navigationUpdates).toEqual([{ hideUnrequestedCopilot: false }]);
-  });
+  );
 });

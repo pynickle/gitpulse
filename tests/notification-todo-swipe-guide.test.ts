@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
@@ -6,12 +6,15 @@ import { createVueDom } from './helpers/vue-dom';
 
 // The composable asks the reader's motion preference at module scope; the test's DOM has
 // no matchMedia, so stand in a static ref instead of importing the real query module.
+const realMediaQuery = await import('../app/composables/useMediaQuery');
 void mock.module('~/composables/useMediaQuery', () => ({
+  ...realMediaQuery,
   usePrefersReducedMotion: () => shallowRef(false),
 }));
 
-const swipeGuideUtils = await import('../app/utils/resolveNotificationTodoSwipeGuide');
-void mock.module('~/utils/resolveNotificationTodoSwipeGuide', () => swipeGuideUtils);
+afterAll(() => {
+  void mock.module('~/composables/useMediaQuery', () => realMediaQuery);
+});
 
 const { useNotificationTodoSwipeGuide } =
   await import('../app/composables/useNotificationTodoSwipeGuide');

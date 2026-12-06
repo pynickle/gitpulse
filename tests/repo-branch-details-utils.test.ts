@@ -7,20 +7,41 @@ import {
 } from '../server/utils/repo-branch-details-utils';
 
 describe('mapWithConcurrency', () => {
-  test('preserves input order under concurrent workers', async () => {
+  test('preserves input order under concurrent workers even when later items finish first', async () => {
     const items = [1, 2, 3, 4, 5];
     const seenActive = { max: 0, current: 0 };
+    const gates = new Map<number, () => void>();
 
-    const results = await mapWithConcurrency(items, 2, async (item) => {
+    const runPromise = mapWithConcurrency(items, 2, async (item) => {
       seenActive.current += 1;
       seenActive.max = Math.max(seenActive.max, seenActive.current);
-      await Bun.sleep(5);
+      await new Promise<void>((resolve) => {
+        gates.set(item, resolve);
+      });
       seenActive.current -= 1;
       return item * 10;
     });
 
+    const release = async (item: number) => {
+      await Promise.resolve();
+      const unlock = gates.get(item);
+      if (!unlock) throw new Error(`Expected worker for item ${item} to be active`);
+      gates.delete(item);
+      unlock();
+      await Promise.resolve();
+    };
+
+    // Only items 1 and 2 can start initially; resolve 2 before 1 to prove order preservation.
+    expect([...gates.keys()].sort((a, b) => a - b)).toEqual([1, 2]);
+    await release(2);
+    await release(3);
+    await release(1);
+    await release(5);
+    await release(4);
+
+    const results = await runPromise;
     expect(results).toEqual([10, 20, 30, 40, 50]);
-    expect(seenActive.max).toBeLessThanOrEqual(2);
+    expect(seenActive.max).toBe(2);
   });
 
   test('returns an empty array for empty input', async () => {

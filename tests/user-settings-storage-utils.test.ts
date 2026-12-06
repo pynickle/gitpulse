@@ -7,9 +7,6 @@ import { createStorage } from 'unstorage';
 import fsLiteDriver from 'unstorage/drivers/fs-lite';
 
 import { createDefaultUserSettings } from '../shared/utils/user-settings';
-import * as userSettingsStorageEnv from '../shared/utils/user-settings-storage-env';
-
-void mock.module('#shared/utils/user-settings-storage-env', () => userSettingsStorageEnv);
 
 const originalDriver = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER;
 const originalBase = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE;
@@ -235,10 +232,6 @@ test('an expired remote lock cannot commit stale data over a newer update', asyn
 });
 
 test('late repository renames update current follows without resurrecting removed repositories', async () => {
-  const sharedSettings = await import('../shared/utils/user-settings');
-  const sharedFollows = await import('../shared/utils/release-follows');
-  void mock.module('#shared/utils/user-settings', () => sharedSettings);
-  void mock.module('#shared/utils/release-follows', () => sharedFollows);
   const { createUserSettingsService } = await import('../server/utils/user-settings-utils');
   const redis = new FakeRedisClient();
   const service = createUserSettingsService(

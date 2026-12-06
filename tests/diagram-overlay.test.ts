@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
 
-import { Window } from 'happy-dom';
 import { defineComponent, h, nextTick } from 'vue';
 
 import { compileVue } from './helpers/compile-vue';
@@ -47,20 +46,11 @@ afterEach(async () => {
   await dom?.cleanup();
 });
 
-async function createOverlayDom() {
-  // `instanceof SVGSVGElement` in the component needs the global; the helper captures its
-  // globals before it builds its window, so borrow the real constructor from a probe window.
-  const probe = new Window();
-  const { SVGSVGElement } = probe;
-  await probe.happyDOM.close();
-  return createVueDom({ SVGSVGElement });
-}
-
 async function mountOverlay(
   onClose: () => void = () => {},
   svg = '<svg viewBox="0 0 120 60"><g /></svg>'
 ) {
-  dom = await createOverlayDom();
+  dom = createVueDom();
   renderedSvg = svg;
   const view = dom.mount(
     defineComponent({

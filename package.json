@@ -13,7 +13,7 @@
     "extension:typecheck": "bun run --cwd extension typecheck",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "test": "bun test --parallel",
+    "test": "bun test --parallel tests",
     "postinstall": "nuxt prepare",
     "prepare": "prek install",
     "lint": "bunx oxlint ./ --type-aware",

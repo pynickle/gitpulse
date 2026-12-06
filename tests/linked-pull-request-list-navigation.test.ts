@@ -1,13 +1,12 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 
 import { shallowRef } from 'vue';
 
 import type { LinkedPullRequestCountClickPayload } from '#shared/types/linked-pull-requests';
 import type { UserNavigationSettings } from '#shared/types/user-settings';
 
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-
-void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+import { useLinkedPullRequestListNavigation } from '../app/composables/useLinkedPullRequestListNavigation';
+import { patchGlobals } from './helpers/globals';
 
 const settings = shallowRef({
   navigation: {
@@ -17,12 +16,13 @@ const settings = shallowRef({
   } satisfies UserNavigationSettings,
 });
 
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
   useUserSettings: () => ({ settings }),
 });
 
-const { useLinkedPullRequestListNavigation } =
-  await import('../app/composables/useLinkedPullRequestListNavigation');
+afterAll(() => {
+  restoreGlobals();
+});
 
 const issue = { owner: 'acme', repo: 'widgets', number: 4 };
 const pullRequest = { owner: 'acme', repo: 'widgets', number: 12 };

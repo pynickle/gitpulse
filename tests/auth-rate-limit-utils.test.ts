@@ -4,12 +4,6 @@ import { Socket } from 'node:net';
 
 import { createEvent, type H3Event } from 'h3';
 
-import * as envBoolean from '../shared/utils/env-boolean';
-import * as storageEnv from '../shared/utils/user-settings-storage-env';
-
-void mock.module('#shared/utils/env-boolean', () => envBoolean);
-void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
-
 type FakeRemoteEvalCall = {
   script: string;
   keys: string[];

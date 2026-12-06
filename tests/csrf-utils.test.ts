@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
+import { useGitPulseApiFetch } from '../app/composables/useGitPulseApiFetch';
 import {
   CSRF_HEADER_NAME,
   isSameOriginApiUrl,
@@ -7,9 +8,7 @@ import {
   SAFE_METHODS,
   withCsrfHeader,
 } from '../app/utils/csrf';
-import * as csrfUtils from '../app/utils/csrf';
-
-void mock.module('~/utils/csrf', () => csrfUtils);
+import { patchGlobals } from './helpers/globals';
 
 type CapturedFetch = {
   request: unknown;
@@ -19,25 +18,18 @@ type CapturedFetch = {
 const captured: CapturedFetch[] = [];
 let csrfCookie: string | null = 'token-a';
 
-(
-  globalThis as unknown as {
-    useRequestFetch: () => (
-      request: unknown,
-      options?: { headers?: Record<string, string> }
-    ) => Promise<unknown>;
-    useCookie: () => { value: string | null };
-  }
-).useRequestFetch = () => async (request, options) => {
-  captured.push({ request, headers: options?.headers });
-  return {};
-};
-(
-  globalThis as unknown as {
-    useCookie: () => { value: string | null };
-  }
-).useCookie = () => ({ value: csrfCookie });
+const restoreGlobals = patchGlobals({
+  useRequestFetch:
+    () => async (request: unknown, options?: { headers?: Record<string, string> }) => {
+      captured.push({ request, headers: options?.headers });
+      return {};
+    },
+  useCookie: () => ({ value: csrfCookie }),
+});
 
-const { useGitPulseApiFetch } = await import('../app/composables/useGitPulseApiFetch');
+afterAll(() => {
+  restoreGlobals();
+});
 
 const originalLocation = globalThis.location;
 

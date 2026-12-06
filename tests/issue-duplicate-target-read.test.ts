@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -9,12 +9,7 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, {
-  createError,
-  getQuery,
-  definePrivateApiCoalescedEventHandler: defineEventHandler,
-  parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
-});
+import { patchGlobals } from './helpers/globals';
 
 let restResponses: Record<string, unknown> = {};
 const graphqlCalls: Array<{ query: string; variables: Record<string, unknown> }> = [];
@@ -30,7 +25,17 @@ const github = {
     return graphqlResponse(query);
   },
 };
+
+const restoreGlobals = patchGlobals({
+  createError,
+  getQuery,
+  definePrivateApiCoalescedEventHandler: defineEventHandler,
+  parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
+  getGitHubClient: async () => github,
+});
+
 const auth = await import('../server/utils/github-auth-utils');
+const reactionUtils = await import('../server/utils/github-reaction-utils');
 const githubAdapter = {
   ...auth,
   getGitHubSessionContext: async () => ({
@@ -39,50 +44,17 @@ const githubAdapter = {
     userLogin: 'octocat',
   }),
 };
-Object.assign(globalThis, { getGitHubClient: async () => github });
 void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
 void mock.module('#server/utils/github-reaction-utils', () => ({
+  ...reactionUtils,
   fetchIssueReactionSummary: async () => ({ items: [] }),
 }));
-void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-void mock.module(
-  '#server/utils/github-graphql-utils',
-  () => import('../server/utils/github-graphql-utils')
-);
-void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-void mock.module(
-  '#server/utils/comment-moderation-utils',
-  () => import('../server/utils/comment-moderation-utils')
-);
-void mock.module(
-  '#server/utils/github-pagination',
-  () => import('../server/utils/github-pagination')
-);
-void mock.module(
-  '#server/utils/github-timeline-normalizers',
-  () => import('../server/utils/github-timeline-normalizers')
-);
-void mock.module(
-  '#server/utils/github-timeline-post-processing-utils',
-  () => import('../server/utils/github-timeline-post-processing-utils')
-);
-void mock.module(
-  '#server/utils/github-timeline-response-utils',
-  () => import('../server/utils/github-timeline-response-utils')
-);
-void mock.module(
-  '#server/utils/issue-duplicate-target-utils',
-  () => import('../server/utils/issue-duplicate-target-utils')
-);
-void mock.module('#shared/utils/sub-issues', () => import('../shared/utils/sub-issues'));
-void mock.module(
-  '#server/utils/sub-issue-graphql-utils',
-  () => import('../server/utils/sub-issue-graphql-utils')
-);
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('#server/utils/github-reaction-utils', () => reactionUtils);
+  restoreGlobals();
+});
 
 const detail = (await import('../server/api/issues/[owner]/[repo]/[issue_number].get')).default;
 const timeline = (await import('../server/api/issues/[owner]/[repo]/[issue_number]/timeline.get'))

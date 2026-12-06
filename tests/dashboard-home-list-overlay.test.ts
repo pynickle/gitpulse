@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
   defineComponent,
@@ -11,6 +11,9 @@ import {
   type Component,
 } from 'vue';
 
+import * as dashboardFilters from '../app/composables/useDashboardFilters';
+import { useDashboardHomeController } from '../app/composables/useDashboardHomeController';
+import * as dashboardTabs from '../app/composables/useDashboardTabs';
 import type { DashboardTab } from '../app/composables/useDashboardTabs';
 import type {
   DashboardListEntity,
@@ -28,19 +31,11 @@ import type { IssueDetailPayload } from '../shared/types/issues';
 import type { DashboardNotification } from '../shared/types/notifications';
 import type { PullRequestDetailViewModel } from '../shared/types/pulls';
 import type { NotificationTodoItem } from '../shared/types/user-settings';
-import * as githubSearchQuery from '../shared/utils/github-search-query';
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
 import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
-
-const dashboardFilters = await import('../app/composables/useDashboardFilters');
-const dashboardTabs = await import('../app/composables/useDashboardTabs');
-const { useDashboardHomeController } =
-  await import('../app/composables/useDashboardHomeController');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const iconProxy = new Proxy({}, { get: () => empty });

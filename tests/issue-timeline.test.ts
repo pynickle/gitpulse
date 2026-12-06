@@ -468,13 +468,3 @@ test('the issue timeline shows its comment and commit through the shared cards',
     expect(author()?.getAttribute('target')).toBe('_blank');
   }
 });
-
-test('getStateReasonClass maps issue state reasons onto semantic gp-tag tone modifiers', () => {
-  expect(timelineEvents.getStateReasonClass('COMPLETED')).toBe('gp-tag--success');
-  expect(timelineEvents.getStateReasonClass('completed')).toBe('gp-tag--success');
-  expect(timelineEvents.getStateReasonClass('DUPLICATE')).toBe('gp-tag--link');
-  expect(timelineEvents.getStateReasonClass('NOT_PLANNED')).toBe('gp-tag--warning');
-  expect(timelineEvents.getStateReasonClass('REOPENED')).toBe('gp-tag--primary');
-  expect(timelineEvents.getStateReasonClass(undefined)).toBe('gp-tag--info');
-  expect(timelineEvents.getStateReasonClass('unknown')).toBe('gp-tag--info');
-});

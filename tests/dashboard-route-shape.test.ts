@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import type { DashboardNavigationEntry } from '../app/utils/dashboardNavigationEntry';
 import {
@@ -6,6 +6,7 @@ import {
   resolveNavigationEntryRoute,
   type NavigationRouteLocation,
 } from '../app/utils/navigationEntryRouting';
+import { patchGlobals } from './helpers/globals';
 import { normalizeQuery } from './helpers/normalize-query';
 
 const isAdmissible = (path: string, query: Record<string, unknown> = {}) =>
@@ -141,9 +142,11 @@ describe('every route the app builds for a child page is admissible', () => {
 describe('the route middleware sends a shape-less dashboard URL to the dashboard root', () => {
   const navigateTo = mock(() => undefined);
   const localePath = mock((path: string) => (path === '/dashboard' ? '/zh-cn/dashboard' : path));
+  let restoreGlobals: (() => void) | undefined;
 
   const loadMiddleware = async () => {
-    Object.assign(globalThis, {
+    restoreGlobals?.();
+    restoreGlobals = patchGlobals({
       defineNuxtRouteMiddleware: (middleware: unknown) => middleware,
       navigateTo,
       useLocalePath: () => localePath,
@@ -157,6 +160,10 @@ describe('the route middleware sends a shape-less dashboard URL to the dashboard
       matched: unknown[];
     }) => unknown;
   };
+
+  afterAll(() => {
+    restoreGlobals?.();
+  });
 
   const toRoute = (path: string, query: Record<string, string> = {}, matched = [{}]) => ({
     path,

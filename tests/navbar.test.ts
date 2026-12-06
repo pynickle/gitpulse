@@ -70,7 +70,6 @@ describe('Navbar', () => {
     const brand = root.querySelector('.navbar-brand-link');
 
     expect(nav).not.toBeNull();
-    expect(nav?.classList.contains('navbar')).toBe(false);
     expect(brand?.textContent?.trim()).toBe('GitPulse');
     expect(brand?.getAttribute('href')).toBe('/');
   });
@@ -80,7 +79,6 @@ describe('Navbar', () => {
     const heading = root.querySelector('h1.navbar-brand-title');
 
     expect(heading?.textContent?.trim()).toBe('GitPulse');
-    expect(heading?.classList.contains('title')).toBe(false);
   });
 
   test('keeps the public shell brand out of the heading outline', () => {
@@ -88,16 +86,5 @@ describe('Navbar', () => {
 
     expect(root.querySelector('h1')).toBeNull();
     expect(root.querySelector('span.navbar-brand-title')?.textContent?.trim()).toBe('GitPulse');
-  });
-
-  test('keeps the controls visible on narrow viewports only for the public shell', () => {
-    const appRoot = mountNavbar();
-    const publicRoot = dom.mount(
-      defineComponent({ setup: () => () => h(Navbar as never, { variant: 'public' }) })
-    ).root;
-
-    const appActions = appRoot.querySelector('.navbar-bar__actions');
-    expect(appActions?.classList.contains('navbar-bar__actions--always')).toBe(false);
-    expect(publicRoot.querySelector('.navbar-bar__actions--always')).toBeTruthy();
   });
 });

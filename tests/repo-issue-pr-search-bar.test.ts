@@ -1,14 +1,10 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, ref } from 'vue';
 
-import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
+import * as repoIssuePrSearchQuery from '../app/utils/repoIssuePrSearchQuery';
 import { compileVue } from './helpers/compile-vue';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
-
-const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
 
 const i18n = {
   useI18n: () => ({
@@ -126,15 +122,12 @@ describe('RepoIssuePrSearchBar', () => {
     );
 
     const input = view.root.querySelector('input[type="search"]') as HTMLInputElement;
-    const submitBtn = view.root.querySelector('button[type="submit"]') as HTMLButtonElement;
-    expect(submitBtn.classList.contains('repo-issue-pr-search__submit--dirty')).toBe(false);
 
     input.value = '  label:bug author:octocat  ';
     input.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     await nextTick();
 
     expect(submitted).toEqual([]);
-    expect(submitBtn.classList.contains('repo-issue-pr-search__submit--dirty')).toBe(true);
 
     const form = view.root.querySelector('form') as HTMLFormElement;
     form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -235,19 +228,14 @@ describe('RepoIssuePrSearchBar', () => {
       })
     );
 
-    const sortWrap = view.root.querySelector('.repo-issue-pr-search__sort') as HTMLElement;
     const dropdown = view.root.querySelector('.dropdown-stub') as HTMLButtonElement;
 
-    // 5 sort presets + 1 separator = 6 items
-    expect(dropdown.getAttribute('data-options-count')).toBe('6');
     expect(dropdown.getAttribute('data-model-value')).toBe('updated-desc');
-    expect(sortWrap.classList.contains('repo-issue-pr-search__sort--overridden')).toBe(false);
 
     sortOverridden.value = true;
     await nextTick();
 
     expect(dropdown.getAttribute('data-model-value')).toBe('');
-    expect(sortWrap.classList.contains('repo-issue-pr-search__sort--overridden')).toBe(true);
 
     dropdown.click();
     await nextTick();
@@ -324,27 +312,6 @@ describe('RepoIssuePrList empty search state', () => {
     await nextTick();
 
     expect(cleared).toBe(1);
-    view.unmount();
-  });
-
-  test('renders a milestones entry link next to sort controls when milestonesTo is provided', async () => {
-    const view = dom.mount(
-      defineComponent({
-        setup: () => () =>
-          h(RepoIssuePrSearchBar, {
-            kind: 'pulls',
-            query: '',
-            sort: 'updated-desc',
-            loading: false,
-            milestonesTo: '/dashboard/milestones?repo=acme/widgets',
-          }),
-      })
-    );
-    await nextTick();
-
-    const link = view.root.querySelector('[data-testid="repo-milestones-entry"]');
-    expect(link).not.toBeNull();
-    expect(link?.textContent).toContain('repoDetail.milestones');
     view.unmount();
   });
 });

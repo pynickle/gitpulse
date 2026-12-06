@@ -20,18 +20,19 @@ function resolveModules(modules: Record<string, unknown>) {
   });
 }
 
-// Compile the real SFC (including its template) for the mounted host. Imports are
-// supplied explicitly so tests can isolate child presentation and external data.
-//
-// `autoImports` stands in for what Nuxt's unimport adds: a binding the component uses
-// without importing it, because the framework resolves it by name. It is written into the
-// SFC source before the template is compiled, since that is the pass that decides whether a
-// template identifier is a setup binding or a `_ctx` lookup.
-export async function compileVue(
+type ComponentFactory = (modules: Record<string, unknown>) => Vue.Component;
+
+const compiledFactoryCache = new Map<string, Promise<ComponentFactory>>();
+
+function getCacheKey(path: string, autoImports: Record<string, string>): string {
+  const entries = Object.entries(autoImports).sort(([a], [b]) => a.localeCompare(b));
+  return entries.length === 0 ? path : `${path}\0${JSON.stringify(entries)}`;
+}
+
+async function compileFactory(
   path: string,
-  modules: Record<string, unknown> = {},
-  autoImports: Record<string, string> = {}
-) {
+  autoImports: Record<string, string>
+): Promise<ComponentFactory> {
   const injected = Object.entries(autoImports)
     .map(([name, moduleName]) => `import { ${name} } from '${moduleName}';`)
     .join('\n');
@@ -69,7 +70,30 @@ export async function compileVue(
     .replaceAll('import.meta.client', 'true')
     .replaceAll('import.meta.server', 'false');
   // oxlint-disable-next-line no-implied-eval -- compiles a checked-in fixture; evaluating generated code is the point
-  return new Function('modules', `${executable}\nreturn __component;`)(
-    resolveModules(modules)
-  ) as Vue.Component;
+  return new Function('modules', `${executable}\nreturn __component;`) as ComponentFactory;
+}
+
+// Compile the real SFC (including its template) for the mounted host. Imports are
+// supplied explicitly so tests can isolate child presentation and external data.
+//
+// `autoImports` stands in for what Nuxt's unimport adds: a binding the component uses
+// without importing it, because the framework resolves it by name. It is written into the
+// SFC source before the template is compiled, since that is the pass that decides whether a
+// template identifier is a setup binding or a `_ctx` lookup.
+export async function compileVue(
+  path: string,
+  modules: Record<string, unknown> = {},
+  autoImports: Record<string, string> = {}
+) {
+  const key = getCacheKey(path, autoImports);
+  let factoryPromise = compiledFactoryCache.get(key);
+  if (!factoryPromise) {
+    factoryPromise = compileFactory(path, autoImports).catch((error) => {
+      compiledFactoryCache.delete(key);
+      throw error;
+    });
+    compiledFactoryCache.set(key, factoryPromise);
+  }
+  const factory = await factoryPromise;
+  return factory(resolveModules(modules));
 }

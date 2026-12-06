@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
@@ -52,21 +52,21 @@ const release: TimelineRelease = {
   reactions: [],
 };
 
-const dom = createVueDom();
+let dom: ReturnType<typeof createVueDom>;
+beforeEach(() => {
+  dom = createVueDom();
+});
 afterEach(async () => {
   settings.value = { releaseTimeline: { showAssetsCount: false } };
   await dom.cleanup();
 });
 
 test('release timeline cards hide asset counts by default and show them when enabled', async () => {
-  let mounted = dom.mount(defineComponent({ setup: () => () => h(Card, { item: release }) }));
+  const mounted = dom.mount(defineComponent({ setup: () => () => h(Card, { item: release }) }));
   await nextTick();
   expect(dom.document.querySelector('.release-timeline-card__assets')).toBeNull();
-  mounted.unmount();
-  await dom.cleanup();
 
   settings.value = { releaseTimeline: { showAssetsCount: true } };
-  mounted = dom.mount(defineComponent({ setup: () => () => h(Card, { item: release }) }));
   await nextTick();
   expect(dom.document.querySelector('.release-timeline-card__assets')?.textContent).toBe(
     'releaseDetail.assetCount'
