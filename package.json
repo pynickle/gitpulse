@@ -61,7 +61,7 @@
     "oxlint": "^1.96.0",
     "portless": "^0.19.0",
     "postcss": "8.5.34",
-    "sass-embedded": "1.108.2",
+    "sass-embedded": "1.109.0",
     "tsrs": "^7.1.0-beta.tsrs9",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14"
