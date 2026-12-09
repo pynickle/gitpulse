@@ -59,13 +59,15 @@ class FakeResizeObserver {
 }
 
 let dom: ReturnType<typeof createVueDom>;
+let restoreRect: (() => void) | undefined;
 
 const stubLayout = (rowHeight = ROW.height) => {
+  restoreRect?.();
   const prototype = dom.window.Element.prototype as unknown as {
     getBoundingClientRect: () => DOMRect;
   };
+  const original = Object.getOwnPropertyDescriptor(prototype, 'getBoundingClientRect');
 
-  // Each test owns its own happy-dom window, so this patch dies with the window.
   prototype.getBoundingClientRect = function (this: Element) {
     const rect = rowRectOf(this, rowHeight);
     return {
@@ -76,6 +78,11 @@ const stubLayout = (rowHeight = ROW.height) => {
       bottom: rect.top + rect.height,
       toJSON: () => rect,
     };
+  };
+
+  restoreRect = () => {
+    if (original) Object.defineProperty(prototype, 'getBoundingClientRect', original);
+    else Reflect.deleteProperty(prototype, 'getBoundingClientRect');
   };
 };
 
@@ -120,6 +127,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  restoreRect?.();
+  restoreRect = undefined;
   await dom.cleanup();
 });
 

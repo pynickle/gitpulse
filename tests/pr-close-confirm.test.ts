@@ -119,7 +119,7 @@ afterEach(async () => {
 });
 
 const settle = async () => {
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
   }

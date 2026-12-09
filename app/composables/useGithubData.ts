@@ -18,7 +18,7 @@ import {
   dashboardListPageSize,
 } from '../utils/dashboardListRequest';
 
-interface DashboardEntity {
+export interface DashboardListEntity {
   id: PropertyKey;
   title: string;
   repository_url: string;
@@ -36,7 +36,9 @@ interface DashboardEntity {
   [key: string]: unknown;
 }
 
-interface DashboardRepo {
+type DashboardEntity = DashboardListEntity;
+
+export interface DashboardRepo {
   id: PropertyKey;
   name: string;
   description?: string | null;

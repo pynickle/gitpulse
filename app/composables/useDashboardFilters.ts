@@ -9,6 +9,7 @@ import type {
   GitHubSearchSort,
 } from '#shared/types/custom-search';
 import type { DashboardNotification } from '#shared/types/notifications';
+import type { NotificationTodoItem } from '#shared/types/user-settings';
 
 import { getQueryParamValue } from '../utils/getQueryParamValue';
 import { parseGitHubRepoPath } from '../utils/parseGitHubRepoPath';
@@ -483,6 +484,32 @@ export const applyNotificationLocalFilters = (
 
     return true;
   });
+};
+
+export const filterAndSortNotificationTodos = (
+  items: NotificationTodoItem[],
+  sourceState: DashboardFilterSourceState
+): NotificationTodoItem[] => {
+  const visibleNotificationIds = new Set(
+    applyNotificationLocalFilters(
+      items.map((item) => item.notification),
+      sourceState.notificationAdapter.local
+    ).map((notification) => String(notification.id))
+  );
+  const sort = sourceState.filters.sort === 'updated' ? 'updated' : 'added';
+  const order = sourceState.filters.order ?? 'desc';
+  const getSortTime = (item: NotificationTodoItem) => {
+    const value = sort === 'updated' ? item.notification.updated_at : item.addedAt;
+    const time = Date.parse(value ?? '');
+    return Number.isNaN(time) ? 0 : time;
+  };
+
+  return items
+    .filter((item) => visibleNotificationIds.has(String(item.notification.id)))
+    .sort((left, right) => {
+      const diff = getSortTime(left) - getSortTime(right);
+      return order === 'asc' ? diff : -diff;
+    });
 };
 
 export const isIssuePrQueryFiltered = (filters: DashboardRouteFilters) => {

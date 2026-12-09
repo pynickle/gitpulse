@@ -1,17 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
-import * as subIssues from '../shared/utils/sub-issues';
-
-void mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-void mock.module('#shared/utils/sub-issues', () => subIssues);
-
-const {
+import {
   fetchIssueParentTarget,
   fetchSubIssueConnection,
   mapSubIssueConnection,
   mapSubIssueDisplayState,
-} = await import('../server/utils/sub-issue-graphql-utils');
+} from '../server/utils/sub-issue-graphql-utils';
 
 describe('Sub-issue GraphQL mapping', () => {
   test('maps sub-issue display states for open, completed, and other closed reasons', () => {

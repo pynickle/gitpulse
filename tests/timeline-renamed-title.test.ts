@@ -1,19 +1,12 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, ref, shallowRef } from 'vue';
 
+import * as issueTimelineEvents from '../app/composables/useIssueTimelineEvents';
+import * as prTimelineEvents from '../app/composables/usePRTimelineEvents';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module(
-  '~/utils/parseGitHubMarkdownTarget',
-  () => import('../app/utils/parseGitHubMarkdownTarget')
-);
-void mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
-
-const issueTimelineEvents = await import('../app/composables/useIssueTimelineEvents');
-const prTimelineEvents = await import('../app/composables/usePRTimelineEvents');
 
 const i18n = {
   useI18n: () => ({

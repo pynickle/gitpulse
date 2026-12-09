@@ -1,66 +1,55 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { handleRovingTablistKeydown } from '../app/utils/handleRovingTablistKeydown';
+import { createVueDom } from './helpers/vue-dom';
 
-class FakeTab {
-  focused = false;
+let dom: ReturnType<typeof createVueDom> | null = null;
 
-  focus() {
-    this.focused = true;
-  }
-}
+afterEach(async () => {
+  await dom?.cleanup();
+  dom = null;
+});
 
-class FakeTablist {
-  constructor(readonly tabs: FakeTab[]) {}
-
-  querySelectorAll() {
-    return this.tabs;
-  }
-}
-
-const originalHTMLElement = globalThis.HTMLElement;
-
-const setup = (tabCount: number) => {
-  const tabs = Array.from({ length: tabCount }, () => new FakeTab());
-  const tablist = new FakeTablist(tabs);
-  globalThis.HTMLElement = FakeTablist as unknown as typeof HTMLElement;
+function setup(tabCount: number) {
+  dom = createVueDom();
+  const { document, window } = dom;
+  const tablist = document.createElement('div');
+  tablist.setAttribute('role', 'tablist');
+  const tabs = Array.from({ length: tabCount }, (_, index) => {
+    const button = document.createElement('button');
+    button.setAttribute('role', 'tab');
+    button.textContent = `Tab ${index}`;
+    tablist.append(button);
+    return button;
+  });
+  document.body.append(tablist);
 
   const selected: number[] = [];
-  let prevented = false;
-  const event = {
-    key: '',
-    currentTarget: tablist,
-    preventDefault: () => {
-      prevented = true;
-    },
-  } as unknown as KeyboardEvent;
-
   const fire = (key: string, activeIndex: number) => {
-    prevented = false;
-    (event as { key: string }).key = key;
-    handleRovingTablistKeydown(event, {
+    const event = new window.KeyboardEvent('keydown', {
+      key,
+      cancelable: true,
+    });
+    Object.defineProperty(event, 'currentTarget', { value: tablist });
+    handleRovingTablistKeydown(event as unknown as KeyboardEvent, {
       itemCount: tabCount,
       activeIndex,
       onSelect: (index) => selected.push(index),
     });
-    return { prevented };
+    return { prevented: event.defaultPrevented };
   };
 
-  return { tabs, selected, fire };
-};
-
-afterEach(() => {
-  globalThis.HTMLElement = originalHTMLElement;
-});
+  return { tabs, selected, fire, document };
+}
 
 describe('handleRovingTablistKeydown', () => {
   test('ArrowRight selects and focuses the next tab', () => {
-    const { tabs, selected, fire } = setup(3);
+    const { tabs, selected, fire, document } = setup(3);
     const { prevented } = fire('ArrowRight', 0);
 
     expect(prevented).toBe(true);
     expect(selected).toEqual([1]);
-    expect(tabs[1].focused).toBe(true);
+    expect(document.activeElement).toBe(tabs[1]);
   });
 
   test('ArrowLeft selects the previous tab', () => {

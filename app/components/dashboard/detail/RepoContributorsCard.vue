@@ -126,48 +126,10 @@ watch(
 </template>
 
 <style scoped lang="scss">
-// Child component: must own full sidebar-card chrome. RepoDetail's scoped
-// .sidebar-card rules do not apply across component boundaries.
 @use '~/assets/scss/pointer' as *;
+@use './repo-sidebar-card' as *;
 
-.sidebar-card {
-  margin-bottom: 1rem;
-  overflow: hidden;
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 8px;
-  background: var(--gitpulse-surface-muted);
-}
-
-.sidebar-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--gitpulse-border);
-  background: var(--gitpulse-surface);
-}
-
-.sidebar-card__header-left,
-.sidebar-card__header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sidebar-card__icon {
-  color: var(--gitpulse-accent);
-}
-
-.sidebar-card__title {
-  color: var(--gitpulse-text-strong);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.sidebar-card__content {
-  padding: 12px 16px;
-}
+@include repo-sidebar-card;
 
 .sidebar-card__error {
   margin: 0;

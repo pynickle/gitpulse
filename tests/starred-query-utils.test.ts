@@ -1,12 +1,7 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as starredShared from '../shared/utils/starred';
-
-void mock.module('#shared/utils/starred', () => starredShared);
-
-const { STARRED_DEFAULT_PER_PAGE } = starredShared;
-const { parseStarredDirection, parseStarredSort } =
-  await import('../server/utils/starred-query-utils');
+import { parseStarredDirection, parseStarredSort } from '../server/utils/starred-query-utils';
+import { STARRED_DEFAULT_PER_PAGE } from '../shared/utils/starred';
 
 describe('starred query utils', () => {
   test('default per_page is divisible by 3 for the starred grid', () => {

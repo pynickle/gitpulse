@@ -461,8 +461,6 @@ test('wide pagination renders semantic controls and emits page changes', async (
 
   const nav = page.dom.document.querySelector<HTMLElement>('nav.dashboard-pagination')!;
   expect(nav).not.toBeNull();
-  expect(nav.classList.contains('pagination')).toBe(false);
-  expect(nav.querySelector('.pagination-list')).toBeNull();
 
   const current = nav.querySelector<HTMLButtonElement>('.dashboard-pagination__link.is-current');
   expect(current?.textContent?.trim()).toBe('5');

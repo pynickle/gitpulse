@@ -23,6 +23,8 @@ jobs:
 
       - name: Setup Bun for the real Nitro contract fixtures
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Install backend dependencies
         working-directory: .
@@ -43,6 +45,9 @@ jobs:
 
       - name: Analyze
         run: flutter analyze --no-pub
+
+      - name: Run Android packaging and release-notes Python tests
+        run: python3 -m unittest discover -s tool -t tool -v
 
       - name: Run feature and regression tests
         run: flutter test --no-pub --reporter expanded

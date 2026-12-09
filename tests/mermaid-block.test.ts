@@ -55,8 +55,10 @@ async function mountBlock(width: number) {
   const { root } = dom.mount(
     defineComponent({ setup: () => () => h(Block, { code: 'graph TD; A-->B' }) })
   );
-  await Bun.sleep(0);
-  await nextTick();
+  for (let i = 0; i < 6; i += 1) {
+    await Promise.resolve();
+    await nextTick();
+  }
   return root;
 }
 

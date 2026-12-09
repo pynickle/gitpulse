@@ -86,6 +86,8 @@ interface HarnessOptions {
 }
 
 let dom: ReturnType<typeof createVueDom>;
+let pendingFrames = new Map<number, FrameRequestCallback>();
+let nextFrameId = 1;
 
 function mountLabels(options: HarnessOptions) {
   const calls: FetchCall[] = [];
@@ -97,10 +99,20 @@ function mountLabels(options: HarnessOptions) {
       return options.labels;
     });
 
+  pendingFrames = new Map();
+  nextFrameId = 1;
   dom = createVueDom({
     $fetch: async (url: string, init?: { method?: string }) => {
       calls.push({ url, method: init?.method ?? 'GET' });
       return getLabels(url);
+    },
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      const id = nextFrameId++;
+      pendingFrames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id: number) => {
+      pendingFrames.delete(id);
     },
   });
 
@@ -139,8 +151,14 @@ const flush = async () => {
   await nextTick();
 };
 
-// The exit transition runs on animation frames; give it a few to finish.
-const settleMotion = () => new Promise((resolve) => setTimeout(resolve, 150));
+const settleMotion = async () => {
+  for (let pass = 0; pass < 6 && pendingFrames.size > 0; pass += 1) {
+    const callbacks = [...pendingFrames.values()];
+    pendingFrames.clear();
+    for (const callback of callbacks) callback(pass * 16);
+    await nextTick();
+  }
+};
 
 const queryAll = (document: Document, selector: string) =>
   [...document.querySelectorAll(selector)] as HTMLElement[];
@@ -170,6 +188,7 @@ const saveButton = (document: Document) =>
 
 afterEach(async () => {
   configuredApiFetch = null;
+  pendingFrames.clear();
   await dom?.cleanup();
 });
 

@@ -32,10 +32,11 @@ const ErrorPage = await compileVue('app/error.vue', {
   '~/components/ui/Button.vue': { default: Button },
 });
 
-let dom: ReturnType<typeof createVueDom>;
+let dom: ReturnType<typeof createVueDom> | undefined;
 
 afterEach(async () => {
-  await dom.cleanup();
+  await dom?.cleanup();
+  dom = undefined;
 });
 
 function mountError(statusCode: number) {

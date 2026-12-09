@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -10,16 +10,12 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, {
-  createError,
-  defineEventHandler,
-  definePrivateApiCoalescedEventHandler: defineEventHandler,
-  getQuery,
-  readBody,
-});
-
-const sharedReactions = await import('../shared/utils/reactions');
-void mock.module('#shared/utils/reactions', () => sharedReactions);
+import * as moderationUtils from '../server/utils/comment-moderation-utils';
+import * as reactionUtils from '../server/utils/github-reaction-utils';
+import * as releaseTimelineGraphql from '../server/utils/release-timeline-graphql-utils';
+import * as timelineHistoryUtils from '../server/utils/timeline-history-utils';
+import * as sharedReactions from '../shared/utils/reactions';
+import { patchGlobals } from './helpers/globals';
 
 type RestResponder = (route: string, params: Record<string, unknown>) => unknown;
 type GraphqlResponder = (query: string, variables: Record<string, unknown>) => unknown;
@@ -41,7 +37,19 @@ const octokit = {
   },
 };
 
+const restoreGlobals = patchGlobals({
+  createError,
+  defineEventHandler,
+  definePrivateApiCoalescedEventHandler: defineEventHandler,
+  getQuery,
+  readBody,
+  parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
+  getGitHubClient: async () => octokit,
+});
+
 const auth = await import('../server/utils/github-auth-utils');
+const duplicateTargets = await import('../server/utils/issue-duplicate-target-utils');
+const subIssueGraphql = await import('../server/utils/sub-issue-graphql-utils');
 const authAdapter = {
   ...auth,
   getGitHubClient: async () => octokit,
@@ -53,36 +61,21 @@ const authAdapter = {
 };
 void mock.module('#server/utils/github-auth-utils', () => authAdapter);
 void mock.module('../server/utils/github-auth-utils', () => authAdapter);
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-void mock.module(
-  '#shared/utils/release-note-search-text',
-  () => import('../shared/utils/release-note-search-text')
-);
-void mock.module(
-  '#shared/utils/user-settings-storage-env',
-  () => import('../shared/utils/user-settings-storage-env')
-);
 void mock.module('#server/utils/issue-duplicate-target-utils', () => ({
+  ...duplicateTargets,
   fetchIssueDuplicateTarget: async () => undefined,
 }));
 void mock.module('#server/utils/sub-issue-graphql-utils', () => ({
+  ...subIssueGraphql,
   fetchIssueParentTarget: async () => undefined,
 }));
 
-const reactionUtils = await import('../server/utils/github-reaction-utils');
-void mock.module('#server/utils/github-reaction-utils', () => reactionUtils);
-
-const moderationUtils = await import('../server/utils/comment-moderation-utils');
-void mock.module('#server/utils/comment-moderation-utils', () => moderationUtils);
-const releaseTimelineGraphql = await import('../server/utils/release-timeline-graphql-utils');
-const timelineHistoryUtils = await import('../server/utils/timeline-history-utils');
-
-Object.assign(globalThis, {
-  parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
-  getGitHubClient: async () => octokit,
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  void mock.module('#server/utils/issue-duplicate-target-utils', () => duplicateTargets);
+  void mock.module('#server/utils/sub-issue-graphql-utils', () => subIssueGraphql);
+  restoreGlobals();
 });
 
 const commentPost = (

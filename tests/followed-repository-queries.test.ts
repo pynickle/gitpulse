@@ -1,27 +1,20 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { computed, defineComponent, getCurrentInstance, h, nextTick, shallowRef } from 'vue';
 
 import { createFollowedRepositoryHttpAdapter } from '../app/composables/followed-repositories/httpAdapter';
 import { getFollowedRepositoryQueries } from '../app/composables/followed-repositories/queries';
-import type { ReleaseTimelineSessionEntry } from '../app/composables/release-timeline/session';
+import {
+  createReleaseTimelineSession,
+  type ReleaseTimelineSessionEntry,
+} from '../app/composables/release-timeline/session';
 import type {
   FollowedRepository,
   LookupClassification,
   ReleaseTimeline,
 } from '../shared/types/release-follows';
-import * as searchText from '../shared/utils/release-note-search-text';
-import * as timelineUtils from '../shared/utils/release-timeline';
-void mock.module('#shared/utils/release-timeline', () => timelineUtils);
-void mock.module('#shared/utils/release-note-search-text', () => searchText);
-const { createReleaseTimelineSession } =
-  await import('../app/composables/release-timeline/session');
-import * as followUtils from '../shared/utils/release-follows';
+import { getFollowAddBlock } from '../shared/utils/release-follows';
 import { createVueDom } from './helpers/vue-dom';
-
-// Bun does not resolve Nuxt's generated aliases; bind the real shared implementation.
-void mock.module('#shared/utils/release-follows', () => followUtils);
-const { getFollowAddBlock } = await import('#shared/utils/release-follows');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

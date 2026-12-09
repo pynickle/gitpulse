@@ -29,12 +29,27 @@ const PANEL = '.dashboard-menu__panel';
 const SCRIM = '.dashboard-menu__scrim';
 
 let dom: ReturnType<typeof createVueDom>;
+let pendingFrames = new Map<number, FrameRequestCallback>();
+let nextFrameId = 1;
 
 beforeEach(() => {
-  dom = createVueDom({ useI18n: () => ({ t: (key: string) => key }) });
+  pendingFrames = new Map();
+  nextFrameId = 1;
+  dom = createVueDom({
+    useI18n: () => ({ t: (key: string) => key }),
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      const id = nextFrameId++;
+      pendingFrames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id: number) => {
+      pendingFrames.delete(id);
+    },
+  });
 });
 
 afterEach(async () => {
+  pendingFrames.clear();
   await dom.cleanup();
 });
 
@@ -59,8 +74,15 @@ const mountMenu = (open: Ref<boolean>) => {
   return { ...mounted, closes };
 };
 
-// The exit transition runs on animation frames; give it a few to finish.
-const settleMotion = () => new Promise((resolve) => setTimeout(resolve, 150));
+// Flush queued Vue Transition animation frames deterministically.
+const settleMotion = async () => {
+  for (let pass = 0; pass < 6 && pendingFrames.size > 0; pass += 1) {
+    const callbacks = [...pendingFrames.values()];
+    pendingFrames.clear();
+    for (const callback of callbacks) callback(pass * 16);
+    await nextTick();
+  }
+};
 
 describe('DashboardMenu overlay lifecycle', () => {
   test('renders no overlay while the menu is closed', () => {

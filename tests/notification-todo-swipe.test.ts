@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
 import { resolveNotificationTodoSwipe } from '../app/utils/resolveNotificationTodoSwipe';
+import { resolveNotificationTodoSwipeAction } from '../app/utils/resolveNotificationTodoSwipeAction';
 import { resolveNotificationTodoSwipeGuide } from '../app/utils/resolveNotificationTodoSwipeGuide';
+import { resolveNotificationTodoSwipeHold } from '../app/utils/resolveNotificationTodoSwipeHold';
 import { shouldReplaceNotificationTodoControl } from '../app/utils/shouldReplaceNotificationTodoControl';
 
 /**
@@ -194,5 +196,55 @@ describe('resolveNotificationTodoSwipeGuide', () => {
       consume: false,
       play: false,
     });
+  });
+});
+
+describe('resolveNotificationTodoSwipeAction', () => {
+  test('a settled outcome outranks the armed state that produced it', () => {
+    expect(
+      resolveNotificationTodoSwipeAction({ offered: 'add', armed: false, feedback: 'added' })
+    ).toMatchObject({ tone: 'done', settled: true });
+    expect(
+      resolveNotificationTodoSwipeAction({ offered: 'remove', armed: true, feedback: 'removed' })
+    ).toMatchObject({ tone: 'removed', settled: true });
+  });
+
+  test('reports a refusal against the action that was attempted', () => {
+    const addFailed = resolveNotificationTodoSwipeAction({
+      offered: 'add',
+      armed: true,
+      feedback: 'failed',
+    });
+    const removeFailed = resolveNotificationTodoSwipeAction({
+      offered: 'remove',
+      armed: true,
+      feedback: 'failed',
+    });
+
+    expect(addFailed).toMatchObject({ tone: 'failed', glyph: 'warning', settled: true });
+    expect(removeFailed).toMatchObject({ tone: 'failed', glyph: 'warning', settled: true });
+    expect(addFailed.labelKey).not.toBe(removeFailed.labelKey);
+  });
+});
+
+describe('resolveNotificationTodoSwipeHold', () => {
+  test('a slow success draws down the hold instead of adding latency, clamping at zero', () => {
+    const fullHold = resolveNotificationTodoSwipeHold({ failed: false, elapsedMs: 0 });
+    const halfHold = resolveNotificationTodoSwipeHold({
+      failed: false,
+      elapsedMs: fullHold / 2,
+    });
+
+    expect(fullHold).toBeGreaterThan(0);
+    expect(halfHold).toBe(fullHold / 2);
+    expect(resolveNotificationTodoSwipeHold({ failed: false, elapsedMs: fullHold + 500 })).toBe(0);
+  });
+
+  test('a refusal keeps its full hold regardless of prior request latency', () => {
+    const immediate = resolveNotificationTodoSwipeHold({ failed: true, elapsedMs: 0 });
+    const afterSlowRequest = resolveNotificationTodoSwipeHold({ failed: true, elapsedMs: 1_500 });
+
+    expect(immediate).toBeGreaterThan(0);
+    expect(afterSlowRequest).toBe(immediate);
   });
 });

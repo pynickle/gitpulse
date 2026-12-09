@@ -1,24 +1,20 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
 
 import { useRefreshableView } from '../app/composables/useRefreshableView';
-import type { RepoContentItem, RepoFileContent } from '../app/composables/useRepoFiles';
+import {
+  useRepoFiles,
+  type RepoContentItem,
+  type RepoFileContent,
+} from '../app/composables/useRepoFiles';
 import * as dashboardTargets from '../app/utils/dashboardUrlTarget';
-import { getQueryParamValue } from '../app/utils/getQueryParamValue';
-import { parseGitHubRepoPath } from '../app/utils/parseGitHubRepoPath';
-import { createSessionLruCache } from '../app/utils/sessionLruCache';
+import * as repoFileContent from '../app/utils/repoFileContent';
+import * as repoFileTree from '../app/utils/repoFileTree';
 import { compileVue } from './helpers/compile-vue';
+import { patchGlobals } from './helpers/globals';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('~/utils/getQueryParamValue', () => ({ getQueryParamValue }));
-void mock.module('~/utils/parseGitHubRepoPath', () => ({ parseGitHubRepoPath }));
-void mock.module('~/utils/sessionLruCache', () => ({ createSessionLruCache }));
-
-const { useRepoFiles } = await import('../app/composables/useRepoFiles');
-const repoFileContent = await import('../app/utils/repoFileContent');
-const repoFileTree = await import('../app/utils/repoFileTree');
 
 const icon = defineComponent({
   setup(_, { attrs }) {
@@ -122,8 +118,13 @@ const mountBrowser = async (contents: Contents, path = '') => {
   let files: ReturnType<typeof useRepoFiles> | undefined;
   const downloads: string[] = [];
   const clipboard = { text: '' };
-  URL.createObjectURL = () => 'blob:repo-file';
-  URL.revokeObjectURL = () => {};
+  const restoreUrl = patchGlobals(
+    {
+      createObjectURL: () => 'blob:repo-file',
+      revokeObjectURL: () => {},
+    },
+    URL
+  );
 
   const dom = createVueDom({
     useI18n: () => ({
@@ -254,6 +255,7 @@ const mountBrowser = async (contents: Contents, path = '') => {
     async cleanup() {
       view.unmount();
       await dom.cleanup();
+      restoreUrl();
       if (previousClipboard) Object.defineProperty(navigator, 'clipboard', previousClipboard);
       else Reflect.deleteProperty(navigator, 'clipboard');
     },

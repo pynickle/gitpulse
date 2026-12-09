@@ -1,21 +1,13 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
+import {
+  followedRepositoriesFromMetadataBody,
+  loadFollowedRepositoryMetadata,
+} from '../server/utils/followed-repository-metadata';
 import type {
   FollowedRepository,
   FollowedRepositoryMetadataResult,
 } from '../shared/types/release-follows';
-import * as reactions from '../shared/utils/reactions';
-import * as follows from '../shared/utils/release-follows';
-import * as searchText from '../shared/utils/release-note-search-text';
-
-void mock.module('#shared/utils/reactions', () => reactions);
-void mock.module('#shared/utils/release-follows', () => follows);
-void mock.module('#shared/utils/release-note-search-text', () => searchText);
-
-const graphql = await import('../server/utils/release-timeline-graphql-utils');
-void mock.module('#server/utils/release-timeline-graphql-utils', () => graphql);
-const { followedRepositoriesFromMetadataBody, loadFollowedRepositoryMetadata } =
-  await import('../server/utils/followed-repository-metadata');
 
 const stored: FollowedRepository[] = [
   { id: 'R_widgets', owner: 'octo', name: 'widgets' },

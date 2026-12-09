@@ -1,16 +1,11 @@
-import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import * as realFsPromises from 'node:fs/promises';
+import { afterAll, afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { mkdtemp, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createError } from 'h3';
 
-import * as storageEnv from '../shared/utils/user-settings-storage-env';
-
-type StatFsImpl = typeof realFsPromises.statfs;
-const realFsSnapshot = { ...realFsPromises };
-const realStatfs = realFsPromises.statfs;
-let statfsOverride: StatFsImpl | null = null;
+import { patchEnv, patchGlobals } from './helpers/globals';
 
 class FakeRedisLockClient {
   locks = new Map<string, { token: string; ttlMs: number }>();
@@ -57,215 +52,180 @@ class FakeRedisLockClient {
 
 let activeRedisClient = new FakeRedisLockClient();
 
+const realRedis = await import('redis');
 void mock.module('redis', () => ({
+  ...realRedis,
   createClient: () => activeRedisClient,
 }));
-void mock.module('node:fs/promises', () => ({
-  ...realFsSnapshot,
-  statfs: (...args: Parameters<StatFsImpl>) =>
-    statfsOverride ? statfsOverride(...args) : realStatfs(...args),
-}));
-void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
 
 const storageUtils = await import('../server/utils/user-settings-storage-utils');
-const { rebasePullRequestStack } = await import('../server/utils/pr-stack-rebase-utils');
+const { cleanupStaleStackRebaseTempDirs, rebasePullRequestStack } =
+  await import('../server/utils/pr-stack-rebase-utils');
 
-Object.assign(globalThis, { createError });
-
-const originalDriver = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER;
-const originalBase = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE;
-const originalRedisUrl = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL;
-
-function restoreEnv(key: string, value: string | undefined) {
-  if (value === undefined) {
-    delete process.env[key];
-  } else {
-    process.env[key] = value;
-  }
-}
-
+const restoreGlobals = patchGlobals({ createError });
+let restoreEnv: (() => void) | null = null;
 const tempDirs: string[] = [];
 let lockSeq = 0;
+
+const VALID_OID = 'a'.repeat(40);
 const nextLockKey = () => `acme/safeguards#${++lockSeq}`;
 
+const sampleOptions = (stackLockKey = nextLockKey()) => ({
+  remote: 'https://github.com/acme/repo.git',
+  trunk: 'main',
+  layers: [
+    {
+      number: 1,
+      state: 'open' as const,
+      baseRef: 'main',
+      headRef: 'layer-1',
+      expectedHeadOid: VALID_OID,
+    },
+  ],
+  replayMode: 'replay-print' as const,
+  stackLockKey,
+});
+
 afterEach(async () => {
-  statfsOverride = null;
-  restoreEnv('NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER', originalDriver);
-  restoreEnv('NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE', originalBase);
-  restoreEnv('NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL', originalRedisUrl);
+  restoreEnv?.();
+  restoreEnv = null;
   activeRedisClient = new FakeRedisLockClient();
   storageUtils.clearCachedUserSettingsStorageAdapterForTesting();
   await Promise.all(
-    tempDirs.splice(0).map((dir) => realFsPromises.rm(dir, { recursive: true, force: true }))
+    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 3 }))
   );
 });
 
-async function git(cwd: string, ...args: string[]) {
-  const result = Bun.spawnSync(['git', ...args], { cwd, stderr: 'pipe' });
-  if (result.exitCode !== 0) throw new Error(result.stderr.toString());
-  return result.stdout.toString().trim();
-}
-
-async function simpleStackFixture() {
-  const cwd = await realFsPromises.mkdtemp(join(tmpdir(), 'gitpulse-stack-guard-test-'));
-  tempDirs.push(cwd);
-  await git(cwd, 'init', '--quiet', '-b', 'main');
-  await git(cwd, 'config', 'user.name', 'Stack fixture');
-  await git(cwd, 'config', 'user.email', 'fixture@example.test');
-  await git(cwd, 'config', 'commit.gpgsign', 'false');
-  await git(cwd, 'config', 'receive.denyCurrentBranch', 'ignore');
-
-  await realFsPromises.writeFile(join(cwd, 'root.txt'), 'v1\n');
-  await git(cwd, 'add', '--', 'root.txt');
-  await git(cwd, 'commit', '--quiet', '-m', 'Initial');
-
-  await git(cwd, 'switch', '-c', 'layer-1');
-  await realFsPromises.writeFile(join(cwd, 'l1.txt'), 'layer-1\n');
-  await git(cwd, 'add', '--', 'l1.txt');
-  await git(cwd, 'commit', '--quiet', '-m', 'L1 commit');
-  const l1Head = await git(cwd, 'rev-parse', 'HEAD');
-
-  await git(cwd, 'switch', 'main');
-  await realFsPromises.writeFile(join(cwd, 'trunk.txt'), 'moved\n');
-  await git(cwd, 'add', '--', 'trunk.txt');
-  await git(cwd, 'commit', '--quiet', '-m', 'Trunk advance');
-
-  return { cwd, l1Head };
-}
+afterAll(() => {
+  void mock.module('redis', () => realRedis);
+  restoreGlobals();
+});
 
 describe('stack rebase resource bounds', () => {
   test('rejects with 503 before creating a scratch repo when tmpdir has less than 128 MiB free', async () => {
-    const { cwd, l1Head } = await simpleStackFixture();
-    statfsOverride = (async () => ({
-      type: 0,
-      bsize: 4096,
-      blocks: 100_000,
-      bfree: 16_384,
-      bavail: 16_384, // 64 MiB < 128 MiB
-      files: 1000,
-      ffree: 500,
-    })) as StatFsImpl;
+    const execGit = mock(async () => ({ stdout: '' }));
 
     await expect(
-      rebasePullRequestStack({
-        remote: cwd,
-        trunk: 'main',
-        layers: [
-          {
-            number: 1,
-            state: 'open',
-            baseRef: 'main',
-            headRef: 'layer-1',
-            expectedHeadOid: l1Head,
-          },
-        ],
-        replayMode: 'replay-print',
-        stackLockKey: nextLockKey(),
+      rebasePullRequestStack(sampleOptions(), {
+        statfs: (async () => ({
+          type: 0,
+          bsize: 4096,
+          blocks: 100_000,
+          bfree: 16_384,
+          bavail: 16_384, // 64 MiB < 128 MiB
+          files: 1000,
+          ffree: 500,
+        })) as never,
+        execGit,
       })
     ).rejects.toMatchObject({
       statusCode: 503,
       statusMessage: 'Insufficient temporary disk space for stack rebase',
     });
-  }, 30_000);
+    expect(execGit).not.toHaveBeenCalled();
+  });
 
   test('warns and proceeds when statfs throws on an unsupported filesystem', async () => {
-    const { cwd, l1Head } = await simpleStackFixture();
-    statfsOverride = async () => {
-      throw new Error('ENOSYS');
-    };
-
     const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    const execGit = mock(async (args: string[]) => {
+      if (args[0] === 'rev-parse') return { stdout: `${VALID_OID}\n${VALID_OID}\n` };
+      return { stdout: '' };
+    });
+
     try {
-      const result = await rebasePullRequestStack({
-        remote: cwd,
-        trunk: 'main',
-        layers: [
-          {
-            number: 1,
-            state: 'open',
-            baseRef: 'main',
-            headRef: 'layer-1',
-            expectedHeadOid: l1Head,
-          },
-        ],
-        replayMode: 'replay-print',
-        stackLockKey: nextLockKey(),
+      const result = await rebasePullRequestStack(sampleOptions(), {
+        statfs: async () => {
+          throw new Error('ENOSYS');
+        },
+        execGit,
       });
 
       expect(result).toEqual({
         ok: true,
-        results: [{ number: 1, outcome: 'rebased' }],
+        results: [{ number: 1, outcome: 'current' }],
       });
       expect(warnSpy).toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
     }
-  }, 30_000);
+  });
 
   test('rejects with 504 when the shared 90s rebase deadline is exhausted across git calls', async () => {
-    const { cwd, l1Head } = await simpleStackFixture();
     let calls = 0;
     const baseTime = 1_700_000_000_000;
-    const nowSpy = spyOn(Date, 'now').mockImplementation(() => {
+    const now = () => {
       calls += 1;
-      // First call sets the deadline; once git steps advance, simulate > 90s elapsed.
+      // First call sets the deadline; second call runs `git init`; third call exceeds 90s.
       return calls <= 2 ? baseTime : baseTime + 91_000;
-    });
+    };
 
-    try {
-      await expect(
-        rebasePullRequestStack({
-          remote: cwd,
-          trunk: 'main',
-          layers: [
-            {
-              number: 1,
-              state: 'open',
-              baseRef: 'main',
-              headRef: 'layer-1',
-              expectedHeadOid: l1Head,
-            },
-          ],
-          replayMode: 'replay-print',
-          stackLockKey: nextLockKey(),
-        })
-      ).rejects.toMatchObject({
-        statusCode: 504,
-        statusMessage: 'Git rebase timed out on the server',
-      });
-    } finally {
-      nowSpy.mockRestore();
-    }
-  }, 30_000);
+    await expect(
+      rebasePullRequestStack(sampleOptions(), {
+        now,
+        execGit: async () => ({ stdout: '' }),
+      })
+    ).rejects.toMatchObject({
+      statusCode: 504,
+      statusMessage: 'Git rebase timed out on the server',
+    });
+  });
+
+  test('answers 503 when Git is missing on the server (ENOENT)', async () => {
+    await expect(
+      rebasePullRequestStack(sampleOptions(), {
+        execGit: async () => {
+          throw Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' });
+        },
+      })
+    ).rejects.toMatchObject({
+      statusCode: 503,
+      statusMessage: 'Stack rebase requires Git on the server',
+    });
+  });
 });
 
-describe('distributed stack lock', () => {
+describe('in-process and distributed stack locking', () => {
   function configureRedisEnv() {
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = 'redis';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = 'gitpulse:test';
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL = 'redis://localhost:6379';
+    restoreEnv?.();
+    restoreEnv = patchEnv({
+      NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER: 'redis',
+      NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE: 'gitpulse:test',
+      NUXT_GITPULSE_USER_SETTINGS_STORAGE_REDIS_URL: 'redis://localhost:6379',
+    });
   }
+
+  test('rejects a concurrent in-process rebase on the same stackLockKey with 409', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const options = sampleOptions();
+
+    const first = rebasePullRequestStack(options, {
+      run: async () => {
+        await gate;
+        return { ok: true, results: [{ number: 1, outcome: 'rebased' }] };
+      },
+    });
+    await expect(
+      rebasePullRequestStack(options, {
+        run: async () => ({ ok: true, results: [] }),
+      })
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      statusMessage: 'A rebase is already running for this stack',
+    });
+
+    release();
+    expect((await first).ok).toBe(true);
+  });
 
   test('acquires a Redis lock with 120s TTL and releases it after completing a rebase', async () => {
     configureRedisEnv();
-
-    const { cwd, l1Head } = await simpleStackFixture();
     const stackLockKey = 'acme/repo#42';
 
-    const result = await rebasePullRequestStack({
-      remote: cwd,
-      trunk: 'main',
-      layers: [
-        {
-          number: 1,
-          state: 'open',
-          baseRef: 'main',
-          headRef: 'layer-1',
-          expectedHeadOid: l1Head,
-        },
-      ],
-      replayMode: 'replay-print',
-      stackLockKey,
+    const result = await rebasePullRequestStack(sampleOptions(stackLockKey), {
+      run: async () => ({ ok: true, results: [{ number: 1, outcome: 'rebased' }] }),
     });
 
     expect(result).toEqual({ ok: true, results: [{ number: 1, outcome: 'rebased' }] });
@@ -275,73 +235,94 @@ describe('distributed stack lock', () => {
     ]);
     expect(activeRedisClient.evalCalls[0]?.args[1]).toBe('120000');
     expect(activeRedisClient.locks.size).toBe(0);
-  }, 30_000);
+  });
 
   test('rejects with 409 when another instance holds the Redis lock for the stack', async () => {
     configureRedisEnv();
-
-    const { cwd, l1Head } = await simpleStackFixture();
     const stackLockKey = 'acme/repo#99';
     const remoteKey = `gitpulse:test:stack-rebase-lock:${encodeURIComponent(stackLockKey)}`;
     activeRedisClient.locks.set(remoteKey, { token: 'other-replica-token', ttlMs: 120_000 });
 
+    const run = mock(async () => ({ ok: true, results: [] }));
     await expect(
-      rebasePullRequestStack({
-        remote: cwd,
-        trunk: 'main',
-        layers: [
-          {
-            number: 1,
-            state: 'open',
-            baseRef: 'main',
-            headRef: 'layer-1',
-            expectedHeadOid: l1Head,
-          },
-        ],
-        replayMode: 'replay-print',
-        stackLockKey,
-      })
+      rebasePullRequestStack(sampleOptions(stackLockKey), { run })
     ).rejects.toMatchObject({
       statusCode: 409,
       statusMessage: 'A rebase is already running for this stack',
     });
 
+    expect(run).not.toHaveBeenCalled();
     // Must not clear the other replica's lock.
     expect(activeRedisClient.locks.get(remoteKey)?.token).toBe('other-replica-token');
-  }, 30_000);
+  });
 
   test('warns and falls back to the in-process lock when Redis errors', async () => {
     configureRedisEnv();
     activeRedisClient.failNext = true;
 
-    const { cwd, l1Head } = await simpleStackFixture();
-    const stackLockKey = nextLockKey();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const options = sampleOptions();
     const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const options = {
-        remote: cwd,
-        trunk: 'main',
-        layers: [
-          {
-            number: 1,
-            state: 'open' as const,
-            baseRef: 'main',
-            headRef: 'layer-1',
-            expectedHeadOid: l1Head,
-          },
-        ],
-        replayMode: 'replay-print' as const,
-        stackLockKey,
-      };
-      const first = rebasePullRequestStack(options);
-      await expect(rebasePullRequestStack(options)).rejects.toMatchObject({
+      const first = rebasePullRequestStack(options, {
+        run: async () => {
+          await gate;
+          return { ok: true, results: [{ number: 1, outcome: 'rebased' }] };
+        },
+      });
+      await expect(
+        rebasePullRequestStack(options, {
+          run: async () => ({ ok: true, results: [] }),
+        })
+      ).rejects.toMatchObject({
         statusCode: 409,
         statusMessage: 'A rebase is already running for this stack',
       });
+      release();
       expect((await first).ok).toBe(true);
       expect(warnSpy).toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
     }
-  }, 30_000);
+  });
+});
+
+describe('stale stack rebase temp directory cleanup', () => {
+  test('removes only stale gitpulse-stack-* directories inside the given root', async () => {
+    const isolatedRoot = await mkdtemp(join(tmpdir(), 'gitpulse-cleanup-root-'));
+    tempDirs.push(isolatedRoot);
+    const staleDir = await mkdtemp(join(isolatedRoot, 'gitpulse-stack-stale-'));
+    const freshDir = await mkdtemp(join(isolatedRoot, 'gitpulse-stack-fresh-'));
+    const unrelatedDir = await mkdtemp(join(isolatedRoot, 'unrelated-stale-'));
+
+    const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000);
+    await utimes(staleDir, twoHoursAgo, twoHoursAgo);
+    await utimes(unrelatedDir, twoHoursAgo, twoHoursAgo);
+
+    await cleanupStaleStackRebaseTempDirs(3_600_000, isolatedRoot);
+
+    await expect(stat(staleDir)).rejects.toThrow();
+    expect((await stat(freshDir)).isDirectory()).toBe(true);
+    expect((await stat(unrelatedDir)).isDirectory()).toBe(true);
+  });
+
+  test('defaults to a 15-minute expiration threshold inside the given root', async () => {
+    const isolatedRoot = await mkdtemp(join(tmpdir(), 'gitpulse-cleanup-root-'));
+    tempDirs.push(isolatedRoot);
+    const staleDir = await mkdtemp(join(isolatedRoot, 'gitpulse-stack-default-stale-'));
+    const recentDir = await mkdtemp(join(isolatedRoot, 'gitpulse-stack-default-recent-'));
+
+    const twentyMinutesAgo = new Date(Date.now() - 20 * 60_000);
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000);
+    await utimes(staleDir, twentyMinutesAgo, twentyMinutesAgo);
+    await utimes(recentDir, fiveMinutesAgo, fiveMinutesAgo);
+
+    await cleanupStaleStackRebaseTempDirs(undefined, isolatedRoot);
+
+    await expect(stat(staleDir)).rejects.toThrow();
+    expect((await stat(recentDir)).isDirectory()).toBe(true);
+  });
 });

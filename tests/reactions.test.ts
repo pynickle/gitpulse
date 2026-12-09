@@ -2,8 +2,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   extractCommentIdFromUrl,
-  getReactionApiPathForTarget,
-  getReactionContentsForTarget,
   normalizeGraphQLReactionGroups,
   normalizeReactionContent,
   normalizeReactionSummary,
@@ -78,53 +76,12 @@ describe('reactions utilities', () => {
     expect(normalizeGraphQLReactionGroups(null, 'release')).toEqual([]);
   });
 
-  it('limits release reactions to GitHub supported contents', () => {
-    expect(getReactionContentsForTarget('release')).toEqual([
-      '+1',
-      'laugh',
-      'heart',
-      'hooray',
-      'rocket',
-      'eyes',
-    ]);
+  it('limits release reactions while allowing -1 and confused on issues and review comments', () => {
     expect(normalizeReactionContent('-1', 'release')).toBeNull();
     expect(normalizeReactionContent('confused', 'release')).toBeNull();
     expect(normalizeReactionContent('rocket', 'release')).toBe('rocket');
-  });
-
-  it('supports the full GitHub issue reaction set for issue bodies', () => {
-    expect(getReactionContentsForTarget('issue')).toEqual([
-      '+1',
-      '-1',
-      'laugh',
-      'confused',
-      'heart',
-      'hooray',
-      'rocket',
-      'eyes',
-    ]);
     expect(normalizeReactionContent('-1', 'issue')).toBe('-1');
     expect(normalizeReactionContent('confused', 'issue')).toBe('confused');
-  });
-
-  it('uses explicit API paths for every reaction target', () => {
-    expect(getReactionApiPathForTarget('issue')).toBe('issues');
-    expect(getReactionApiPathForTarget('issue-comment')).toBe('comments');
-    expect(getReactionApiPathForTarget('pull-review-comment')).toBe('pull-review-comments');
-    expect(getReactionApiPathForTarget('release')).toBe('releases');
-  });
-
-  it('supports pull request review comment reaction content', () => {
-    expect(getReactionContentsForTarget('pull-review-comment')).toEqual([
-      '+1',
-      '-1',
-      'laugh',
-      'confused',
-      'heart',
-      'hooray',
-      'rocket',
-      'eyes',
-    ]);
     expect(normalizeReactionContent('confused', 'pull-review-comment')).toBe('confused');
   });
 

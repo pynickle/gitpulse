@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -11,7 +11,9 @@ import {
   type EventHandler,
 } from 'h3';
 
-Object.assign(globalThis, {
+import { patchGlobals } from './helpers/globals';
+
+const restoreGlobals = patchGlobals({
   createError,
   defineEventHandler,
   definePrivateApiCoalescedEventHandler: (handler: EventHandler) => defineEventHandler(handler),
@@ -45,20 +47,12 @@ const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
 void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
 void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-void mock.module(
-  '#server/utils/repo-route-utils',
-  () => import('../server/utils/repo-route-utils')
-);
-void mock.module(
-  '#server/utils/github-pagination',
-  () => import('../server/utils/github-pagination')
-);
-void mock.module(
-  '#server/utils/zod-validation-utils',
-  () => import('../server/utils/zod-validation-utils')
-);
-void mock.module('#shared/utils/milestones', () => import('../shared/utils/milestones'));
-void mock.module('#server/utils/milestone-utils', () => import('../server/utils/milestone-utils'));
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const permissionsGet = (await import('../server/api/repos/[owner]/[repo]/permissions.get')).default;
 const milestonesGet = (await import('../server/api/repos/[owner]/[repo]/milestones.get')).default;

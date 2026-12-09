@@ -38,11 +38,23 @@ describe('MarkdownRenderer GFM table rendering', () => {
       })
     );
 
-    for (let attempt = 0; attempt < 30; attempt += 1) {
-      if (root.querySelector('.markdown-body table')) break;
-      await Bun.sleep(10);
-      await nextTick();
+    if (!root.querySelector('.markdown-body table')) {
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          observer.disconnect();
+          reject(new Error('Timed out waiting for MarkdownRenderer table'));
+        }, 5_000);
+        const observer = new dom.window.MutationObserver(() => {
+          if (root.querySelector('.markdown-body table')) {
+            clearTimeout(timeout);
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(root, { childList: true, subtree: true });
+      });
     }
+    await nextTick();
 
     const table = root.querySelector('.markdown-body table');
     expect(table).not.toBeNull();

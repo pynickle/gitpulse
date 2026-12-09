@@ -1,16 +1,10 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
+import { createPRMergeBoxChecklistViewModel } from '../app/utils/prMergeBoxViewModel';
 import enLocale from '../i18n/locales/en.json';
 import type { PRMergeStatus } from '../shared/types/pr-merge';
 import type { GitAvailability, PullRequestStack } from '../shared/types/pulls';
-import * as prChecks from '../shared/utils/pr-checks';
-import * as prStack from '../shared/utils/pr-stack';
 import { interpolateTranslation } from './helpers/translation';
-
-void mock.module('#shared/utils/pr-checks', () => prChecks);
-void mock.module('#shared/utils/pr-stack', () => prStack);
-
-const { createPRMergeBoxChecklistViewModel } = await import('../app/utils/prMergeBoxViewModel');
 
 const lookupMessage = (key: string): string => {
   let cursor: unknown = enLocale;

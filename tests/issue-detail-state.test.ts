@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { beforeEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, ref } from 'vue';
 
@@ -76,6 +76,12 @@ let activeChrome: {
 
 let bandProps: Record<string, unknown> | undefined;
 let selectLinkedPullRequest: ((identity: unknown) => void) | undefined;
+
+beforeEach(() => {
+  activeChrome = null;
+  bandProps = undefined;
+  selectLinkedPullRequest = undefined;
+});
 const LinkedPullRequestList = defineComponent({
   props: {
     owner: { type: String, required: true },

@@ -1,20 +1,14 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
+import * as timeline from '../app/composables/usePRTimelineEvents';
 import en from '../i18n/locales/en.json';
 import * as copilot from '../shared/utils/copilot-review';
 import type { CopilotReviewEffort } from '../shared/utils/copilot-review';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module(
-  '~/utils/parseGitHubMarkdownTarget',
-  () => import('../app/utils/parseGitHubMarkdownTarget')
-);
-void mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
-const timeline = await import('../app/composables/usePRTimelineEvents');
 const messages: Record<string, string> = Object.fromEntries(
   Object.entries(en.prReview.copilot).map(([key, value]) => [`prReview.copilot.${key}`, value])
 );

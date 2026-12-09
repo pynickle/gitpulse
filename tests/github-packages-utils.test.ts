@@ -1,12 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-// Register the alias with the real module (all exports intact) — a partial
-// mock here would shadow the module for every later test file in the run.
-const githubAuthUtils = await import('../server/utils/github-auth-utils');
-
-void mock.module('#server/utils/github-auth-utils', () => ({ ...githubAuthUtils }));
-
-const {
+import {
   collectTaggedPackageVersions,
   isPackageType,
   listAccountPackages,
@@ -17,7 +11,7 @@ const {
   requestPackagesWithScopeFallback,
   resolvePackagesAccountScope,
   sortPackagesByUpdatedAt,
-} = await import('../server/utils/github-packages-utils');
+} from '../server/utils/github-packages-utils';
 
 describe('isPackageType', () => {
   test('accepts every supported registry type', () => {

@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, ref } from 'vue';
 
 import { useModalState } from '../app/composables/useModalState';
+import { usePRCommitList } from '../app/composables/usePRCommitList';
+import { usePRDetailSession } from '../app/composables/usePRDetailSession';
+import * as prReviewersModule from '../app/composables/usePRReviewers';
 import type {
   PRReviewerCandidate,
   PRReviewerMutationPayload,
@@ -11,23 +14,14 @@ import type {
 } from '../app/composables/usePRReviewers';
 import type { PRTimelineItem } from '../app/composables/usePRTimelineEvents';
 import { formatPageMetaDescription } from '../app/utils/formatPageMetaDescription';
-import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
 import { handleRovingTablistKeydown } from '../app/utils/handleRovingTablistKeydown';
-import { withPendingPaginationPage } from '../app/utils/withPendingPaginationPage';
 import type { PRMergeStatus } from '../shared/types/pr-merge';
 import type { PullRequestDetailViewModel } from '../shared/types/pulls';
-import * as copilotReview from '../shared/utils/copilot-review';
 import type { CopilotReviewEffort } from '../shared/utils/copilot-review';
 import * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
 import { compileVue } from './helpers/compile-vue';
+import { patchGlobals } from './helpers/globals';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/copilot-review', () => copilotReview);
-void mock.module('~/utils/getFetchErrorMessage', () => ({ getFetchErrorMessage }));
-void mock.module('~/utils/withPendingPaginationPage', () => ({ withPendingPaginationPage }));
-const prReviewersModule = await import('../app/composables/usePRReviewers');
-const { usePRCommitList } = await import('../app/composables/usePRCommitList');
-const { usePRDetailSession } = await import('../app/composables/usePRDetailSession');
 
 interface ApiCall {
   url: string;
@@ -164,9 +158,13 @@ const autoImports = {
   }),
 };
 
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
   useI18n: autoImports.useI18n,
   useGitPulseApiFetch: autoImports.useGitPulseApiFetch,
+});
+
+afterAll(() => {
+  restoreGlobals();
 });
 
 const PRHeaderStub = defineComponent({

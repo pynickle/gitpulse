@@ -1,24 +1,9 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import { nextTick, reactive, ref } from 'vue';
+import { effectScope, nextTick, reactive, ref } from 'vue';
 
-const createPullRequestDetailViewModel =
-  await import('../app/utils/createPullRequestDetailViewModel');
-const dashboardNavigationEntry = await import('../app/utils/dashboardNavigationEntry');
-const dashboardUrlTarget = await import('../app/utils/dashboardUrlTarget');
-const getQueryParamValue = await import('../app/utils/getQueryParamValue');
-const parseGitHubRepoPath = await import('../app/utils/parseGitHubRepoPath');
-
-void mock.module(
-  '~/utils/createPullRequestDetailViewModel',
-  () => createPullRequestDetailViewModel
-);
-void mock.module('~/utils/dashboardNavigationEntry', () => dashboardNavigationEntry);
-void mock.module('~/utils/dashboardUrlTarget', () => dashboardUrlTarget);
-void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-void mock.module('~/utils/parseGitHubRepoPath', () => parseGitHubRepoPath);
-
-const { useDashboardDetails } = await import('../app/composables/useDashboardDetails');
+import { useDashboardDetails } from '../app/composables/useDashboardDetails';
+import { patchGlobals } from './helpers/globals';
 
 const flush = async () => {
   for (let index = 0; index < 5; index += 1) {
@@ -34,7 +19,15 @@ const pullRequestPayload = {
   base: { repo: { owner: { login: 'octo' }, name: 'repo' } },
 };
 
+let cleanupDashboard: (() => void) | undefined;
+
+afterEach(() => {
+  cleanupDashboard?.();
+  cleanupDashboard = undefined;
+});
+
 const createDashboard = async (query: Record<string, unknown>, canGoBack = false) => {
+  cleanupDashboard?.();
   const route = reactive({ path: '/dashboard', query });
   const pushed: Array<{ path: string; query: Record<string, unknown> }> = [];
   const router = {
@@ -49,7 +42,7 @@ const createDashboard = async (query: Record<string, unknown>, canGoBack = false
     goToDashboardHome: mock(async () => {}),
   };
 
-  Object.assign(globalThis, {
+  const restoreGlobals = patchGlobals({
     useI18n: () => ({ t: (key: string) => key }),
     useGitPulseApiFetch: () => async (url: string) => {
       if (url === '/api/pulls/octo/repo/42') {
@@ -69,7 +62,12 @@ const createDashboard = async (query: Record<string, unknown>, canGoBack = false
     getFetchErrorMessage: (_error: unknown, fallback: string) => fallback,
   });
 
-  const details = useDashboardDetails(ref('pulls'));
+  const scope = effectScope();
+  cleanupDashboard = () => {
+    scope.stop();
+    restoreGlobals();
+  };
+  const details = scope.run(() => useDashboardDetails(ref('pulls')))!;
   await flush();
 
   return { details, navigation, pushed };

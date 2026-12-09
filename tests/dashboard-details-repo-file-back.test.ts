@@ -1,24 +1,10 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-import { nextTick, reactive, ref } from 'vue';
+import { effectScope, nextTick, reactive, ref } from 'vue';
 
+import { useDashboardDetails } from '../app/composables/useDashboardDetails';
 import type { RepositoryDetailPayload } from '../shared/types/repos';
-
-const createPullRequestDetailViewModel =
-  await import('../app/utils/createPullRequestDetailViewModel');
-const dashboardNavigationEntry = await import('../app/utils/dashboardNavigationEntry');
-const dashboardUrlTarget = await import('../app/utils/dashboardUrlTarget');
-const getQueryParamValue = await import('../app/utils/getQueryParamValue');
-const parseGitHubRepoPath = await import('../app/utils/parseGitHubRepoPath');
-
-void mock.module(
-  '~/utils/createPullRequestDetailViewModel',
-  () => createPullRequestDetailViewModel
-);
-void mock.module('~/utils/dashboardNavigationEntry', () => dashboardNavigationEntry);
-void mock.module('~/utils/dashboardUrlTarget', () => dashboardUrlTarget);
-void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-void mock.module('~/utils/parseGitHubRepoPath', () => parseGitHubRepoPath);
+import { patchGlobals } from './helpers/globals';
 
 const flush = async () => {
   for (let index = 0; index < 5; index += 1) {
@@ -59,7 +45,7 @@ describe('dashboard repository detail routing', () => {
       }),
     };
 
-    Object.assign(globalThis, {
+    const restoreGlobals = patchGlobals({
       useI18n: () => ({ t: (key: string) => key }),
       useGitPulseApiFetch: () => async (url: string) => {
         if (url === '/api/repos/octo/repo') {
@@ -91,33 +77,38 @@ describe('dashboard repository detail routing', () => {
       }),
     });
 
-    const { useDashboardDetails } = await import('../app/composables/useDashboardDetails');
-    const details = useDashboardDetails(ref('repos'));
+    const scope = effectScope();
+    try {
+      const details = scope.run(() => useDashboardDetails(ref('repos')))!;
 
-    await flush();
+      await flush();
 
-    expect(details.currentRepo.value?.name).toBe('repo');
-    expect(details.isRepoDetailVisible.value).toBe(true);
-    expect(repoRequests).toHaveLength(1);
+      expect(details.currentRepo.value?.name).toBe('repo');
+      expect(details.isRepoDetailVisible.value).toBe(true);
+      expect(repoRequests).toHaveLength(1);
 
-    route.query = {
-      repo: 'octo/repo',
-      path: 'src/index.ts',
-    };
-    await flush();
+      route.query = {
+        repo: 'octo/repo',
+        path: 'src/index.ts',
+      };
+      await flush();
 
-    expect(details.currentRepo.value?.name).toBe('repo');
-    expect(details.isRepoDetailVisible.value).toBe(false);
-    expect(details.hasVisibleDetail.value).toBe(false);
+      expect(details.currentRepo.value?.name).toBe('repo');
+      expect(details.isRepoDetailVisible.value).toBe(false);
+      expect(details.hasVisibleDetail.value).toBe(false);
 
-    route.query = {
-      repo: 'octo/repo',
-    };
-    await flush();
+      route.query = {
+        repo: 'octo/repo',
+      };
+      await flush();
 
-    expect(details.currentRepo.value?.name).toBe('repo');
-    expect(details.isRepoDetailVisible.value).toBe(true);
-    expect(details.loadingRepo.value).toBe(false);
+      expect(details.currentRepo.value?.name).toBe('repo');
+      expect(details.isRepoDetailVisible.value).toBe(true);
+      expect(details.loadingRepo.value).toBe(false);
+    } finally {
+      scope.stop();
+      restoreGlobals();
+    }
     expect(repoRequests).toHaveLength(1);
   });
 });

@@ -135,9 +135,30 @@ function warnGitFailure(error: GitExecError) {
   );
 }
 
+export interface StackRebaseRuntimeDeps {
+  now?: () => number;
+  statfs?: typeof statfs;
+  run?: (
+    options: StackPullRequestRebaseOptions,
+    deps?: StackRebaseRuntimeDeps
+  ) => Promise<StackRebaseResult>;
+  execGit?: (
+    args: string[],
+    options: {
+      cwd: string;
+      env: Record<string, string>;
+      maxBuffer: number;
+      timeout: number;
+      windowsHide: boolean;
+    }
+  ) => Promise<{ stdout: string }>;
+}
+
 /** Removes rebase workspaces a crashed or killed process left behind. */
-export async function cleanupStaleStackRebaseTempDirs(maxAgeMs = STALE_TEMP_DIR_MAX_AGE_MS) {
-  const root = tmpdir();
+export async function cleanupStaleStackRebaseTempDirs(
+  maxAgeMs = STALE_TEMP_DIR_MAX_AGE_MS,
+  root = tmpdir()
+) {
   let entries: string[];
   try {
     entries = await readdir(root);
@@ -399,7 +420,8 @@ async function acquireRemoteStackLock(stackLockKey: string): Promise<(() => Prom
  * rewritten branches in one atomic push. Nothing is pushed unless every Layer replays.
  */
 export async function rebasePullRequestStack(
-  options: StackPullRequestRebaseOptions
+  options: StackPullRequestRebaseOptions,
+  deps: StackRebaseRuntimeDeps = {}
 ): Promise<StackRebaseResult> {
   const { stackLockKey } = options;
   if (activeStacks.has(stackLockKey)) {
@@ -419,7 +441,7 @@ export async function rebasePullRequestStack(
   try {
     const releaseRemoteLock = await acquireRemoteStackLock(stackLockKey);
     try {
-      return await runStackRebase(options);
+      return await (deps.run ?? runStackRebase)(options, deps);
     } finally {
       await releaseRemoteLock?.();
     }
@@ -429,10 +451,10 @@ export async function rebasePullRequestStack(
   }
 }
 
-async function assertTempDiskSpace() {
+async function assertTempDiskSpace(checkStatfs: typeof statfs = statfs) {
   let info: Awaited<ReturnType<typeof statfs>>;
   try {
-    info = await statfs(tmpdir());
+    info = await checkStatfs(tmpdir());
   } catch (error: unknown) {
     console.warn('Stack rebase: could not check temporary disk space; proceeding.', error);
     return;
@@ -446,13 +468,10 @@ async function assertTempDiskSpace() {
   }
 }
 
-async function runStackRebase({
-  remote,
-  accessToken,
-  trunk,
-  layers,
-  replayMode,
-}: StackPullRequestRebaseOptions): Promise<StackRebaseResult> {
+async function runStackRebase(
+  { remote, accessToken, trunk, layers, replayMode }: StackPullRequestRebaseOptions,
+  deps: StackRebaseRuntimeDeps = {}
+): Promise<StackRebaseResult> {
   const results: StackRebaseLayerResult[] = [];
   const active = layers.filter(isActive);
   assertValidLayers(trunk, active);
@@ -462,9 +481,14 @@ async function runStackRebase({
     return { ok: true, results };
   }
 
-  await assertTempDiskSpace();
+  await assertTempDiskSpace(deps.statfs);
 
-  const deadline = Date.now() + STACK_REBASE_TIMEOUT_MS;
+  const now = deps.now ?? Date.now;
+  const execGit =
+    deps.execGit ??
+    ((args: string[], options: Parameters<NonNullable<StackRebaseRuntimeDeps['execGit']>>[1]) =>
+      exec('git', args, options));
+  const deadline = now() + STACK_REBASE_TIMEOUT_MS;
   const cwd = await mkdtemp(join(tmpdir(), TEMP_DIR_PREFIX));
   const globalConfig = join(cwd, 'gitpulse-global-config');
   const messageFile = join(cwd, 'gitpulse-message');
@@ -491,12 +515,12 @@ async function runStackRebase({
     : env;
 
   const git: LayerGit = async (args, { network = false, env: extraEnv = {} } = {}) => {
-    const remainingMs = deadline - Date.now();
+    const remainingMs = deadline - now();
     if (remainingMs <= 0) {
       throw createError({ statusCode: 504, statusMessage: TIMEOUT_MESSAGE });
     }
     try {
-      const { stdout } = await exec('git', args, {
+      const { stdout } = await execGit(args, {
         cwd,
         env: { ...(network ? transportEnv : env), ...extraEnv },
         maxBuffer: 16 * 1024 * 1024,

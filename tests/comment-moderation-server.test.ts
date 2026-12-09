@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -10,13 +10,7 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, {
-  createError,
-  defineEventHandler,
-  getQuery,
-  readBody,
-  definePrivateApiCoalescedEventHandler: defineEventHandler,
-});
+import { patchGlobals } from './helpers/globals';
 
 let node: Record<string, unknown> | null;
 let calls: Array<{ query: string; variables: Record<string, unknown> }> = [];
@@ -26,9 +20,6 @@ let restData: unknown = [];
 let restResponses: Record<string, unknown> = {};
 let readGraphql: ((query: string, variables: Record<string, unknown>) => unknown) | undefined;
 let signedIn = true;
-Object.assign(globalThis, {
-  getUserSession: async () => (signedIn ? { secure: { access_token: 'test-token' } } : {}),
-});
 const restCalls: Array<{ route: string; parameters: unknown }> = [];
 const github = {
   request: async (route: string, parameters: unknown) => {
@@ -51,7 +42,20 @@ const github = {
     return readGraphql ? readGraphql(query, variables) : { nodes: [node] };
   },
 };
+
+const restoreGlobals = patchGlobals({
+  createError,
+  defineEventHandler,
+  getQuery,
+  readBody,
+  definePrivateApiCoalescedEventHandler: defineEventHandler,
+  getUserSession: async () => (signedIn ? { secure: { access_token: 'test-token' } } : {}),
+  getGitHubClient: async () => github,
+  parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
+});
+
 const auth = await import('../server/utils/github-auth-utils');
+const duplicateTargets = await import('../server/utils/issue-duplicate-target-utils');
 const githubAdapter = {
   ...auth,
   getGitHubClient: async (event: Parameters<typeof auth.getAccessToken>[0]) => {
@@ -61,15 +65,13 @@ const githubAdapter = {
 };
 void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
 void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-void mock.module(
-  '#server/utils/comment-moderation-utils',
-  () => import('../server/utils/comment-moderation-utils')
-);
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  void mock.module('#server/utils/issue-duplicate-target-utils', () => duplicateTargets);
+  restoreGlobals();
+});
 const mutation = (await import('../server/api/comments/moderation.post')).default;
 const csrf = (await import('../server/middleware/csrf')).default;
 const router = createRouter().post('/api/comments/moderation', mutation);
@@ -228,30 +230,10 @@ test('reads node identity, hidden state and only explicit capabilities at the HT
   expect(calls[0].variables).toEqual({ ids: ['IC_1'] });
 });
 test('issue timeline pagination preserves existing identity and enriches hidden comments from GitHub nodes', async () => {
-  void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-  void mock.module(
-    '#server/utils/github-pagination',
-    () => import('../server/utils/github-pagination')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-normalizers',
-    () => import('../server/utils/github-timeline-normalizers')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-post-processing-utils',
-    () => import('../server/utils/github-timeline-post-processing-utils')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-response-utils',
-    () => import('../server/utils/github-timeline-response-utils')
-  );
   void mock.module('#server/utils/issue-duplicate-target-utils', () => ({
+    ...duplicateTargets,
     attachClosedEventDuplicateTargets: async () => {},
   }));
-  Object.assign(globalThis, {
-    getGitHubClient: async () => github,
-    parsePaginationNumber: (value: unknown, fallback: number) => Number(value) || fallback,
-  });
   const handler = (await import('../server/api/issues/[owner]/[repo]/[issue_number]/timeline.get'))
     .default;
   restData = [{ id: 12, node_id: 'IC_1', event: 'commented', body: 'Context' }];
@@ -284,18 +266,6 @@ test('issue timeline pagination preserves existing identity and enriches hidden 
 });
 
 test('Workspace reads preserve inline comment IDs and enrich object capabilities', async () => {
-  void mock.module(
-    '#server/utils/github-id-utils',
-    () => import('../server/utils/github-id-utils')
-  );
-  void mock.module(
-    '#server/utils/github-pagination',
-    () => import('../server/utils/github-pagination')
-  );
-  void mock.module(
-    '#server/utils/github-pr-review-threads-utils',
-    () => import('../server/utils/github-pr-review-threads-utils')
-  );
   const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/comments.get'))
     .default;
   restData = [{ id: 12, node_id: 'IC_1', body: 'Inline', path: 'src/app.ts', position: 2 }];
@@ -333,40 +303,6 @@ test('Workspace reads preserve inline comment IDs and enrich object capabilities
 });
 
 test('PR timeline distinguishes reviews, inline replies and CommitComment despite shared display classification', async () => {
-  void mock.module('#shared/utils/pr-checks', () => import('../shared/utils/pr-checks'));
-  void mock.module(
-    '#shared/utils/pull-request-conflicts',
-    () => import('../shared/utils/pull-request-conflicts')
-  );
-  void mock.module(
-    '#server/utils/github-graphql-utils',
-    () => import('../server/utils/github-graphql-utils')
-  );
-  void mock.module('#shared/utils/reactions', () => import('../shared/utils/reactions'));
-  void mock.module(
-    '#server/utils/github-pagination',
-    () => import('../server/utils/github-pagination')
-  );
-  void mock.module(
-    '#server/utils/github-pr-timeline-supplement-utils',
-    () => import('../server/utils/github-pr-timeline-supplement-utils')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-normalizers',
-    () => import('../server/utils/github-timeline-normalizers')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-post-processing-utils',
-    () => import('../server/utils/github-timeline-post-processing-utils')
-  );
-  void mock.module(
-    '#server/utils/github-timeline-response-utils',
-    () => import('../server/utils/github-timeline-response-utils')
-  );
-  void mock.module(
-    '#server/utils/pr-check-rollup-graphql-utils',
-    () => import('../server/utils/pr-check-rollup-graphql-utils')
-  );
   const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/timeline.get'))
     .default;
   restResponses = {
@@ -427,14 +363,6 @@ test('PR timeline distinguishes reviews, inline replies and CommitComment despit
 });
 
 test('Discussion reads and reply pagination retain hidden state and explicit viewer abilities', async () => {
-  void mock.module(
-    '#server/utils/github-discussion-utils',
-    () => import('../server/utils/github-discussion-utils')
-  );
-  void mock.module(
-    '#server/utils/repo-route-utils',
-    () => import('../server/utils/repo-route-utils')
-  );
   const detail = (await import('../server/api/discussions/[owner]/[repo]/[discussion_number].get'))
     .default;
   const replies = (
