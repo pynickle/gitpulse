@@ -17,6 +17,7 @@ import {
 import { computed, type Component } from 'vue';
 
 import type {
+  MilestoneDetailItemSortKey,
   MilestoneIssueItem,
   MilestonePaginationMeta,
   MilestoneStateFilter,
@@ -34,12 +35,6 @@ import FilterDropdown, { type FilterItem } from '~/components/ui/FilterDropdown.
 import GitHubAvatar from '~/components/ui/GitHubAvatar.vue';
 import MarkdownRenderer from '~/components/ui/MarkdownRenderer.vue';
 import PageErrorState from '~/components/ui/PageErrorState.vue';
-
-export type MilestoneDetailItemSortKey =
-  | 'updated-desc'
-  | 'created-desc'
-  | 'created-asc'
-  | 'comments-desc';
 
 interface StateOption {
   value: MilestoneStateFilter;

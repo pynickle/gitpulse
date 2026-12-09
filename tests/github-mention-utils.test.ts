@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
+import { fetchRepositoryMentionSuggestions } from '../server/utils/github-mention-utils';
 
 const collaborators = [
   {
@@ -21,24 +21,6 @@ const octokitRequest = mock(async () => ({
   data: collaborators,
   headers: {},
 }));
-
-void mock.module('#shared/utils/reactions', () => ({
-  ...reactions,
-}));
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-void mock.module('#shared/types/mention-suggestions', () => ({}));
-void mock.module('#shared/utils/markdown-mentions', () => ({
-  GITHUB_MENTION_LOGIN_PATTERN: '[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?',
-  buildGitHubMentionUrl: (login: string) => `https://github.com/${login}`,
-  isValidGitHubMentionLogin: (login: string) =>
-    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(login),
-}));
-
-const { fetchRepositoryMentionSuggestions } = await import('../server/utils/github-mention-utils');
 
 describe('fetchRepositoryMentionSuggestions', () => {
   afterEach(() => {

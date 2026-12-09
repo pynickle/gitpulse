@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -9,7 +9,9 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, { createError, defineEventHandler, readBody });
+import { patchGlobals } from './helpers/globals';
+
+const restoreGlobals = patchGlobals({ createError, defineEventHandler, readBody });
 
 interface RestCall {
   route: string;
@@ -43,14 +45,12 @@ const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
 void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
 void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-void mock.module(
-  '#server/utils/repo-route-utils',
-  () => import('../server/utils/repo-route-utils')
-);
-void mock.module(
-  '#server/utils/pr-archive-utils',
-  () => import('../server/utils/pr-archive-utils')
-);
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/archive.post'))
   .default;

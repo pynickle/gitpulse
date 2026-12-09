@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -10,12 +10,6 @@ import {
   useSession,
 } from 'h3';
 
-import * as envBoolean from '../shared/utils/env-boolean';
-import * as storageEnv from '../shared/utils/user-settings-storage-env';
-
-void mock.module('#shared/utils/env-boolean', () => envBoolean);
-void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
-
 const octokitRequest = mock(async () => ({
   data: {
     id: 1,
@@ -25,9 +19,15 @@ const octokitRequest = mock(async () => ({
   },
 }));
 
+const realAuthUtils = await import('../server/utils/github-auth-utils');
 void mock.module('../server/utils/github-auth-utils', () => ({
+  ...realAuthUtils,
   createGitHubClient: () => ({ request: octokitRequest }),
 }));
+
+afterAll(() => {
+  void mock.module('../server/utils/github-auth-utils', () => realAuthUtils);
+});
 
 const sessionSecret = 'endpoint-rate-limit-test-secret-32-chars';
 const originalGlobals = {

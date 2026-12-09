@@ -50,7 +50,6 @@ describe('LanguageSwitcher', () => {
   test('replaces the current history entry with the other locale URL', async () => {
     const { root } = dom.mount(Switcher);
 
-    expect(root.querySelector('.filter-dropdown-panel')).toBeNull();
     expect(button(root, 'English')?.getAttribute('aria-pressed')).toBe('true');
     expect(button(root, '中文')?.getAttribute('aria-pressed')).toBe('false');
 

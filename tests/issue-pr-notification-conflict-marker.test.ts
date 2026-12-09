@@ -1,22 +1,15 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
+import { toDashboardIssuePrCard } from '../app/utils/dashboardIssuePrCard';
 import { getDashboardSubjectStateVisual } from '../app/utils/getDashboardSubjectStateVisual';
 import { parseGitHubRepoPath } from '../app/utils/parseGitHubRepoPath';
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
 import * as prChecks from '../shared/utils/pr-checks';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
 import * as subIssues from '../shared/utils/sub-issues';
 import { compileVue } from './helpers/compile-vue';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-void mock.module('#shared/utils/pr-checks', () => prChecks);
-void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-void mock.module('#shared/utils/sub-issues', () => subIssues);
-
-const { toDashboardIssuePrCard } = await import('../app/utils/dashboardIssuePrCard');
 
 const icon = defineComponent({ setup: () => () => h('svg') });
 const stub = defineComponent({ setup: () => () => h('div') });
@@ -52,7 +45,7 @@ const IssuePrNotificationItem = await compileVue(
     'virtual:app-runtime': {
       useI18n: () => ({ t: (key: string) => key, locale: shallowRef('en') }),
       useCheckListModal: () => ({ open: () => {} }),
-      useRelativeTimeNow: () => shallowRef(new Date().toISOString()),
+      useRelativeTimeNow: () => shallowRef('2026-10-01T12:00:00.000Z'),
     },
     'virtual:formatters': {
       formatDurationFromNow: () => '3 hours ago',

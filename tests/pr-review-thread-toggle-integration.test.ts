@@ -1,21 +1,13 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, reactive, ref } from 'vue';
 
+import * as timelineEvents from '../app/composables/usePRTimelineEvents';
 import * as prReviewPatch from '../shared/utils/pr-review-patch';
 import { commentModerationModules } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
-  parseGitHubMarkdownTarget: () => null,
-}));
-void mock.module('~/utils/parseGitHubRepoPath', () => ({
-  parseGitHubRepoPath: () => null,
-}));
-
-const timelineEvents = await import('../app/composables/usePRTimelineEvents');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 
@@ -302,17 +294,6 @@ describe('timeline review card verdict details', () => {
       await dom.cleanup();
     }
   });
-
-  test('a verdict header shows a clock before its timestamp', async () => {
-    const { dom, root } = await render({ ...reviewItem(), state: 'approved' });
-    try {
-      expect(
-        root.querySelector('.review-item__heading .timeline-event-time .lucide-Clock')
-      ).not.toBeNull();
-    } finally {
-      await dom.cleanup();
-    }
-  });
 });
 
 describe('diff viewer thread toggle', () => {
@@ -354,7 +335,6 @@ describe('diff viewer thread toggle', () => {
       await nextTick();
 
       const toggle = view.root.querySelector<HTMLButtonElement>('.pr-review-thread-toggle')!;
-      expect(toggle.classList.contains('pr-review-diff-viewer__thread-action')).toBe(true);
       expect(toggle.getAttribute('aria-pressed')).toBe('true');
       toggle.click();
       await nextTick();

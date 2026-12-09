@@ -47,7 +47,7 @@ The test: Every changed line should trace directly to the user's request.
 ## Commands
 
 - `bun run build` is reserved for CI; run it locally only when asked. `bun run generate` is the static export.
-- `bun test --parallel` isolates each file, so a test installs its own `mock.module` aliases before importing the module under test.
+- `bun test --parallel tests` (`bun run test`) scopes root tests to `tests/`; `bunfig.toml` preloads `tests/preload.ts` to resolve `#shared/*`, `#server/utils/*`, `~/utils/*`, and `~/composables/*`, pin `TZ=UTC`, and strip leak-prone host env vars, so tests do not add boilerplate alias-shim `mock.module` calls (ADR 0060). Reserve `mock.module` for genuine behavioral stubs and restore them in `afterAll` so non-isolated `bun test tests` stays clean.
 - The extension is a separate WXT package; `cd extension && bun install` may be needed for WXT/editor state.
 
 ## Layout & Wiring
@@ -58,6 +58,12 @@ The test: Every changed line should trace directly to the user's request.
 - `shared/data/*.json` holds language-neutral data **both clients** read — presentation values live there, never in a stylesheet literal and never per client; the `gitpulse` Theme Preset palette is the worked example.
 - Logical navigation history is **derived from the route** — pages and components must never record it manually. The client plugin feeds each `router.afterEach` into `useNavigationHistory` → `applyLogicalNavigationEvent` (`app/utils/navigationEntryRouting.ts`); logical Back/Home are the same function. New dashboard URL shapes must be added to `routeToNavigationEntry` and covered by `tests/navigation-entry-routing.test.ts`. An inadmissible dashboard child URL (`/dashboard/wiki` without `?repo=`) redirects to the dashboard root after the auth gate (`app/middleware/dashboard-route-shape.global.ts`); cover new child pages in `tests/dashboard-route-shape.test.ts`.
 - Dashboard child pages (`/dashboard/profile`, `/dashboard/releases`, `/dashboard/wiki`, …) must use the generic **Back + Home** header via `useNavigationRouting` unless explicitly required otherwise; never hardcode labels, back targets, or local route fallbacks — `resolveNavigationEntryRoute` is the only resolver.
+
+## Structure
+
+- A dashboard child page stays a thin route shell: the overlay header, the route, and which view is open. Data fetching, request-ID race guards, permissions, and CRUD modal state machines live in composables. A view with more than one panel lives in that feature's component directory.
+- A component owns its styles in `<style scoped lang="scss">` (ADR 0057). Shared rules are a partial each owner `@use`s inside that scoped block, so a parent does not carry an unscoped sheet for its children.
+- A composable that owns a workflow keeps the state machine, request cancellation, error recovery, and reset in that composable. HTTP for the workflow is called from there.
 
 ## Pointer contract (Web, ADR 0049)
 
@@ -128,6 +134,7 @@ The test: Every changed line should trace directly to the user's request.
 
 ## Testing
 
+- The root test suite's sole external CLI prerequisite is `git >= 2.40` on `PATH` (no `.nuxt/` build artifacts or Python runtime required); Flutter Python packaging tests live in `flutter/tool/` under Flutter CI.
 - Timeline/detail response shapes and launch GitHub URL mappings are the highest-risk surfaces; re-verify against real GitHub payloads and cover new launch mappings in `tests/resolve-gitpulse-launch-route.test.ts`.
 - Drive a real browser — Chrome DevTools, browser-use, or clicking through `bun run dev` — only when the user explicitly asks for browser testing; do not start the dev server on your own initiative.
 

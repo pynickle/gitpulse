@@ -1,11 +1,9 @@
 import type { Octokit } from '@octokit/core';
 import * as z from 'zod';
 
-import {
-  fetchPaginatedArray,
-  fetchPRReviewMetadata,
-  type TimelineReviewMetadata,
-} from '#server/utils/github-timeline-utils';
+import { fetchPaginatedArray } from '#server/utils/github-pagination';
+import { fetchPRReviewMetadata } from '#server/utils/github-pr-timeline-supplement-utils';
+import type { TimelineReviewMetadata } from '#server/utils/github-timeline-types';
 import { parseZodRequestBody } from '#server/utils/zod-validation-utils';
 import {
   isCopilotReviewer,

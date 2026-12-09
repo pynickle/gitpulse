@@ -1,57 +1,81 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import * as envBoolean from '../shared/utils/env-boolean';
-void mock.module('#shared/utils/env-boolean', () => envBoolean);
+import * as gitAvailability from '../server/utils/git-availability';
+import { patchGlobals, saveEnvKeys, setEnvPath } from './helpers/globals';
+import { assertHostGitVersion } from './helpers/stack-rebase-fixture';
 
-const gitAvailability = await import('../server/utils/git-availability');
+const restoreModuleGlobals = patchGlobals({
+  createError: (input: unknown) => Object.assign(new Error(), input),
+  defineNitroPlugin: <T>(plugin: T) => plugin,
+});
 
-// `createError` is a Nitro global at runtime; a bare `bun test` run supplies it here.
-Object.assign(globalThis, { createError: (input: unknown) => Object.assign(new Error(), input) });
+const { registerGitAvailabilityPlugin } = await import('../server/plugins/git-availability');
 
-const originalPath = process.env.PATH;
-const originalRuntimeConfig = globalThis.useRuntimeConfig;
+let restorePath: (() => void) | null = null;
+let restoreRuntimeConfig: (() => void) | null = null;
 
 /** The flag lives in runtimeConfig; the probe reads it on every call. */
 function setGitEnabled(value: string | boolean | undefined) {
-  globalThis.useRuntimeConfig = (() => ({
-    gitpulse: value === undefined ? {} : { gitEnabled: value },
-  })) as typeof useRuntimeConfig;
+  restoreRuntimeConfig?.();
+  restoreRuntimeConfig = patchGlobals({
+    useRuntimeConfig: () => ({
+      gitpulse: value === undefined ? {} : { gitEnabled: value },
+    }),
+  });
 }
 
 beforeEach(() => {
+  restorePath = saveEnvKeys('PATH');
   gitAvailability.resetGitAvailabilityForTesting();
   setGitEnabled('true');
 });
 
 afterEach(() => {
-  process.env.PATH = originalPath;
-  globalThis.useRuntimeConfig = originalRuntimeConfig;
+  restorePath?.();
+  restorePath = null;
+  restoreRuntimeConfig?.();
+  restoreRuntimeConfig = null;
   gitAvailability.resetGitAvailabilityForTesting();
 });
 
+afterAll(() => {
+  restoreModuleGlobals();
+});
+
 describe('git availability', () => {
-  test('reports the Git on this host as available', async () => {
+  test('reports the Git (>= 2.40) on this host as available', async () => {
+    assertHostGitVersion();
     const availability = await gitAvailability.resolveGitAvailability();
 
     expect(availability).toEqual({ available: true });
   });
 
   test('answers with a reason instead of throwing when the host has no Git', async () => {
-    process.env.PATH = join(tmpdir(), 'gitpulse-no-git-on-this-host');
+    setEnvPath(join(tmpdir(), 'gitpulse-no-git-on-this-host'));
 
-    const availability = await gitAvailability.resolveGitAvailability();
-
-    expect(availability).toEqual({ available: false, reason: 'git_missing' });
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const availability = await gitAvailability.resolveGitAvailability();
+      expect(availability).toEqual({ available: false, reason: 'git_missing' });
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 
   test('spawns Git once and serves the answer from memory afterwards', async () => {
-    process.env.PATH = join(tmpdir(), 'gitpulse-no-git-on-this-host');
-    await gitAvailability.resolveGitAvailability();
+    setEnvPath(join(tmpdir(), 'gitpulse-no-git-on-this-host'));
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await gitAvailability.resolveGitAvailability();
+    } finally {
+      warnSpy.mockRestore();
+    }
 
-    // A PATH that now resolves Git would change a fresh probe, not the cached one.
-    process.env.PATH = originalPath;
+    // Restoring PATH would change a fresh probe, not the cached one.
+    restorePath?.();
+    restorePath = saveEnvKeys('PATH');
 
     expect(await gitAvailability.resolveGitAvailability()).toEqual({
       available: false,
@@ -61,7 +85,7 @@ describe('git availability', () => {
 
   test('reports the capability as switched off, and never reaches for Git', async () => {
     setGitEnabled('false');
-    process.env.PATH = join(tmpdir(), 'gitpulse-no-git-on-this-host');
+    setEnvPath(join(tmpdir(), 'gitpulse-no-git-on-this-host'));
 
     expect(await gitAvailability.resolveGitAvailability()).toEqual({
       available: false,
@@ -69,14 +93,15 @@ describe('git availability', () => {
     });
   });
 
-  test('treats only an explicit off as off, so a deployment that never set the flag keeps Git', async () => {
+  test('treats only an explicit off as off, so a deployment that never set the flag keeps Git', () => {
     for (const value of [undefined, '', 'true', 'yes', 'maybe']) {
-      gitAvailability.resetGitAvailabilityForTesting();
       setGitEnabled(value);
-
-      expect(await gitAvailability.resolveGitAvailability()).toEqual({ available: true });
+      expect(gitAvailability.resolveGitEnabled()).toBe(true);
     }
+    setGitEnabled('false');
+    expect(gitAvailability.resolveGitEnabled()).toBe(false);
   });
+
   test('deduplicates concurrent probes on cold start', async () => {
     const [first, second] = await Promise.all([
       gitAvailability.resolveGitAvailability(),
@@ -145,5 +170,65 @@ describe('the route gate', () => {
     gitAvailability.setGitAvailable(true);
 
     await expect(gitAvailability.assertGitAvailable(event)).resolves.toBeUndefined();
+  });
+});
+
+describe('git availability plugin', () => {
+  test('schedules an unrefed 15-minute cleanup interval when Git is available and clears it on close', async () => {
+    gitAvailability.setGitAvailable(true);
+
+    const closeCallbacks: Array<() => void> = [];
+    const cleanupSpy = mock(() => {});
+    const unrefSpy = mock(() => {});
+    const fakeTimer = { unref: unrefSpy } as unknown as ReturnType<typeof setInterval>;
+    const setIntervalSpy = spyOn(globalThis, 'setInterval').mockImplementation(() => fakeTimer);
+    const clearIntervalSpy = spyOn(globalThis, 'clearInterval').mockImplementation(() => {});
+
+    try {
+      await registerGitAvailabilityPlugin(
+        {
+          hooks: {
+            hook(name, callback) {
+              if (name === 'close') closeCallbacks.push(callback);
+            },
+          },
+        },
+        { cleanupStaleTempDirs: cleanupSpy }
+      );
+
+      expect(cleanupSpy).toHaveBeenCalledTimes(1);
+      expect(setIntervalSpy).toHaveBeenCalledTimes(1);
+      expect(setIntervalSpy.mock.calls[0]?.[1]).toBe(15 * 60_000);
+      expect(unrefSpy).toHaveBeenCalledTimes(1);
+      expect(closeCallbacks.length).toBe(1);
+
+      closeCallbacks[0]?.();
+      expect(clearIntervalSpy).toHaveBeenCalledWith(fakeTimer);
+    } finally {
+      setIntervalSpy.mockRestore();
+      clearIntervalSpy.mockRestore();
+    }
+  });
+
+  test('does not schedule a periodic cleanup interval when Git is disabled', async () => {
+    setGitEnabled('false');
+
+    const cleanupSpy = mock(() => {});
+    const setIntervalSpy = spyOn(globalThis, 'setInterval');
+    try {
+      await registerGitAvailabilityPlugin(
+        {
+          hooks: {
+            hook() {},
+          },
+        },
+        { cleanupStaleTempDirs: cleanupSpy }
+      );
+
+      expect(cleanupSpy).toHaveBeenCalledTimes(1);
+      expect(setIntervalSpy).not.toHaveBeenCalled();
+    } finally {
+      setIntervalSpy.mockRestore();
+    }
   });
 });

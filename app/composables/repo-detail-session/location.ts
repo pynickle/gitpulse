@@ -1,6 +1,7 @@
 import { computed, shallowRef } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 
+import { getQueryParamValue } from '~/utils/getQueryParamValue';
 import {
   buildRepoDetailPanelQuery,
   parseRepoDetailListQuery,
@@ -9,8 +10,7 @@ import {
   parseRepoDetailPage,
   parseRepoDetailSection,
   type RepoDetailSection,
-} from '~/utils/dashboardUrlNavigationUtils';
-import { getQueryParamValue } from '~/utils/getQueryParamValue';
+} from '~/utils/repoDetailPanelQuery';
 import {
   DEFAULT_REPO_ISSUE_PR_SORT,
   normalizeRepoIssuePrSort,

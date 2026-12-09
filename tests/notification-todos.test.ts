@@ -1,12 +1,10 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
+import {
+  createNotificationTodoItem,
+  getNotificationTodoId,
+} from '../app/composables/useNotificationTodos';
 import type { DashboardNotification } from '../shared/types/notifications';
-
-const userSettingsUtils = await import('../shared/utils/user-settings');
-void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-
-const { createNotificationTodoItem, getNotificationTodoId } =
-  await import('../app/composables/useNotificationTodos');
 
 const createIssueNotification = (id: string): DashboardNotification => ({
   id,

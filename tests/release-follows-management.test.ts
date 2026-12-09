@@ -1,28 +1,19 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { computed, defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 
+import { useFollowedRepositoryMetadata } from '../app/composables/useFollowedRepositoryMetadata';
+import {
+  createInitialUserSettingsRequestState,
+  createUserSettingsActions,
+} from '../app/composables/user-settings/store';
+import { useReleaseFollows } from '../app/composables/useReleaseFollows';
 import { formatCompactNumber } from '../app/utils/formatCompactNumber';
 import { getLanguageColor } from '../app/utils/languageColors';
 import english from '../i18n/locales/en.json';
 import type { FollowedRepositoryMetadataResult } from '../shared/types/release-follows';
-import * as tabGroups from '../shared/types/tab-groups';
 import type { UserSettings, UserSettingsPatch } from '../shared/types/user-settings';
-import * as bundledFonts from '../shared/utils/bundled-fonts';
-import * as followUtils from '../shared/utils/release-follows';
-import * as userSettingsUtils from '../shared/utils/user-settings';
-
-void mock.module('#shared/types/tab-groups', () => tabGroups);
-void mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
-void mock.module('#shared/utils/release-follows', () => followUtils);
-void mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-
-const { createDefaultUserSettings, mergeUserSettingsPatch } = userSettingsUtils;
-const { createInitialUserSettingsRequestState, createUserSettingsActions } =
-  await import('../app/composables/user-settings/store');
-const { useReleaseFollows } = await import('../app/composables/useReleaseFollows');
-const { useFollowedRepositoryMetadata } =
-  await import('../app/composables/useFollowedRepositoryMetadata');
+import { createDefaultUserSettings, mergeUserSettingsPatch } from '../shared/utils/user-settings';
 import { compileVue as compileSfc } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { interpolateTranslation } from './helpers/translation';
@@ -192,15 +183,14 @@ function harness(options?: {
     loginRevision: 1,
   };
 
-  if (!globalThis.ResizeObserver) {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-  }
-
   const dom = createVueDom({
+    ResizeObserver:
+      globalThis.ResizeObserver ??
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
     formatCompactNumber,
     useI18n: () => ({ locale: shallowRef('en'), t: translate }),
     useUserSession: () => ({ user }),
@@ -693,6 +683,10 @@ test.each([
       y: top,
       toJSON: () => ({}),
     });
+    const originalRect = Object.getOwnPropertyDescriptor(
+      page.dom.window.HTMLElement.prototype,
+      'getBoundingClientRect'
+    );
     Object.defineProperty(page.dom.window.HTMLElement.prototype, 'getBoundingClientRect', {
       configurable: true,
       value(this: HTMLElement) {
@@ -715,27 +709,39 @@ test.each([
         return rect(0, 0);
       },
     });
-    const initialScrollTop = (view === 'detailed' ? 120 : compactHeight) * 4 + offset;
-    scroller!.scrollTop = initialScrollTop;
-    const viewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
-      (item) => {
-        const box = item.getBoundingClientRect();
-        return box.bottom > 0 && box.top < 160;
-      }
-    );
-    expect(viewed?.dataset.followedId).toBe('R_4');
+    try {
+      const initialScrollTop = (view === 'detailed' ? 120 : compactHeight) * 4 + offset;
+      scroller!.scrollTop = initialScrollTop;
+      const viewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
+        (item) => {
+          const box = item.getBoundingClientRect();
+          return box.bottom > 0 && box.top < 160;
+        }
+      );
+      expect(viewed?.dataset.followedId).toBe('R_4');
 
-    page.buttonIn(page.desktop(), view === 'compact' ? 'Detailed' : 'Compact').click();
-    await flush();
+      page.buttonIn(page.desktop(), view === 'compact' ? 'Detailed' : 'Compact').click();
+      await flush();
 
-    const stillViewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
-      (item) => {
-        const box = item.getBoundingClientRect();
-        return box.bottom > 0 && box.top < 160;
+      const stillViewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
+        (item) => {
+          const box = item.getBoundingClientRect();
+          return box.bottom > 0 && box.top < 160;
+        }
+      );
+      expect(stillViewed?.dataset.followedId).toBe('R_4');
+      expect(scroller!.scrollTop).not.toBe(initialScrollTop);
+    } finally {
+      if (originalRect) {
+        Object.defineProperty(
+          page.dom.window.HTMLElement.prototype,
+          'getBoundingClientRect',
+          originalRect
+        );
+      } else {
+        Reflect.deleteProperty(page.dom.window.HTMLElement.prototype, 'getBoundingClientRect');
       }
-    );
-    expect(stillViewed?.dataset.followedId).toBe('R_4');
-    expect(scroller!.scrollTop).not.toBe(initialScrollTop);
+    }
   }
 );
 

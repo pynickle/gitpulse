@@ -1,6 +1,6 @@
 import { computed } from 'vue';
 
-import type { DashboardNavigationEntry } from '../utils/dashboardUrlNavigationUtils';
+import type { DashboardNavigationEntry } from '../utils/dashboardNavigationEntry';
 import {
   applyLogicalNavigationEvent,
   createLogicalNavigationState,

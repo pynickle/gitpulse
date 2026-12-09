@@ -8,8 +8,14 @@ import { createVueDom } from './helpers/vue-dom';
 
 const icon = defineComponent({ render: () => h('svg') });
 
+const timelineLabels: Record<string, string> = {
+  'timeline.issueType': 'Issue',
+  'timeline.pullRequestType': 'PR',
+  'timeline.referenceUnavailable': 'Reference unavailable',
+};
+
 const useI18n = () => ({
-  t: (key: string) => key,
+  t: (key: string) => timelineLabels[key] ?? key,
   locale: shallowRef('en'),
 });
 
@@ -39,10 +45,17 @@ const EventBody = await compileVue(
   { useRelativeTimeNow: 'virtual:relative-time' }
 );
 
+const ReferenceSubject = await compileVue(
+  'app/components/dashboard/timeline/ReferenceSubject.vue',
+  { 'vue-i18n': { useI18n } },
+  { computed: 'vue' }
+);
+
 const ReferenceEvents = await compileVue(
   'app/components/dashboard/pr/PRTimelineReferenceEvents.vue',
   {
     'vue-i18n': { useI18n },
+    '~/components/dashboard/timeline/ReferenceSubject.vue': { default: ReferenceSubject },
     '~/composables/usePRTimelineEvents': {
       parseRepoFullName: (value: string) => {
         const [owner, repo] = value.split('/');
@@ -82,7 +95,7 @@ function mountReference(item: Record<string, unknown>) {
   return dom.mount(Harness).root;
 }
 
-test('a Linked Issue reuses the existing reference renderer', () => {
+test('a Linked Issue uses the same type-and-title chip as a parent issue', () => {
   const root = mountReference({
     kind: 'event',
     eventType: 'connected',
@@ -90,11 +103,19 @@ test('a Linked Issue reuses the existing reference renderer', () => {
       resourceType: 'issue',
       number: 3757,
       title: '[C#]: 无法删除模组：资源文件正在被占用',
+      repository: {
+        name: 'PCL-CE',
+        nameWithOwner: 'PCL-Community/PCL-CE',
+        owner: { login: 'PCL-Community' },
+      },
     },
   });
 
-  expect(root.textContent).toContain('connected this PR to');
-  expect(root.textContent).toContain('[C#]: 无法删除模组：资源文件正在被占用');
+  const text = root.textContent?.replace(/\s+/g, ' ').trim();
+  expect(text).toContain('connected this PR to');
+  expect(text).toContain('Issue #3757');
+  expect(text).toContain('[C#]: 无法删除模组：资源文件正在被占用');
+  expect(text).not.toContain('PCL-Community/PCL-CE');
 });
 
 test('an automatic base change names both branches and no person', () => {

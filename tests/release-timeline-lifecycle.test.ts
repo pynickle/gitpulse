@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import {
   defineComponent,
@@ -18,16 +18,10 @@ import type {
 } from '#shared/types/release-follows';
 
 import { getFollowedRepositoryQueries } from '../app/composables/followed-repositories/queries';
-import * as searchText from '../shared/utils/release-note-search-text';
+import { createReleaseTimelineSession } from '../app/composables/release-timeline/session';
+import { filterReleaseTimelineGroups } from '../app/utils/filterReleaseTimelineGroups';
 import * as timelineUtils from '../shared/utils/release-timeline';
 import { createVueDom } from './helpers/vue-dom';
-
-void mock.module('#shared/utils/release-timeline', () => timelineUtils);
-void mock.module('#shared/utils/release-note-search-text', () => searchText);
-const { filterReleaseTimelineGroups } = await import('../app/utils/filterReleaseTimelineGroups');
-
-const { createReleaseTimelineSession } =
-  await import('../app/composables/release-timeline/session');
 
 const scopes: EffectScope[] = [];
 const cleanups: (() => Promise<void>)[] = [];

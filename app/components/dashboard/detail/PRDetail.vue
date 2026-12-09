@@ -239,23 +239,14 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
-  onBeforeUnmount,
   ref,
   shallowRef,
   watch,
   type Component,
 } from 'vue';
 
-import type { IssueAssigneeMutationResponse, IssueAssigneeUser } from '#shared/types/assignees';
-import type { RepositoryLabel } from '#shared/types/labels';
-import type { RepositoryMilestone } from '#shared/types/milestones';
 import type { DashboardNotification } from '#shared/types/notifications';
-import type { PullRequestDetailResponse, PullRequestDetailViewModel } from '#shared/types/pulls';
-import {
-  hidesUnrequestedCopilot,
-  isCopilotReviewer,
-  type CopilotReviewEffort,
-} from '#shared/utils/copilot-review';
+import type { PullRequestDetailViewModel } from '#shared/types/pulls';
 import { resolveDetailSidebarMetadataCount } from '#shared/utils/detail-overlay-presentation';
 import DashboardPagination from '~/components/dashboard/DashboardPagination.vue';
 import DetailAssignees from '~/components/dashboard/detail/DetailAssignees.vue';
@@ -270,20 +261,9 @@ import PRTimelineEvents from '~/components/dashboard/pr/PRTimelineEvents.vue';
 import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useDetailOverlayChrome } from '~/composables/useDetailOverlayChrome';
 import { usePRCommitList } from '~/composables/usePRCommitList';
-import { createEmptyPRReviewersSummary } from '~/composables/usePRReviewers';
-import type {
-  PRReviewerCandidate,
-  PRReviewerCandidateWarning,
-  PRReviewerMutationPayload,
-  PRReviewerSummaryItem,
-} from '~/composables/usePRReviewers';
-import type { PRTimelineItem } from '~/composables/usePRTimelineEvents';
-import { normalizeRepoPermissions } from '~/utils/createEmptyRepoPermissions';
-import { createPullRequestDetailViewModel } from '~/utils/createPullRequestDetailViewModel';
+import { usePRDetailSession } from '~/composables/usePRDetailSession';
 import { formatPageMetaDescription } from '~/utils/formatPageMetaDescription';
-import { getFetchErrorMessage } from '~/utils/getFetchErrorMessage';
 import { handleRovingTablistKeydown } from '~/utils/handleRovingTablistKeydown';
-import { parseGitHubRepoPath } from '~/utils/parseGitHubRepoPath';
 
 type PRDetailPanel = 'conversation' | 'commits';
 
@@ -306,11 +286,6 @@ const PRReviewWorkspace = defineAsyncComponent(
 const PRReviewerRequestModal = defineAsyncComponent(
   () => import('~/components/dashboard/pr/PRReviewerRequestModal.vue')
 );
-
-interface PRTimelineResponse {
-  timeline?: PRTimelineItem[];
-  pageInfo?: { hasNextPage?: boolean };
-}
 
 type DetailSummaryTone = 'open' | 'closed' | 'merged' | 'draft';
 
@@ -337,50 +312,17 @@ const emit = defineEmits<{
   (e: 'close-review'): void;
 }>();
 
-const loadingTimeline = ref(false);
-const mergeStatusRefreshVersion = shallowRef(0);
-const currentPullRequest = ref(pullRequest);
-const { user: sessionUser } = useUserSession();
-const detailError = ref('');
-const timeline = ref<PRTimelineItem[]>([]);
-const timelineRequestId = ref(0);
-const detailRequestId = ref(0);
-const permissionRequestId = ref(0);
-const reviewerCandidateRequestId = ref(0);
-const reviewerSummaryRequestId = ref(0);
-const currentTimelinePage = ref(1);
-const hasNextTimelinePage = ref(false);
-const loadingMoreTimeline = ref(false);
-const isReviewWindowOpen = shallowRef(false);
-const isReviewerPickerOpen = shallowRef(false);
-const hasOpenedReviewerPicker = shallowRef(false);
-const activePanel = shallowRef<PRDetailPanel>('conversation');
-const loadingReviewerCandidates = shallowRef(false);
-const submittingReviewerRequest = shallowRef(false);
-const reviewerRequestsAvailable = shallowRef<boolean | null>(null);
-const reviewerPickerError = shallowRef('');
-const resolvingReviewThreadId = shallowRef<string | null>(null);
-const reviewerCandidates = ref<PRReviewerCandidate[]>([]);
-const reviewerCandidateWarnings = ref<PRReviewerCandidateWarning[]>([]);
-const selectedCopilotReviewEffort = shallowRef<CopilotReviewEffort | null>();
-const copilotReviewEfforts = shallowRef<CopilotReviewEffort[]>();
-const copilotRequestsAvailable = shallowRef<boolean | null>(null);
-const copilotReviewEffort = computed({
-  get: () =>
-    selectedCopilotReviewEffort.value === undefined
-      ? currentPullRequest.value.reviewers?.items.find(isCopilotReviewer)?.copilotReviewEffort
-      : (selectedCopilotReviewEffort.value ?? undefined),
-  set: (effort: CopilotReviewEffort | undefined) => {
-    selectedCopilotReviewEffort.value = effort ?? null;
-  },
-});
 const { t } = useI18n();
-const apiFetch = useGitPulseApiFetch();
-const { openModal, closeModal } = useModalState();
+const { user: sessionUser } = useUserSession();
+const { settings } = useUserSettings();
 const detailOverlayChrome = useDetailOverlayChrome();
+
+const isReviewWindowOpen = shallowRef(false);
+const activePanel = shallowRef<PRDetailPanel>('conversation');
 const detailScrollRef = ref<HTMLElement | null>(null);
 const mainColumnRef = ref<HTMLElement | null>(null);
 const detailHeaderRef = ref<HTMLElement | null>(null);
+
 const {
   isCompactHeaderVisible,
   onScroll: onCompactHeaderScroll,
@@ -390,101 +332,74 @@ const {
   headerElement: detailHeaderRef,
   thresholdSelector: '[data-detail-compact-threshold]',
 });
-const { fetchReviewerSummary, fetchReviewerCandidates, requestReviewers, removeReviewers } =
-  usePRReviewers();
+
+const {
+  currentPullRequest,
+  detailError,
+  repoPermissions,
+  mergeStatusRefreshVersion,
+  repoInfo,
+  repoOwner,
+  repoName,
+  canEditLabels,
+  canEditAssignees,
+  canEditMilestone,
+  canManagePullRequestState,
+  activeMilestone,
+  pullRequestAssignees,
+  reviewCommitId,
+  canOpenReviewWindow,
+  terminalMergeStatus,
+  timeline,
+  loadingTimeline,
+  hasNextTimelinePage,
+  loadingMoreTimeline,
+  resolvingReviewThreadId,
+  addTimelineEvent,
+  loadMoreTimeline,
+  toggleReviewThreadResolved,
+  isReviewerPickerOpen,
+  hasOpenedReviewerPicker,
+  loadingReviewerCandidates,
+  submittingReviewerRequest,
+  reviewerPickerError,
+  reviewerCandidates,
+  reviewerCandidateWarnings,
+  copilotReviewEffort,
+  copilotReviewEfforts,
+  canRequestReviewers,
+  hidesCopilotOffer,
+  canRequestCopilot,
+  reviewerCount,
+  openReviewerPicker,
+  closeReviewerPicker,
+  clearReviewerPickerError,
+  requestReviewerSelection,
+  rerequestReviewer,
+  removeReviewerRequest,
+  refreshPullRequestDetails: handlePullRequestHeadBranchUpdated,
+  refreshPullRequestAndTimeline: handlePullRequestStateUpdated,
+  refreshAfterQuickReview: handleQuickReviewSubmitted,
+  updateLabels,
+  updateMilestone,
+  updateAssignees,
+} = usePRDetailSession({
+  pullRequest: () => pullRequest,
+  viewerLogin: () => sessionUser.value?.login,
+  hideUnrequestedCopilot: () => settings.value.navigation.hideUnrequestedCopilot,
+  onReset: () => {
+    isReviewWindowOpen.value = false;
+    activePanel.value = 'conversation';
+    resetCompactHeader();
+  },
+});
 
 // SEO: dynamic title based on PR
 usePageMeta(
   computed(() => currentPullRequest.value?.title),
   {
-    description: computed(() => {
-      return formatPageMetaDescription(currentPullRequest.value?.body);
-    }),
+    description: computed(() => formatPageMetaDescription(currentPullRequest.value?.body)),
   }
-);
-
-const repoPermissions = ref(createEmptyRepoPermissions());
-
-const repoInfo = computed(() => {
-  const pullRequest = currentPullRequest.value;
-
-  return (
-    parseGitHubRepoPath(pullRequest?.repository_url) ||
-    parseGitHubRepoPath(pullRequest?.base?.repo?.url) ||
-    parseGitHubRepoPath(pullRequest?.head?.repo?.url) ||
-    null
-  );
-});
-
-const canEditLabels = computed(() => repoPermissions.value.canEditLabels);
-
-const canEditAssignees = computed(() => repoPermissions.value.canEditAssignees);
-
-const canEditMilestone = computed(() => repoPermissions.value.canEditMilestone);
-
-const activeMilestone = computed(() =>
-  currentPullRequest.value?.milestone
-    ? {
-        number: currentPullRequest.value.milestone.number,
-        title: currentPullRequest.value.milestone.title,
-      }
-    : null
-);
-
-const canRequestReviewers = computed(
-  () =>
-    Boolean(
-      repoPermissions.value.admin || repoPermissions.value.maintain || repoPermissions.value.push
-    ) && reviewerRequestsAvailable.value !== false
-);
-
-const { settings } = useUserSettings();
-
-const hidesCopilotOffer = computed(() =>
-  hidesUnrequestedCopilot({
-    hiding: settings.value.navigation.hideUnrequestedCopilot,
-    reviewerItems: currentPullRequest.value?.reviewers?.items,
-    requestedReviewers: currentPullRequest.value?.requested_reviewers,
-  })
-);
-
-// Use GitHub's offered reviewer, independently of collaborator write permissions.
-const canRequestCopilot = computed(
-  () =>
-    Boolean(
-      copilotRequestsAvailable.value ?? currentPullRequest.value.reviewers?.canRequestCopilot
-    ) &&
-    currentPullRequest.value.state === 'open' &&
-    !currentPullRequest.value.merged &&
-    !currentPullRequest.value.merged_at
-);
-
-// Repo triage+ rights, or the author closing/reopening their own pull request.
-const canManagePullRequestState = computed(() => {
-  if (repoPermissions.value.canManageItemState) return true;
-
-  const authorLogin = currentPullRequest.value?.user?.login;
-  return Boolean(authorLogin && authorLogin === sessionUser.value?.login);
-});
-
-const repoOwner = computed(() => repoInfo.value?.owner || '');
-
-const repoName = computed(() => repoInfo.value?.repo || '');
-
-const pullRequestAssignees = computed<IssueAssigneeUser[]>(() => {
-  if (Array.isArray(currentPullRequest.value?.assignees)) {
-    return currentPullRequest.value.assignees;
-  }
-
-  return currentPullRequest.value?.assignee ? [currentPullRequest.value.assignee] : [];
-});
-
-const reviewCommitId = computed(() => currentPullRequest.value?.head?.sha || '');
-
-const canOpenReviewWindow = computed(() =>
-  Boolean(
-    repoOwner.value && repoName.value && currentPullRequest.value?.number && reviewCommitId.value
-  )
 );
 
 const compactHeaderState = computed(() => {
@@ -502,51 +417,6 @@ const compactHeaderSummary = computed<CompactHeaderSummary>(() => {
     number: currentPullRequest.value?.number,
     state,
     stateTone: state === 'open' || state === 'merged' || state === 'draft' ? state : 'closed',
-  };
-});
-
-const terminalMergeStatus = computed(() => {
-  const pullRequest = currentPullRequest.value;
-  if (!pullRequest) {
-    return null;
-  }
-
-  const merged = Boolean(pullRequest.merged || pullRequest.merged_at);
-  if (!merged && pullRequest.state !== 'closed') {
-    return null;
-  }
-
-  const mergedBy = pullRequest.merged_by?.login
-    ? {
-        login: pullRequest.merged_by.login,
-        avatarUrl: pullRequest.merged_by.avatar_url ?? '',
-        htmlUrl: pullRequest.merged_by.html_url ?? '',
-      }
-    : null;
-
-  return {
-    state: merged ? ('merged' as const) : ('closed' as const),
-    merged,
-    mergedAt: pullRequest.merged_at ?? null,
-    mergedBy,
-    mergeCommitSha: pullRequest.merge_commit_sha ?? null,
-    mergeableState: pullRequest.mergeable_state ?? null,
-    mergeable: pullRequest.mergeable ?? null,
-    autoMerge: false,
-    draft: Boolean(pullRequest.draft),
-    reviewDecision: 'none' as const,
-    reviewSummary: {
-      approved: 0,
-      changesRequested: 0,
-    },
-    checkRollup: null,
-    headSha: pullRequest.head?.sha ?? null,
-    headBranch: pullRequest.head_branch ?? null,
-    viewerCanMerge: false,
-    behindBy: null,
-    baseRef: pullRequest.base?.ref ?? '',
-    baseSha: pullRequest.base?.sha ?? null,
-    viewerCanWriteHead: false,
   };
 });
 
@@ -584,38 +454,6 @@ const switchToPullRequest = (
   if (openReview) emit('switch-pull-request', owner, repo, pullNumber, true);
   else emit('switch-pull-request', owner, repo, pullNumber);
 };
-
-const addTimelineEvent = (event: PRTimelineItem) => {
-  timeline.value.push(event);
-};
-
-const openReviewerPicker = () => {
-  if (!canRequestReviewers.value && (hidesCopilotOffer.value || !canRequestCopilot.value)) {
-    return;
-  }
-
-  hasOpenedReviewerPicker.value = true;
-  isReviewerPickerOpen.value = true;
-  loadReviewerCandidates();
-};
-
-const closeReviewerPicker = () => {
-  isReviewerPickerOpen.value = false;
-};
-
-watch(isReviewerPickerOpen, (open, wasOpen) => {
-  if (open && !wasOpen) {
-    openModal();
-  } else if (!open && wasOpen) {
-    closeModal();
-  }
-});
-
-onBeforeUnmount(() => {
-  if (isReviewerPickerOpen.value) {
-    closeModal();
-  }
-});
 
 const panelTabs = computed<PRPanelTab[]>(() => [
   {
@@ -670,17 +508,6 @@ const openCommitsPanel = () => {
   selectPanel('commits');
 };
 
-const prReviewerCount = computed(() => {
-  const summaryItems = currentPullRequest.value?.reviewers?.items;
-  if (summaryItems) {
-    return summaryItems.length;
-  }
-  return (
-    (currentPullRequest.value?.requested_reviewers?.length ?? 0) +
-    (currentPullRequest.value?.requested_teams?.length ?? 0)
-  );
-});
-
 watch(
   () => ({
     available: Boolean(repoOwner.value && repoName.value && currentPullRequest.value?.number),
@@ -689,7 +516,7 @@ watch(
       kind: 'pull-request',
       labelCount: currentPullRequest.value?.labels?.length ?? 0,
       assigneeCount: pullRequestAssignees.value.length,
-      reviewerCount: prReviewerCount.value,
+      reviewerCount: reviewerCount.value,
     }),
     additions: currentPullRequest.value?.additions,
     deletions: currentPullRequest.value?.deletions,
@@ -727,509 +554,11 @@ const handleCommitsPageChange = (page: number) => {
   void goToCommitsPage(page);
 };
 
-const invalidateReviewerSummaryRequests = () => {
-  reviewerSummaryRequestId.value += 1;
-};
-
-/** Apply a response patch to a known-current pull request without replacing it wholesale. */
-const applyPullRequestPatch = (
-  current: PullRequestDetailViewModel,
-  patch: Partial<PullRequestDetailViewModel>
-) => {
-  currentPullRequest.value = { ...current, ...patch };
-};
-
-const loadReviewerSummary = async () => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) {
-    return;
-  }
-
-  const requestId = reviewerSummaryRequestId.value + 1;
-  const pullRequestIdentity = getPullRequestIdentity();
-  reviewerSummaryRequestId.value = requestId;
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-    const reviewers = await fetchReviewerSummary(owner, repo, pullNumber);
-
-    if (
-      requestId !== reviewerSummaryRequestId.value ||
-      pullRequestIdentity !== getPullRequestIdentity() ||
-      !currentPullRequest.value
-    ) {
-      return;
-    }
-
-    applyPullRequestPatch(currentPullRequest.value, { reviewers });
-  } catch (err: unknown) {
-    console.error('Error fetching pull request reviewer summary:', err);
-    if (
-      requestId === reviewerSummaryRequestId.value &&
-      pullRequestIdentity === getPullRequestIdentity() &&
-      currentPullRequest.value
-    ) {
-      applyPullRequestPatch(currentPullRequest.value, {
-        reviewers: createEmptyPRReviewersSummary([
-          {
-            source: 'reviewer-summary',
-            message: getFetchErrorMessage(err, t('prReview.reviewerPicker.summaryLoadFailed')),
-          },
-        ]),
-      });
-    }
-  }
-};
-
-const loadReviewerCandidates = async (query = '') => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) {
-    return;
-  }
-
-  const requestId = reviewerCandidateRequestId.value + 1;
-  const pullRequestIdentity = getPullRequestIdentity();
-  reviewerCandidateRequestId.value = requestId;
-  loadingReviewerCandidates.value = true;
-  reviewerPickerError.value = '';
-  reviewerCandidateWarnings.value = [];
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-    const data = await fetchReviewerCandidates(owner, repo, pullNumber, query);
-
-    if (
-      requestId !== reviewerCandidateRequestId.value ||
-      pullRequestIdentity !== getPullRequestIdentity()
-    ) {
-      return;
-    }
-
-    reviewerCandidates.value = data.items ?? [];
-    reviewerCandidateWarnings.value = data.warnings ?? [];
-    reviewerRequestsAvailable.value = data.canRequestReviewers;
-    copilotReviewEfforts.value = data.copilotReviewEfforts;
-    copilotRequestsAvailable.value = data.canRequestCopilot ?? null;
-    if (!data.canRequestReviewers && (hidesCopilotOffer.value || !canRequestCopilot.value)) {
-      isReviewerPickerOpen.value = false;
-    }
-  } catch (err: unknown) {
-    console.error('Error fetching pull request reviewer candidates:', err);
-    if (requestId === reviewerCandidateRequestId.value) {
-      reviewerCandidates.value = [];
-      reviewerCandidateWarnings.value = [];
-      reviewerPickerError.value = getFetchErrorMessage(
-        err,
-        t('prReview.reviewerPicker.loadFailed')
-      );
-    }
-  } finally {
-    if (requestId === reviewerCandidateRequestId.value) {
-      loadingReviewerCandidates.value = false;
-    }
-  }
-};
-
-const requestReviewerSelection = async (payload: PRReviewerMutationPayload) => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) {
-    return;
-  }
-
-  const pullRequestIdentity = getPullRequestIdentity();
-  submittingReviewerRequest.value = true;
-  reviewerPickerError.value = '';
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-    const data = await requestReviewers(owner, repo, pullNumber, {
-      ...payload,
-      ...(payload.reviewers?.some((login) => isCopilotReviewer({ login })) &&
-      copilotReviewEffort.value
-        ? { copilotReviewEffort: copilotReviewEffort.value }
-        : {}),
-    });
-
-    if (pullRequestIdentity !== getPullRequestIdentity() || !currentPullRequest.value) {
-      return;
-    }
-
-    applyPullRequestPatch(currentPullRequest.value, {
-      ...data.pullRequest,
-      reviewers: data.reviewers ?? currentPullRequest.value.reviewers,
-    });
-    invalidateReviewerSummaryRequests();
-    isReviewerPickerOpen.value = false;
-    reviewerCandidates.value = [];
-    reviewerCandidateWarnings.value = [];
-    void fetchTimeline();
-  } catch (err: unknown) {
-    console.error('Error requesting pull request reviewers:', err);
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      const message = getFetchErrorMessage(err, t('prReview.reviewerPicker.requestFailed'));
-      await Promise.allSettled([loadReviewerSummary(), loadReviewerCandidates()]);
-      if (pullRequestIdentity === getPullRequestIdentity()) reviewerPickerError.value = message;
-    }
-  } finally {
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      submittingReviewerRequest.value = false;
-    }
-  }
-};
-
-const createReviewerMutationPayload = (
-  reviewer: PRReviewerSummaryItem
-): PRReviewerMutationPayload => {
-  if (reviewer.kind === 'team') {
-    return { teamReviewers: reviewer.slug ? [reviewer.slug] : [] };
-  }
-
-  return { reviewers: reviewer.login ? [reviewer.login] : [] };
-};
-
-const rerequestReviewer = async (reviewer: PRReviewerSummaryItem) => {
-  if (
-    !(isCopilotReviewer(reviewer) ? canRequestCopilot.value : canRequestReviewers.value) ||
-    reviewer.requested
-  ) {
-    return;
-  }
-
-  const payload = createReviewerMutationPayload(reviewer);
-  if (!payload.reviewers?.length && !payload.teamReviewers?.length) {
-    return;
-  }
-
-  await requestReviewerSelection(payload);
-};
-
-const removeReviewerRequest = async (reviewer: PRReviewerSummaryItem) => {
-  if (!repoInfo.value || !currentPullRequest.value?.number || !reviewer.removable) {
-    return;
-  }
-
-  const payload = createReviewerMutationPayload(reviewer);
-
-  if (!payload.reviewers?.length && !payload.teamReviewers?.length) {
-    return;
-  }
-
-  const pullRequestIdentity = getPullRequestIdentity();
-  reviewerPickerError.value = '';
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-    const data = await removeReviewers(owner, repo, pullNumber, payload);
-
-    if (pullRequestIdentity !== getPullRequestIdentity() || !currentPullRequest.value) {
-      return;
-    }
-
-    applyPullRequestPatch(currentPullRequest.value, {
-      ...data.pullRequest,
-      reviewers: data.reviewers ?? currentPullRequest.value.reviewers,
-    });
-    invalidateReviewerSummaryRequests();
-    reviewerPickerError.value = '';
-  } catch (err: unknown) {
-    console.error('Error removing pull request reviewer:', err);
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      reviewerPickerError.value = getFetchErrorMessage(
-        err,
-        t('prReview.reviewerPicker.removeFailed')
-      );
-    }
-  }
-};
-
-const clearReviewerPickerError = () => {
-  reviewerPickerError.value = '';
-};
-
-const handlePullRequestMerged = () => {
-  fetchPullRequestDetails();
-  fetchTimeline();
-};
-
-const handlePullRequestStateUpdated = () => {
-  fetchPullRequestDetails();
-  fetchTimeline();
-};
-
-const handleQuickReviewSubmitted = () => {
-  mergeStatusRefreshVersion.value += 1;
-  void loadReviewerSummary();
-  void fetchTimeline();
-};
-
-const handlePullRequestHeadBranchUpdated = () => {
-  fetchPullRequestDetails();
-};
+const handlePullRequestMerged = handlePullRequestStateUpdated;
 
 const handlePullRequestBranchUpdated = () => {
-  fetchPullRequestDetails();
-  fetchTimeline();
+  handlePullRequestStateUpdated();
   void refreshCommits();
-};
-
-const updateLabels = (labels: RepositoryLabel[]) => {
-  if (currentPullRequest.value) {
-    currentPullRequest.value.labels = labels;
-  }
-};
-
-const updateMilestone = (milestone: RepositoryMilestone | null) => {
-  if (!currentPullRequest.value) return;
-  currentPullRequest.value.milestone = milestone;
-  void fetchTimeline();
-};
-
-const updateAssignees = (assignees: IssueAssigneeUser[], issue?: IssueAssigneeMutationResponse) => {
-  if (!currentPullRequest.value) return;
-
-  applyPullRequestPatch(currentPullRequest.value, {
-    ...issue,
-    assignees,
-    assignee: issue?.assignee ?? assignees[0] ?? null,
-  });
-};
-
-const getPullRequestIdentity = () => {
-  if (!repoOwner.value || !repoName.value || !currentPullRequest.value?.number) return '';
-  return `${repoOwner.value}/${repoName.value}/${currentPullRequest.value.number}`;
-};
-
-const hasHydratedPullRequestDetails = (
-  pullRequest: PullRequestDetailViewModel | null | undefined
-) => {
-  if (!pullRequest) {
-    return false;
-  }
-
-  return [
-    'requested_reviewers',
-    'commits',
-    'changed_files',
-    'additions',
-    'deletions',
-    'base',
-    'head',
-  ].some((key) => key in pullRequest);
-};
-
-const resetPullRequestScopedState = (pullRequest: PullRequestDetailViewModel) => {
-  currentPullRequest.value = pullRequest;
-  detailError.value = '';
-  timeline.value = [];
-  repoPermissions.value = createEmptyRepoPermissions();
-  currentTimelinePage.value = 1;
-  hasNextTimelinePage.value = false;
-  loadingMoreTimeline.value = false;
-  mergeStatusRefreshVersion.value = 0;
-  isReviewWindowOpen.value = false;
-  isReviewerPickerOpen.value = false;
-  activePanel.value = 'conversation';
-  loadingReviewerCandidates.value = false;
-  submittingReviewerRequest.value = false;
-  resolvingReviewThreadId.value = null;
-  reviewerRequestsAvailable.value = null;
-  selectedCopilotReviewEffort.value = undefined;
-  copilotReviewEfforts.value = undefined;
-  copilotRequestsAvailable.value = null;
-  reviewerPickerError.value = '';
-  reviewerCandidates.value = [];
-  reviewerCandidateWarnings.value = [];
-  reviewerCandidateRequestId.value += 1;
-  invalidateReviewerSummaryRequests();
-  resetCompactHeader();
-};
-
-const fetchTimeline = async () => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) {
-    return;
-  }
-
-  const requestId = timelineRequestId.value + 1;
-  const pullRequestIdentity = getPullRequestIdentity();
-  timelineRequestId.value = requestId;
-  loadingTimeline.value = true;
-  currentTimelinePage.value = 1;
-  hasNextTimelinePage.value = false;
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-
-    const page = await apiFetch<PRTimelineResponse>(
-      `/api/pulls/${owner}/${repo}/${pullNumber}/timeline`,
-      { method: 'GET', query: { page: 1 } }
-    );
-
-    if (requestId === timelineRequestId.value && pullRequestIdentity === getPullRequestIdentity()) {
-      timeline.value = page?.timeline || [];
-      hasNextTimelinePage.value = Boolean(page?.pageInfo?.hasNextPage);
-    }
-  } catch (err: unknown) {
-    console.error('Error fetching PR timeline:', err);
-    if (requestId === timelineRequestId.value) {
-      timeline.value = [];
-      hasNextTimelinePage.value = false;
-    }
-  } finally {
-    if (requestId === timelineRequestId.value) {
-      loadingTimeline.value = false;
-    }
-  }
-};
-
-const loadMoreTimeline = async () => {
-  if (
-    !repoInfo.value ||
-    !currentPullRequest.value?.number ||
-    !hasNextTimelinePage.value ||
-    loadingMoreTimeline.value
-  ) {
-    return;
-  }
-
-  const requestId = timelineRequestId.value;
-  const pullRequestIdentity = getPullRequestIdentity();
-  const nextPage = currentTimelinePage.value + 1;
-  loadingMoreTimeline.value = true;
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-
-    const data = await apiFetch<PRTimelineResponse>(
-      `/api/pulls/${owner}/${repo}/${pullNumber}/timeline`,
-      {
-        method: 'GET',
-        query: { page: nextPage },
-      }
-    );
-
-    if (requestId === timelineRequestId.value && pullRequestIdentity === getPullRequestIdentity()) {
-      timeline.value = [...timeline.value, ...(data?.timeline || [])];
-      hasNextTimelinePage.value = Boolean(data?.pageInfo?.hasNextPage);
-      currentTimelinePage.value = nextPage;
-    }
-  } catch (err: unknown) {
-    console.error('Error loading more PR timeline:', err);
-  } finally {
-    if (requestId === timelineRequestId.value) {
-      loadingMoreTimeline.value = false;
-    }
-  }
-};
-
-const toggleReviewThreadResolved = async (threadId: string, resolved: boolean) => {
-  if (!repoInfo.value || !currentPullRequest.value?.number || resolvingReviewThreadId.value) {
-    return;
-  }
-
-  const pullRequestIdentity = getPullRequestIdentity();
-  resolvingReviewThreadId.value = threadId;
-  detailError.value = '';
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-
-    await apiFetch(
-      `/api/repos/${owner}/${repo}/pulls/${pullNumber}/review-threads/${encodeURIComponent(threadId)}/resolve`,
-      {
-        method: 'POST',
-        body: { resolved },
-      }
-    );
-
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      await fetchTimeline();
-    }
-  } catch (err: unknown) {
-    console.error('Error updating pull request review thread:', err);
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      detailError.value = getFetchErrorMessage(
-        err,
-        resolved ? t('prReview.resolveThreadFailed') : t('prReview.unresolveThreadFailed')
-      );
-    }
-  } finally {
-    if (pullRequestIdentity === getPullRequestIdentity()) {
-      resolvingReviewThreadId.value = null;
-    }
-  }
-};
-
-const fetchRepoPermissions = async () => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) return;
-
-  const requestId = permissionRequestId.value + 1;
-  permissionRequestId.value = requestId;
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const permissionData = await apiFetch<Parameters<typeof normalizeRepoPermissions>[0]>(
-      `/api/repos/${owner}/${repo}/permissions`,
-      {
-        method: 'GET',
-      }
-    );
-
-    if (requestId !== permissionRequestId.value) {
-      return;
-    }
-
-    if (permissionData) {
-      repoPermissions.value = normalizeRepoPermissions(permissionData);
-    }
-  } catch (err) {
-    console.error('Error fetching repository permissions:', err);
-    if (requestId === permissionRequestId.value) {
-      repoPermissions.value = createEmptyRepoPermissions();
-    }
-  }
-};
-
-const fetchPullRequestDetails = async () => {
-  if (!repoInfo.value || !currentPullRequest.value?.number) {
-    return;
-  }
-
-  const requestId = detailRequestId.value + 1;
-  const pullRequestIdentity = getPullRequestIdentity();
-  const basePullRequest = currentPullRequest.value;
-  detailRequestId.value = requestId;
-  detailError.value = '';
-
-  try {
-    const { owner, repo } = repoInfo.value;
-    const pullNumber = currentPullRequest.value.number;
-
-    const data = await apiFetch<PullRequestDetailResponse>(
-      `/api/pulls/${owner}/${repo}/${pullNumber}`,
-      {
-        method: 'GET',
-      }
-    );
-
-    if (requestId === detailRequestId.value && pullRequestIdentity === getPullRequestIdentity()) {
-      currentPullRequest.value = createPullRequestDetailViewModel(data, {
-        owner,
-        repo,
-        fallback: basePullRequest,
-      });
-      await loadReviewerSummary();
-    }
-  } catch (err: unknown) {
-    console.error('Error fetching PR details:', err);
-    if (requestId === detailRequestId.value && pullRequestIdentity === getPullRequestIdentity()) {
-      currentPullRequest.value = basePullRequest;
-      detailError.value = getFetchErrorMessage(err, t('detailOverlay.loadError.pullRequest'));
-    }
-  }
 };
 
 watch(
@@ -1244,27 +573,6 @@ watch(
   compactHeaderSummary,
   (summary) => {
     emit('update:compact-header-summary', summary);
-  },
-  { immediate: true }
-);
-
-watch(
-  () => pullRequest,
-  (newPullRequest) => {
-    timelineRequestId.value += 1;
-    detailRequestId.value += 1;
-    permissionRequestId.value += 1;
-    resetPullRequestScopedState(newPullRequest);
-    if (newPullRequest) {
-      fetchTimeline();
-      fetchRepoPermissions();
-      if (hasHydratedPullRequestDetails(newPullRequest)) {
-        loadReviewerSummary();
-        return;
-      }
-
-      fetchPullRequestDetails();
-    }
   },
   { immediate: true }
 );

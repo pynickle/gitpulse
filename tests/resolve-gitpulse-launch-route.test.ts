@@ -1,30 +1,23 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
+import { parseDashboardUrlTarget } from '../app/utils/dashboardUrlTarget';
+import { resolveNavigationEntryRoute } from '../app/utils/navigationEntryRouting';
+import { normalizeGitHubRepoIssuePrLaunchQuery } from '../app/utils/repoIssuePrSearchQuery';
+import { resolveGitPulseLaunchRoute } from '../app/utils/resolveGitPulseLaunchRoute';
+import { patchGlobals } from './helpers/globals';
 
-void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
+let restoreGlobals: (() => void) | undefined;
 
-const { parseDashboardUrlTarget } = await import('../app/utils/dashboardUrlNavigationUtils');
-const { resolveNavigationEntryRoute } = await import('../app/utils/navigationEntryRouting');
-const { normalizeGitHubRepoIssuePrLaunchQuery } =
-  await import('../app/utils/repoIssuePrSearchQuery');
-const { resolveGitPulseLaunchRoute } = await import('../app/utils/resolveGitPulseLaunchRoute');
-
-const globals = globalThis as unknown as Record<string, unknown>;
-const originals = {
-  parseDashboardUrlTarget: globals.parseDashboardUrlTarget,
-  resolveNavigationEntryRoute: globals.resolveNavigationEntryRoute,
-  normalizeGitHubRepoIssuePrLaunchQuery: globals.normalizeGitHubRepoIssuePrLaunchQuery,
-};
-
-beforeAll(() =>
-  Object.assign(globals, {
+beforeAll(() => {
+  restoreGlobals = patchGlobals({
     parseDashboardUrlTarget,
     resolveNavigationEntryRoute,
     normalizeGitHubRepoIssuePrLaunchQuery,
-  })
-);
-afterAll(() => Object.assign(globals, originals));
+  });
+});
+afterAll(() => {
+  restoreGlobals?.();
+});
 
 describe('resolveGitPulseLaunchRoute', () => {
   test.each([

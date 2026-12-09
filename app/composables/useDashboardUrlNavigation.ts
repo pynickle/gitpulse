@@ -1,7 +1,4 @@
-import {
-  parseDashboardUrlTarget,
-  type DashboardUrlTarget,
-} from '~/utils/dashboardUrlNavigationUtils';
+import { parseDashboardUrlTarget, type DashboardUrlTarget } from '~/utils/dashboardUrlTarget';
 import type { MarkdownRepoContext } from '~/utils/markdownRepoPathUtils';
 
 export function useDashboardUrlNavigation() {

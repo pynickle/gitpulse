@@ -1,12 +1,10 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { createHead, renderSSRHead } from '@unhead/vue/server';
 
-const authReturnRoute = await import('../shared/utils/auth-return-route');
-void mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
-const { pwaManifestHref } = await import('../app/utils/pwaManifestHref');
+import { pwaManifestHref } from '../app/utils/pwaManifestHref';
 
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../public/manifest.webmanifest', import.meta.url)), 'utf8')

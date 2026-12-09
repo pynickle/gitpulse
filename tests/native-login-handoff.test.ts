@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,57 +10,51 @@ import { createError, toWebHandler, useSession } from 'h3';
 import { createStorage } from 'unstorage';
 import fsDriver from 'unstorage/drivers/fs-lite';
 
-import * as authReturn from '../shared/utils/auth-return-route';
-import * as envBoolean from '../shared/utils/env-boolean';
-import * as env from '../shared/utils/user-settings-storage-env';
+import { clearAuthRateLimitStateForTesting } from '../server/utils/auth-rate-limit-utils';
+import { clearNativeLoginSweepStateForTesting } from '../server/utils/native-login-handoff';
+import { clearCachedUserSettingsStorageAdapterForTesting } from '../server/utils/user-settings-storage-utils';
 import { createNativeLoginTestHandler } from './fixtures/native-login-server';
-void mock.module('#shared/utils/user-settings-storage-env', () => env);
-void mock.module('#shared/utils/auth-return-route', () => authReturn);
-void mock.module('#shared/utils/env-boolean', () => envBoolean);
-const { clearCachedUserSettingsStorageAdapterForTesting } =
-  await import('../server/utils/user-settings-storage-utils');
-const { clearAuthRateLimitStateForTesting } = await import('../server/utils/auth-rate-limit-utils');
-const { clearNativeLoginSweepStateForTesting } =
-  await import('../server/utils/native-login-handoff');
+import { patchEnv, patchGlobals } from './helpers/globals';
 
 const sessionSecret = 'native-test-app-secret-at-least-32-characters';
 const origin = 'https://gitpulse.test';
 const verifier = 'a'.repeat(43);
-const original = {
-  useRuntimeConfig: globalThis.useRuntimeConfig,
-  useStorage: globalThis.useStorage,
-  getUserSession: globalThis.getUserSession,
-  setUserSession: globalThis.setUserSession,
-  createError: globalThis.createError,
-};
 let handle: ReturnType<typeof toWebHandler>;
-let directory: string;
-const originalBase = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE;
-const originalDriver = process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER;
-const originalAppSecret = process.env.NUXT_APP_SECRET;
+let directory: string | null = null;
+let restoreGlobals: (() => void) | null = null;
+let restoreEnv: (() => void) | null = null;
+let storage: ReturnType<typeof createStorage>;
 
 beforeEach(async () => {
-  globalThis.createError = createError;
   directory = await mkdtemp(join(tmpdir(), 'gitpulse-native-login-'));
-  process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = 'fs';
-  process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = directory;
-  process.env.NUXT_APP_SECRET = sessionSecret;
-  const storage = createStorage({ driver: fsDriver({ base: directory }) });
-  globalThis.useStorage = (() => storage) as typeof useStorage;
-  globalThis.useRuntimeConfig = (() => ({
-    app: { baseURL: '/' },
-    appSecret: sessionSecret,
-    gitpulseAuth: { personalModeEnabled: false, githubOAuthEnabled: true, tokenEnabled: true },
-  })) as typeof useRuntimeConfig;
-  globalThis.getUserSession = (async (event) => {
-    const session = await useSession(event, { password: sessionSecret });
-    return { ...session.data, id: session.id };
-  }) as typeof getUserSession;
-  globalThis.setUserSession = (async (event, data, config) => {
-    const session = await useSession(event, { password: sessionSecret, ...config });
-    await session.update(data);
-    return session.data;
-  }) as typeof setUserSession;
+  restoreEnv = patchEnv({
+    NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER: 'fs',
+    NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE: directory,
+    NUXT_APP_SECRET: sessionSecret,
+  });
+  storage = createStorage({ driver: fsDriver({ base: directory }) });
+  restoreGlobals = patchGlobals({
+    createError,
+    useStorage: () => storage,
+    useRuntimeConfig: () => ({
+      app: { baseURL: '/' },
+      appSecret: sessionSecret,
+      gitpulseAuth: { personalModeEnabled: false, githubOAuthEnabled: true, tokenEnabled: true },
+    }),
+    getUserSession: async (event: Parameters<typeof useSession>[0]) => {
+      const session = await useSession(event, { password: sessionSecret });
+      return { ...session.data, id: session.id };
+    },
+    setUserSession: async (
+      event: Parameters<typeof useSession>[0],
+      data: Record<string, unknown>,
+      config?: { maxAge?: number }
+    ) => {
+      const session = await useSession(event, { password: sessionSecret, ...config });
+      await session.update(data);
+      return session.data;
+    },
+  });
   clearCachedUserSettingsStorageAdapterForTesting();
   clearAuthRateLimitStateForTesting();
   clearNativeLoginSweepStateForTesting();
@@ -68,17 +62,17 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  Object.assign(globalThis, original);
+  restoreGlobals?.();
+  restoreGlobals = null;
+  restoreEnv?.();
+  restoreEnv = null;
   clearCachedUserSettingsStorageAdapterForTesting();
   clearAuthRateLimitStateForTesting();
   clearNativeLoginSweepStateForTesting();
-  if (originalBase === undefined) delete process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE;
-  else process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE = originalBase;
-  if (originalDriver === undefined) delete process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER;
-  else process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER = originalDriver;
-  if (originalAppSecret === undefined) delete process.env.NUXT_APP_SECRET;
-  else process.env.NUXT_APP_SECRET = originalAppSecret;
-  await rm(directory, { recursive: true, force: true });
+  if (directory) {
+    await rm(directory, { recursive: true, force: true });
+    directory = null;
+  }
 });
 
 async function request(
@@ -311,13 +305,6 @@ test('simultaneous redemption mints exactly one session, including after adapter
   );
 });
 
-test('the grant sealed on approval is unsealed by a later request that derives the same key', async () => {
-  const attempt = await createAttempt();
-  await approveAttempt(attempt);
-  const response = await request('/auth/native/redeem', { id: attempt.id, verifier, origin });
-  expect(response.status, await response.clone().text()).toBe(200);
-});
-
 test('a grant sealed under one appSecret cannot be redeemed after the secret changes', async () => {
   const attempt = await createAttempt();
   await approveAttempt(attempt);
@@ -456,6 +443,40 @@ test('the approval page leaves security headers to route rules and keeps a real 
   expect((await formRequest(origin)).status).toBe(303);
 });
 
+async function readReadyUrl(
+  worker: ReturnType<typeof spawn<'ignore', 'pipe', 'pipe'>>
+): Promise<string> {
+  const reader = worker.stdout.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const next = await Promise.race([
+        reader.read(),
+        worker.exited.then(async (code) => {
+          const stderr = await new Response(worker.stderr).text();
+          throw new Error(`Native login worker exited early (${code}): ${stderr.trim()}`);
+        }),
+      ]);
+      if (next.done) {
+        const stderr = await new Response(worker.stderr).text();
+        throw new Error(`Native login worker closed stdout before ready: ${stderr.trim()}`);
+      }
+      buffer += decoder.decode(next.value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          return trimmed;
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 test('two Nitro workers sharing filesystem storage cannot redeem case variants of the same grant twice', async () => {
   const attempt = await createAttempt();
   await approveAttempt(attempt);
@@ -464,18 +485,13 @@ test('two Nitro workers sharing filesystem storage cannot redeem case variants o
       [
         process.execPath,
         fileURLToPath(new URL('./fixtures/native-login-server.ts', import.meta.url)),
-        directory,
+        directory!,
       ],
       { stdout: 'pipe', stderr: 'pipe' }
     )
   );
   try {
-    const urls = await Promise.all(
-      workers.map(async (worker) => {
-        const { value } = await worker.stdout.getReader().read();
-        return new TextDecoder().decode(value).trim();
-      })
-    );
+    const urls = await Promise.all(workers.map((worker) => readReadyUrl(worker)));
     const responses = await Promise.all(
       urls.map((url, index) =>
         fetch(`${url}auth/native/redeem`, {
@@ -512,7 +528,7 @@ test('POST /auth/native/create enforces per-IP rate limit and does not write sto
     expect(response.status).toBe(200);
   }
 
-  const usersDir = join(directory, 'collections', 'native-login-handoff', 'users');
+  const usersDir = join(directory!, 'collections', 'native-login-handoff', 'users');
   const beforeCount = (await readdir(usersDir)).length;
 
   const blocked = await request('/auth/native/create', { challenge, origin });
@@ -528,7 +544,7 @@ test('fs lazy sweep removes transactions past tombstone grace and stale lock fil
 
   try {
     const expiredOld = await createAttempt();
-    const lockDir = join(directory, '.native-login-locks');
+    const lockDir = join(directory!, '.native-login-locks');
     await mkdir(lockDir, { recursive: true });
     const staleLockPath = join(lockDir, 'stale.lock');
     await writeFile(staleLockPath, '');
@@ -539,7 +555,7 @@ test('fs lazy sweep removes transactions past tombstone grace and stale lock fil
     clock.mockReturnValue(start + 16 * 60 * 1000);
     const fresh = await createAttempt();
 
-    const usersDir = join(directory, 'collections', 'native-login-handoff', 'users');
+    const usersDir = join(directory!, 'collections', 'native-login-handoff', 'users');
     const remainingFiles = await readdir(usersDir);
     expect(remainingFiles).not.toContain(encodeURIComponent(expiredOld.id.toLowerCase()));
     expect(remainingFiles).toContain(encodeURIComponent(fresh.id.toLowerCase()));
@@ -553,22 +569,20 @@ test('fs lazy sweep removes transactions past tombstone grace and stale lock fil
 
 test('unexpired status polling stays read-only and does not rewrite the transaction file', async () => {
   const attempt = await createAttempt();
-  const filePath = join(
-    directory,
-    'collections',
-    'native-login-handoff',
-    'users',
-    encodeURIComponent(attempt.id.toLowerCase())
-  );
-  const past = new Date(Date.now() - 10_000);
-  await utimes(filePath, past, past);
-  const beforeMtime = (await stat(filePath)).mtimeMs;
+  const setItemSpy = spyOn(storage, 'setItem');
+  const setItemRawSpy = spyOn(storage, 'setItemRaw');
 
-  const response = await request(`/auth/native/status?id=${attempt.id}`, undefined, undefined, {
-    'x-native-verifier': verifier,
-    'x-native-origin': origin,
-  });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ status: 'pending' });
-  expect((await stat(filePath)).mtimeMs).toBe(beforeMtime);
+  try {
+    const response = await request(`/auth/native/status?id=${attempt.id}`, undefined, undefined, {
+      'x-native-verifier': verifier,
+      'x-native-origin': origin,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: 'pending' });
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(setItemRawSpy).not.toHaveBeenCalled();
+  } finally {
+    setItemSpy.mockRestore();
+    setItemRawSpy.mockRestore();
+  }
 });

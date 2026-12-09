@@ -138,16 +138,24 @@ function getOtherTarget(
   context: IssueTimelineContext
 ): TimelineReference | null {
   const { source, subject } = item;
+  const sourceIsCurrent = isSameTarget(
+    source,
+    context.repoOwner,
+    context.repoName,
+    context.issueNumber
+  );
+  const subjectIsCurrent = isSameTarget(
+    subject ?? undefined,
+    context.repoOwner,
+    context.repoName,
+    context.issueNumber
+  );
 
-  if (isSameTarget(source, context.repoOwner, context.repoName, context.issueNumber)) {
-    return subject ?? null;
-  }
-
-  if (
-    isSameTarget(subject ?? undefined, context.repoOwner, context.repoName, context.issueNumber)
-  ) {
-    return source ?? null;
-  }
+  if (sourceIsCurrent) return subject ?? null;
+  if (subjectIsCurrent) return source ?? null;
+  // REST names only the other side. The timeline's own issue is not on the event.
+  if (subject && !source) return subject;
+  if (source && !subject) return source;
 
   return null;
 }

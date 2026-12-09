@@ -1,16 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
-void mock.module('#shared/utils/reactions', () => reactions);
-const searchText = await import('../shared/utils/release-note-search-text');
-void mock.module('#shared/utils/release-note-search-text', () => searchText);
-
-const {
+import {
   fetchFollowedRepositoryIdentityLookups,
   fetchFollowedRepositoryReleaseLookups,
   mapRepositoryIdentityLookup,
   mapRepositoryReleaseLookup,
-} = await import('../server/utils/release-timeline-graphql-utils');
+} from '../server/utils/release-timeline-graphql-utils';
 import type { FollowedRepository } from '../shared/types/release-follows';
 
 const follow = (id: string, name = `repo-${id}`): FollowedRepository => ({

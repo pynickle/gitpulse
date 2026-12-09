@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import {
-  ArchiveIcon,
   BookmarkIcon,
   BookOpenIcon,
   CircleDotIcon,
   CircleMinusIcon,
-  CodeXmlIcon,
-  EyeIcon,
   ExternalLinkIcon,
   FileTextIcon,
   GitBranchIcon,
@@ -14,16 +11,12 @@ import {
   GitMergeIcon,
   GitPullRequestIcon,
   GlobeIcon,
-  GitForkIcon,
-  InfoIcon,
   LayoutGridIcon,
   LoaderCircleIcon,
   MilestoneIcon,
-  StarIcon,
   TagIcon,
-  XIcon,
 } from '@lucide/vue';
-import { computed, onMounted, onUnmounted, ref, watch, type Component } from 'vue';
+import { computed, ref, watch, type Component } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 
 import type { RepositoryDetailPayload } from '#shared/types/repos';
@@ -31,10 +24,13 @@ import DashboardPagination from '~/components/dashboard/DashboardPagination.vue'
 import DetailSidebarColumn from '~/components/dashboard/detail/DetailSidebarColumn.vue';
 import RepoCommitList from '~/components/dashboard/detail/RepoCommitList.vue';
 import RepoContributorsCard from '~/components/dashboard/detail/RepoContributorsCard.vue';
+import RepoDetailHeader from '~/components/dashboard/detail/RepoDetailHeader.vue';
 import RepoIssuePrList from '~/components/dashboard/detail/RepoIssuePrList.vue';
 import RepoIssuePrSearchBar from '~/components/dashboard/detail/RepoIssuePrSearchBar.vue';
+import RepoLanguagesCard from '~/components/dashboard/detail/RepoLanguagesCard.vue';
 import RepoLatestCommitBar from '~/components/dashboard/detail/RepoLatestCommitBar.vue';
 import RepoPanelNav, { type RepoPanelNavTab } from '~/components/dashboard/detail/RepoPanelNav.vue';
+import RepoStatsCard from '~/components/dashboard/detail/RepoStatsCard.vue';
 import SubIssuePickerModal from '~/components/dashboard/issue/SubIssuePickerModal.vue';
 import LinkedPullRequestPickerModal from '~/components/dashboard/LinkedPullRequestPickerModal.vue';
 import BranchSelector from '~/components/dashboard/repo-files/BranchSelector.vue';
@@ -45,7 +41,7 @@ import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useDetailOverlayChrome } from '~/composables/useDetailOverlayChrome';
 import { useRepoDetailSession, type RepoDetailPanel } from '~/composables/useRepoDetailSession';
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
-import { createDashboardFileTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { createDashboardFileTarget } from '~/utils/dashboardUrlTarget';
 import type { RepoIssuePrState } from '~/utils/repoIssuePrSearchQuery';
 
 interface RepoStateFilterOption {
@@ -79,8 +75,6 @@ type RepoDetailIcon = Component;
 
 const { locale, t } = useI18n();
 const localePath = useLocalePath();
-const apiFetch = useGitPulseApiFetch();
-const { openRepository } = useDashboardRepositoryNavigation();
 const { opensGitHubLinks, getGitHubTargetUrl } = useGitHubLinkRouting();
 const detailOverlayChrome = useDetailOverlayChrome();
 
@@ -147,38 +141,15 @@ interface AboutItem {
 
 /** All repo-detail copy lives in the locale files; this keeps template call sites terse. */
 const copy = computed(() => ({
-  about: t('repoDetail.about'),
-  archived: t('repoDetail.archived'),
   branch: t('repoDetail.defaultBranch'),
   created: t('repoDetail.created'),
-  fork: t('repoDetail.fork'),
-  forkedFrom: t('repoDetail.forkedFrom'),
-  forks: t('repoDetail.forks'),
   homepage: t('repoDetail.homepage'),
-  issues: t('repoDetail.openIssues'),
-  language: t('repoDetail.language'),
-  languages: t('repoDetail.languages'),
   license: t('repoDetail.license'),
   milestones: t('repoDetail.milestones'),
   noDescription: t('repoDetail.noDescription'),
-  notWatching: t('repoDetail.notWatching'),
-  private: t('repoDetail.private'),
-  public: t('repoDetail.public'),
-  pushed: t('repoDetail.pushed'),
   readme: t('repoDetail.readme'),
   releases: t('repoDetail.releases'),
-  repository: t('repoDetail.repository'),
-  star: t('repoDetail.star'),
-  starCount: t('repoDetail.starCount'),
-  starred: t('repoDetail.starred'),
-  stats: t('repoDetail.stats'),
-  unstar: t('repoDetail.unstar'),
   updated: t('repoDetail.updated'),
-  watchAll: t('repoDetail.watchAll'),
-  watchIgnore: t('repoDetail.watchIgnore'),
-  watchNone: t('repoDetail.watchNone'),
-  watching: t('repoDetail.watching'),
-  watchers: t('repoDetail.watchers'),
   wiki: t('repoDetail.wiki'),
 }));
 
@@ -316,21 +287,8 @@ const {
 const localeCode = computed(() => locale.value);
 const relativeTimeNow = useRelativeTimeNow();
 
-const isStarred = ref(false);
-const loadingStar = ref(false);
 const starCount = ref(repository.stargazers_count ?? 0);
-
-type WatchState = 'all' | 'default' | 'ignore';
-const watchState = ref<WatchState | null>(null);
-const loadingWatch = ref(false);
-const showWatchDropdown = ref(false);
 const watchCount = ref(repository.subscribers_count ?? 0);
-
-const formatLanguagePercentage = (value: number) => {
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
-};
-
 const languageColor = computed(() => getLanguageColor(repository.language));
 
 watch(
@@ -345,15 +303,6 @@ watch(
   },
   { immediate: true }
 );
-const languageShares = computed(() =>
-  buildRepoLanguageBreakdown(languageBytes.value, { getColor: getLanguageColor })
-);
-const languageBarAriaLabel = computed(() => {
-  if (languageShares.value.length === 0) return copy.value.languages;
-  return languageShares.value
-    .map((item) => `${item.name} ${formatLanguagePercentage(item.percentage)}`)
-    .join(', ');
-});
 
 // SEO: dynamic title based on repository
 usePageMeta(
@@ -362,69 +311,6 @@ usePageMeta(
     description: computed(() => repository?.description ?? ''),
   }
 );
-
-const visibility = computed(() => (repository.private ? copy.value.private : copy.value.public));
-
-/** Immediate parent repository when the current repo is a fork. */
-const forkedFrom = computed(() => {
-  if (!repository.fork) return null;
-
-  const parent = repository.parent;
-  if (!parent) return null;
-
-  const fullName = typeof parent.full_name === 'string' ? parent.full_name.trim() : '';
-  let owner = typeof parent.owner?.login === 'string' ? parent.owner.login.trim() : '';
-  let name = typeof parent.name === 'string' ? parent.name.trim() : '';
-
-  if ((!owner || !name) && fullName.includes('/')) {
-    const [parsedOwner = '', parsedName = ''] = fullName.split('/');
-    owner = owner || parsedOwner.trim();
-    name = name || parsedName.trim();
-  }
-
-  if (!owner || !name) return null;
-
-  return {
-    owner,
-    name,
-    fullName: fullName || `${owner}/${name}`,
-  };
-});
-
-const openParentRepository = async () => {
-  const parent = forkedFrom.value;
-  if (!parent) return;
-  await openRepository(parent.owner, parent.name);
-};
-
-const repoBadges = computed(() => {
-  const badges: { icon: RepoDetailIcon; label: string; tone: string }[] = [
-    {
-      icon: GitHubIcon,
-      label: visibility.value,
-      tone: repository.private ? 'muted' : 'neutral',
-    },
-  ];
-
-  // When parent is known, "Forked from …" already conveys fork status — skip the badge.
-  if (repository.fork && !forkedFrom.value) {
-    badges.push({ icon: GitForkIcon, label: copy.value.fork, tone: 'neutral' });
-  }
-
-  if (repository.archived) {
-    badges.push({ icon: ArchiveIcon, label: copy.value.archived, tone: 'muted' });
-  }
-
-  return badges;
-});
-
-const watchStateLabel = computed(() => {
-  if (watchState.value === 'all') return copy.value.watching;
-  if (watchState.value === 'ignore') return copy.value.notWatching;
-  return copy.value.watchNone;
-});
-
-const isSubscribedWatchState = (state: WatchState | null) => state === 'all' || state === 'ignore';
 
 const buildRepoFileQuery = (path: string): LocationQueryRaw => ({
   repo: `${owner}/${repo}`,
@@ -545,157 +431,10 @@ const milestonesRoute = computed(() => {
   return localePath({ path: resolved.path, query: resolved.query });
 });
 
-const stats = computed(() => [
-  { label: copy.value.starCount, value: starCount.value, icon: StarIcon, color: '#f59e0b' },
-  { label: copy.value.watchers, value: watchCount.value, icon: EyeIcon, color: '#3b82f6' },
-  {
-    label: copy.value.forks,
-    value: repository.forks_count ?? 0,
-    icon: GitForkIcon,
-    color: '#10b981',
-  },
-  {
-    label: copy.value.issues,
-    value: repository.open_issues_count ?? 0,
-    icon: InfoIcon,
-    color: '#8b5cf6',
-  },
-]);
-
 const formatDate = (value?: string | null) => {
   if (!value) return '-';
   return formatDurationFromNow(value, localeCode.value, relativeTimeNow.value);
 };
-
-// Inline feedback for star/watch mutations; silent rollback reads as a broken button.
-const actionError = ref('');
-let actionErrorTimer: ReturnType<typeof setTimeout> | null = null;
-
-const showActionError = (message: string) => {
-  actionError.value = message;
-  if (actionErrorTimer) clearTimeout(actionErrorTimer);
-  actionErrorTimer = setTimeout(() => {
-    actionError.value = '';
-    actionErrorTimer = null;
-  }, 5000);
-};
-
-onUnmounted(() => {
-  if (actionErrorTimer) {
-    clearTimeout(actionErrorTimer);
-    actionErrorTimer = null;
-  }
-});
-
-const toggleStar = async () => {
-  if (loadingStar.value) return;
-  loadingStar.value = true;
-
-  const previousState = isStarred.value;
-  const previousCount = starCount.value;
-
-  try {
-    if (isStarred.value) {
-      isStarred.value = false;
-      starCount.value = Math.max(0, starCount.value - 1);
-      await apiFetch(`/api/repos/${owner}/${repo}/star`, { method: 'DELETE' });
-    } else {
-      isStarred.value = true;
-      starCount.value = starCount.value + 1;
-      await apiFetch(`/api/repos/${owner}/${repo}/star`, { method: 'PUT' });
-    }
-  } catch (err) {
-    isStarred.value = previousState;
-    starCount.value = previousCount;
-    showActionError(getFetchErrorMessage(err, t('repoDetail.starError')));
-  } finally {
-    loadingStar.value = false;
-  }
-};
-
-const setWatchState = async (state: WatchState) => {
-  if (loadingWatch.value) return;
-  loadingWatch.value = true;
-  showWatchDropdown.value = false;
-
-  const previousState = watchState.value;
-  const previousSubscribed = isSubscribedWatchState(previousState);
-
-  try {
-    if (state === 'default') {
-      await apiFetch(`/api/repos/${owner}/${repo}/subscription`, { method: 'DELETE' });
-    } else {
-      await apiFetch(`/api/repos/${owner}/${repo}/subscription`, {
-        method: 'PUT',
-        body: { subscribed: state === 'all', ignored: state === 'ignore' },
-      });
-    }
-
-    watchState.value = state;
-
-    const nextSubscribed = isSubscribedWatchState(state);
-    if (previousSubscribed !== nextSubscribed) {
-      watchCount.value = previousSubscribed
-        ? Math.max(0, watchCount.value - 1)
-        : watchCount.value + 1;
-    }
-  } catch (err) {
-    watchState.value = previousState;
-    showActionError(getFetchErrorMessage(err, t('repoDetail.watchError')));
-  } finally {
-    loadingWatch.value = false;
-  }
-};
-
-const toggleWatchDropdown = () => {
-  showWatchDropdown.value = !showWatchDropdown.value;
-};
-
-const closeWatchDropdown = () => {
-  showWatchDropdown.value = false;
-};
-
-const fetchStarState = async () => {
-  try {
-    const data = await apiFetch<{ starred: boolean }>(`/api/repos/${owner}/${repo}/star`);
-    isStarred.value = data.starred;
-  } catch {
-    // Silently fail - default to unstarred
-  }
-};
-
-const fetchWatchState = async () => {
-  try {
-    const data = await apiFetch<{ subscribed: boolean; ignored: boolean }>(
-      `/api/repos/${owner}/${repo}/subscription`
-    );
-    if (data.subscribed) {
-      watchState.value = 'all';
-    } else if (data.ignored) {
-      watchState.value = 'ignore';
-    } else {
-      watchState.value = 'default';
-    }
-  } catch {
-    watchState.value = 'default';
-  }
-};
-
-onMounted(() => {
-  fetchStarState();
-  fetchWatchState();
-});
-
-// Close dropdown on outside click
-const handleClickOutside = (e: MouseEvent) => {
-  const target = e.target;
-  if (!(target instanceof Element) || !target.closest('.watch-dropdown-wrapper')) {
-    closeWatchDropdown();
-  }
-};
-
-onMounted(() => document.addEventListener('click', handleClickOutside));
-onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 </script>
 
 <template>
@@ -703,80 +442,14 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
     <div class="detail-columns" :class="{ 'detail-columns--sidebar-hidden': detailSidebarHidden }">
       <div class="detail-main-column">
         <section class="repo-detail-header">
-          <div class="repo-detail-header__title-row">
-            <GitHubIcon :size="28" class="repo-detail-header__icon" />
-            <h1 class="repo-detail-header__title">{{ repository.name }}</h1>
-            <div class="repo-detail-header__actions">
-              <button
-                type="button"
-                class="repo-action-btn"
-                :class="{ 'repo-action-btn--active': isStarred }"
-                :disabled="loadingStar"
-                @click="toggleStar"
-              >
-                <LoaderCircleIcon v-if="loadingStar" :size="14" class="spin-animation" />
-                <StarIcon v-else :size="14" :fill="isStarred ? 'currentColor' : 'none'" />
-                <span>{{ isStarred ? copy.starred : copy.star }}</span>
-              </button>
-
-              <div class="watch-dropdown-wrapper">
-                <button
-                  type="button"
-                  class="repo-action-btn"
-                  :class="{ 'repo-action-btn--active': watchState === 'all' }"
-                  :disabled="loadingWatch"
-                  @click.stop="toggleWatchDropdown"
-                >
-                  <LoaderCircleIcon v-if="loadingWatch" :size="14" class="spin-animation" />
-                  <EyeIcon v-else :size="14" />
-                  <span>{{ watchStateLabel }}</span>
-                </button>
-                <div v-if="showWatchDropdown" class="watch-dropdown">
-                  <button
-                    type="button"
-                    class="watch-dropdown__item"
-                    :class="{ 'watch-dropdown__item--active': watchState === 'all' }"
-                    @click="setWatchState('all')"
-                  >
-                    <EyeIcon :size="14" />
-                    <div class="watch-dropdown__item-content">
-                      <span class="watch-dropdown__item-label">{{ copy.watchAll }}</span>
-                      <span class="watch-dropdown__item-desc">
-                        {{ t('repoDetail.watchAllDescription') }}
-                      </span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    class="watch-dropdown__item"
-                    :class="{ 'watch-dropdown__item--active': watchState === 'default' }"
-                    @click="setWatchState('default')"
-                  >
-                    <EyeIcon :size="14" />
-                    <div class="watch-dropdown__item-content">
-                      <span class="watch-dropdown__item-label">{{ copy.watchNone }}</span>
-                      <span class="watch-dropdown__item-desc">
-                        {{ t('repoDetail.watchDefaultDescription') }}
-                      </span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    class="watch-dropdown__item"
-                    :class="{ 'watch-dropdown__item--active': watchState === 'ignore' }"
-                    @click="setWatchState('ignore')"
-                  >
-                    <XIcon :size="14" />
-                    <div class="watch-dropdown__item-content">
-                      <span class="watch-dropdown__item-label">{{ copy.watchIgnore }}</span>
-                      <span class="watch-dropdown__item-desc">
-                        {{ t('repoDetail.watchIgnoreDescription') }}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
+          <RepoDetailHeader
+            v-model:star-count="starCount"
+            v-model:watch-count="watchCount"
+            :repository="repository"
+            :owner="owner"
+            :repo="repo"
+          >
+            <template #actions>
               <BranchSelector
                 :branches="branches"
                 :current-branch="repoCurrentBranch"
@@ -784,54 +457,8 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                 :loading="loadingFiles"
                 @select="navigateToBranch"
               />
-            </div>
-          </div>
-
-          <p v-if="actionError" class="repo-detail-header__action-error" role="alert">
-            {{ actionError }}
-          </p>
-
-          <div class="repo-detail-header__identity">
-            <div class="repo-detail-header__meta">
-              <span class="repo-detail-header__full-name">{{ owner }}/{{ repo }}</span>
-              <span
-                v-if="repository.language"
-                class="gp-tag gp-tag--link repo-detail-header__language"
-              >
-                <span
-                  class="repo-detail-header__language-dot"
-                  :style="{ backgroundColor: languageColor }"
-                />
-                <span>{{ repository.language }}</span>
-              </span>
-              <span
-                v-for="badge in repoBadges"
-                :key="badge.label"
-                class="gp-tag repo-detail-header__badge"
-              >
-                <component :is="badge.icon" :size="13" />
-                <span>{{ badge.label }}</span>
-              </span>
-            </div>
-
-            <p v-if="forkedFrom" class="repo-detail-forked-from">
-              <GitForkIcon :size="12" class="repo-detail-forked-from__icon" aria-hidden="true" />
-              <span class="repo-detail-forked-from__label">{{ copy.forkedFrom }}</span>
-              <a
-                class="repo-detail-forked-from__link"
-                href="#"
-                @click.prevent="openParentRepository"
-              >
-                {{ forkedFrom.fullName }}
-              </a>
-            </p>
-          </div>
-
-          <div v-if="repository.description" class="repo-detail-description">
-            <p class="repo-detail-description__body">
-              {{ repository.description }}
-            </p>
-          </div>
+            </template>
+          </RepoDetailHeader>
 
           <div class="repo-about">
             <div class="repo-about__grid">
@@ -1054,79 +681,14 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
       <DetailSidebarColumn :hidden="detailSidebarHidden">
         <ScrollArea class="sidebar-scroll" media="(min-width: 1025px)">
           <div class="repo-sidebar">
-            <div class="sidebar-card">
-              <div class="sidebar-card__header">
-                <div class="sidebar-card__header-left">
-                  <StarIcon :size="14" class="sidebar-card__icon" />
-                  <span class="sidebar-card__title">{{ copy.stats }}</span>
-                </div>
-              </div>
-              <div class="sidebar-card__content">
-                <div class="info-stats">
-                  <div v-for="stat in stats" :key="stat.label" class="info-stat">
-                    <component
-                      :is="stat.icon"
-                      :size="20"
-                      class="info-stat__icon"
-                      :style="{ color: stat.color }"
-                    />
-                    <span class="info-stat__value" :title="stat.value.toLocaleString(localeCode)">
-                      {{ formatCompactNumber(stat.value, localeCode) }}
-                    </span>
-                    <span class="info-stat__label">{{ stat.label }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <RepoStatsCard
+              :star-count="starCount"
+              :watch-count="watchCount"
+              :forks-count="repository.forks_count ?? 0"
+              :open-issues-count="repository.open_issues_count ?? 0"
+            />
 
-            <div v-if="languageShares.length > 0 || loadingLanguages" class="sidebar-card">
-              <div class="sidebar-card__header">
-                <div class="sidebar-card__header-left">
-                  <CodeXmlIcon :size="14" class="sidebar-card__icon" />
-                  <span class="sidebar-card__title">{{ copy.languages }}</span>
-                </div>
-              </div>
-              <div class="sidebar-card__content">
-                <div
-                  v-if="loadingLanguages && languageShares.length === 0"
-                  class="repo-languages__loading"
-                >
-                  <LoaderCircleIcon :size="16" class="spin-animation" aria-hidden="true" />
-                  <span class="sr-only">{{ t('repoDetail.loadingLanguages') }}</span>
-                </div>
-                <div v-else class="repo-languages">
-                  <div class="repo-languages__bar" role="img" :aria-label="languageBarAriaLabel">
-                    <span
-                      v-for="item in languageShares"
-                      :key="item.name"
-                      class="repo-languages__segment"
-                      :style="{
-                        width: `${item.percentage}%`,
-                        backgroundColor: item.color,
-                      }"
-                      :title="`${item.name} ${formatLanguagePercentage(item.percentage)}`"
-                    />
-                  </div>
-                  <ul class="repo-languages__legend">
-                    <li
-                      v-for="item in languageShares"
-                      :key="item.name"
-                      class="repo-languages__item"
-                    >
-                      <span
-                        class="repo-languages__dot"
-                        :style="{ backgroundColor: item.color }"
-                        aria-hidden="true"
-                      />
-                      <span class="repo-languages__name">{{ item.name }}</span>
-                      <span class="repo-languages__percent">
-                        {{ formatLanguagePercentage(item.percentage) }}
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
+            <RepoLanguagesCard :language-bytes="languageBytes" :loading="loadingLanguages" />
 
             <RepoContributorsCard :owner="owner" :repo="repo" />
 
@@ -1228,272 +790,6 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
    to fill the overlay width. */
 .repo-detail-layout .detail-columns--sidebar-hidden .repo-detail-header {
   max-width: none;
-}
-
-.repo-detail-header__title-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.repo-detail-header__icon {
-  flex: 0 0 auto;
-  color: var(--gitpulse-success);
-}
-
-.repo-detail-header__action-error {
-  margin: -0.5rem 0 0.75rem;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: var(--gitpulse-danger-soft);
-  color: var(--gitpulse-danger);
-  font-size: 12px;
-}
-
-.repo-detail-header__title {
-  margin-bottom: 0;
-  color: var(--gitpulse-text-strong);
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1.125;
-  overflow-wrap: anywhere;
-  letter-spacing: 0;
-}
-
-.repo-detail-header__actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
-}
-
-.repo-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 6px;
-  background: var(--gitpulse-surface);
-  color: var(--gitpulse-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease;
-
-  // The starred / watching wash is its own state. The idle hover must not
-  // reach it, or the accent border and label drain to the neutral hover.
-  @include hover-only {
-    &:hover:not(:disabled):not(&--active) {
-      background: var(--gitpulse-surface-hover);
-      border-color: var(--gitpulse-border-strong);
-      color: var(--gitpulse-text-strong);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  &--active {
-    background: var(--gitpulse-surface-active);
-    border-color: var(--gitpulse-accent);
-    color: var(--gitpulse-accent);
-
-    @include hover-only {
-      &:hover:not(:disabled) {
-        background: color-mix(in srgb, var(--gitpulse-accent) 22%, var(--gitpulse-surface));
-        border-color: var(--gitpulse-accent);
-        color: var(--gitpulse-accent);
-      }
-    }
-  }
-}
-
-.watch-dropdown-wrapper {
-  position: relative;
-}
-
-.watch-dropdown {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 100;
-  min-width: 200px;
-  margin-top: 4px;
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 8px;
-  background: var(--gitpulse-surface);
-  box-shadow: var(--gitpulse-shadow-raised);
-}
-
-.watch-dropdown__item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 12px;
-  border: none;
-  background: transparent;
-  color: var(--gitpulse-text-muted);
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-
-  // surface-hover is nearly the panel color in light mode, so a row hover
-  // painted with it reads as nothing. The current choice keeps its accent
-  // and only deepens, instead of swapping to that wash.
-  @include hover-only {
-    &:hover:not(&--active) {
-      background: var(--gitpulse-surface-active);
-      color: var(--gitpulse-text-strong);
-    }
-  }
-
-  &--active {
-    background: var(--gitpulse-surface-active);
-    color: var(--gitpulse-accent);
-
-    @include hover-only {
-      &:hover {
-        background: color-mix(in srgb, var(--gitpulse-accent) 22%, var(--gitpulse-surface));
-        color: var(--gitpulse-accent);
-      }
-    }
-  }
-
-  &:first-child {
-    border-radius: 8px 8px 0 0;
-  }
-
-  &:last-child {
-    border-radius: 0 0 8px 8px;
-  }
-}
-
-.watch-dropdown__item-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.watch-dropdown__item-label {
-  font-weight: 600;
-}
-
-.watch-dropdown__item-desc {
-  color: var(--gitpulse-text-muted);
-  font-size: 11px;
-}
-
-/* Full-name + badges (+ optional forked-from) share one vertical margin so
-   fork and non-fork headers keep the same rhythm into the description. */
-.repo-detail-header__identity {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.4rem;
-  margin-bottom: 0.85rem;
-}
-
-.repo-detail-header__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.repo-detail-header__full-name {
-  margin-bottom: 0;
-  color: var(--gitpulse-text-muted);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.25;
-}
-
-.repo-detail-header__language,
-.repo-detail-header__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0;
-  font-weight: 600;
-}
-
-.repo-detail-header__language-dot {
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 999px;
-}
-
-.repo-detail-forked-from {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 0.35rem;
-  row-gap: 0.15rem;
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--gitpulse-text-muted);
-}
-
-.repo-detail-forked-from__icon {
-  flex: 0 0 auto;
-  opacity: 0.8;
-  /* Optical align with the smaller caption text. */
-  transform: translateY(0.5px);
-}
-
-.repo-detail-forked-from__label {
-  flex: 0 0 auto;
-  color: var(--gitpulse-text-muted);
-}
-
-.repo-detail-forked-from__link {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--gitpulse-text-strong);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: color 0.16s ease;
-
-  @include hover-only {
-    &:hover {
-      color: var(--gitpulse-accent-hover);
-      text-decoration: underline;
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-link));
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
-}
-
-.repo-detail-description {
-  max-width: 54rem;
-  margin-bottom: 1rem;
-}
-
-.repo-detail-description__body {
-  margin-bottom: 0;
-  color: var(--gitpulse-text-strong);
-  font-size: 1rem;
-  line-height: 1.6;
 }
 
 .repo-about {
@@ -1787,176 +1083,6 @@ html.dark .repo-detail-section__chrome {
   flex-direction: column;
 }
 
-.sidebar-card {
-  margin-bottom: 1rem;
-  overflow: hidden;
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 8px;
-  background: var(--gitpulse-surface-muted);
-}
-
-.sidebar-card__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--gitpulse-border);
-  background: var(--gitpulse-surface);
-}
-
-.sidebar-card__header-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sidebar-card__icon {
-  color: var(--gitpulse-accent);
-}
-
-.sidebar-card__title {
-  color: var(--gitpulse-text-strong);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sidebar-card__content {
-  padding: 12px 16px;
-}
-
-.info-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.info-stat {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 5.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 8px;
-  background: var(--gitpulse-surface);
-  transition: all 0.2s ease;
-
-  @include hover-only {
-    &:hover {
-      border-color: var(--gitpulse-border-strong);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    }
-  }
-}
-
-.info-stat__icon {
-  margin-bottom: 0.5rem;
-  transition: transform 0.2s ease;
-
-  @include hover-only {
-    .info-stat:hover & {
-      transform: scale(1.1);
-    }
-  }
-}
-
-.info-stat__value {
-  margin-bottom: 0.25rem;
-  color: var(--gitpulse-text-strong);
-  font-size: 1.35rem;
-  font-weight: 800;
-}
-
-.info-stat__label {
-  color: var(--gitpulse-text-muted);
-  font-size: 12px;
-  text-align: center;
-}
-
-.repo-languages__loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.5rem;
-  color: var(--gitpulse-text-muted);
-}
-
-.repo-languages {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.repo-languages__bar {
-  display: flex;
-  overflow: hidden;
-  width: 100%;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--gitpulse-surface);
-}
-
-.repo-languages__segment {
-  display: block;
-  height: 100%;
-  min-width: 0;
-
-  &:first-child {
-    border-radius: 999px 0 0 999px;
-  }
-
-  &:last-child {
-    border-radius: 0 999px 999px 0;
-  }
-
-  &:only-child {
-    border-radius: 999px;
-  }
-}
-
-.repo-languages__legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.repo-languages__item {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 1.3;
-}
-
-.repo-languages__dot {
-  flex: 0 0 auto;
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 999px;
-}
-
-.repo-languages__name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--gitpulse-text-strong);
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.repo-languages__percent {
-  flex: 0 0 auto;
-  color: var(--gitpulse-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 @include sidebar-github-link;
 
 @media screen and (max-width: 1024px) {
@@ -1980,17 +1106,6 @@ html.dark .repo-detail-section__chrome {
   .repo-detail-header {
     padding-right: 0;
     padding-bottom: 2rem;
-  }
-
-  .repo-detail-header__title-row {
-    flex-wrap: wrap;
-  }
-
-  .repo-detail-header__actions {
-    width: 100%;
-    margin-top: 0.5rem;
-    margin-left: 0;
-    flex-wrap: wrap;
   }
 }
 </style>

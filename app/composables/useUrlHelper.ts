@@ -5,7 +5,7 @@ import {
   createDashboardPullRequestTarget,
   createDashboardReleaseTarget,
   type DashboardUrlTarget,
-} from '~/utils/dashboardUrlNavigationUtils';
+} from '~/utils/dashboardUrlTarget';
 import { parseGitHubNotificationSubjectTarget } from '~/utils/parseGitHubNotificationSubjectTarget';
 
 interface NotificationSubject {

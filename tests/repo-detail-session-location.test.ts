@@ -2,20 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import { reactive } from 'vue';
 
-import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
-
-void mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
-
-const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavigationUtils');
-const getQueryParamValue = await import('../app/utils/getQueryParamValue');
-const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
-
-void mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
-void mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-void mock.module('~/utils/repoIssuePrSearchQuery', () => repoIssuePrSearchQuery);
-
-const { createRepoDetailLocation } =
-  await import('../app/composables/repo-detail-session/location');
+import { createRepoDetailLocation } from '../app/composables/repo-detail-session/location';
 
 const createHarness = (query: Record<string, unknown> = {}) => {
   const route = reactive({

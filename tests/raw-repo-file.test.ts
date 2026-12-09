@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { Buffer } from 'node:buffer';
 
 import {
@@ -11,19 +11,14 @@ import {
   toWebHandler,
 } from 'h3';
 
-import * as repoContentsUtils from '../server/utils/repo-contents-utils';
-import * as repoRouteUtils from '../server/utils/repo-route-utils';
+import { patchGlobals } from './helpers/globals';
 
-const autoImports = globalThis as unknown as {
-  defineEventHandler: typeof defineEventHandler;
-  getQuery: typeof getQuery;
-  createError: typeof createError;
-  setHeader: typeof setHeader;
-};
-autoImports.defineEventHandler = defineEventHandler;
-autoImports.getQuery = getQuery;
-autoImports.createError = createError;
-autoImports.setHeader = setHeader;
+const restoreGlobals = patchGlobals({
+  defineEventHandler,
+  getQuery,
+  createError,
+  setHeader,
+});
 
 const fileBytes = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
@@ -32,9 +27,9 @@ const fileBytes = Buffer.from(
 
 let requested: { owner: string; repo: string; path: string; ref?: string } | undefined;
 
-void mock.module('#server/utils/repo-contents-utils', () => repoContentsUtils);
-void mock.module('#server/utils/repo-route-utils', () => repoRouteUtils);
+const auth = await import('../server/utils/github-auth-utils');
 void mock.module('#server/utils/github-auth-utils', () => ({
+  ...auth,
   getGitHubClient: async () => ({
     request: async (
       _route: string,
@@ -54,6 +49,11 @@ void mock.module('#server/utils/github-auth-utils', () => ({
     throw error;
   },
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/repos/[owner]/[repo]/raw/[...path].get')).default;
 const router = createRouter();

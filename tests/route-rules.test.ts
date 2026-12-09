@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 
 // The engines under test, at the versions Nuxt and Nitro install: importing them
 // here is what lets the assertions mirror production instead of a re-implementation.
@@ -7,6 +7,7 @@ import { createRouter as createRadixRouter, toRouteMatcher } from 'radix3';
 import { addRoute, createRouter, findAllRoutes } from 'rou3';
 
 import { appLocales, defaultLocaleCode } from '../shared/utils/app-locales';
+import { patchEnv, patchGlobals } from './helpers/globals';
 
 /**
  * One `routeRules` object is read by two matchers: Nuxt compiles the keys for
@@ -60,47 +61,40 @@ const PATH_CASES: PathCase[] = [
   { path: '/dashboardx', appLayout: undefined, prerender: undefined },
 ];
 
-async function loadRouteRules(): Promise<Record<string, RouteRule>> {
-  const originalDefineConfig = Object.getOwnPropertyDescriptor(globalThis, 'defineNuxtConfig');
-  const originalPersonalMode = process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED;
-  Object.assign(globalThis, { defineNuxtConfig: (config: unknown) => config });
-  process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED = 'true';
+let routeRules: Record<string, RouteRule>;
+let resolveWithRou3: (path: string) => RouteRule;
+let resolveWithRadix3: (path: string) => RouteRule;
+
+beforeAll(async () => {
+  const restoreGlobals = patchGlobals({ defineNuxtConfig: (config: unknown) => config });
+  const restoreEnv = patchEnv({ NUXT_AUTH_PERSONAL_MODE_ENABLED: 'true' });
   try {
     const { default: config } = await import('../nuxt.config');
-    return config.routeRules as Record<string, RouteRule>;
+    routeRules = config.routeRules as Record<string, RouteRule>;
   } finally {
-    if (originalDefineConfig)
-      Object.defineProperty(globalThis, 'defineNuxtConfig', originalDefineConfig);
-    else Reflect.deleteProperty(globalThis, 'defineNuxtConfig');
-    if (originalPersonalMode === undefined) delete process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED;
-    else process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED = originalPersonalMode;
+    restoreGlobals();
+    restoreEnv();
   }
-}
 
-/** The client/SSR lookup Nuxt performs: least specific first, most specific wins. */
-function resolveWithRou3(routeRules: Record<string, RouteRule>, path: string): RouteRule {
-  const router = createRouter();
-  for (const [key, rule] of Object.entries(routeRules)) addRoute(router, '', key, rule);
-  const matched = findAllRoutes(router, '', path).map((match) => match.data as RouteRule);
-  return defu({}, ...matched.reverse());
-}
+  const rou3Router = createRouter();
+  for (const [key, rule] of Object.entries(routeRules)) addRoute(rou3Router, '', key, rule);
+  resolveWithRou3 = (path: string) => {
+    const matched = findAllRoutes(rou3Router, '', path).map((match) => match.data as RouteRule);
+    return defu({}, ...matched.reverse());
+  };
 
-/** The server lookup Nitro performs, through radix3. */
-function resolveWithRadix3(routeRules: Record<string, RouteRule>, path: string): RouteRule {
-  const matcher = toRouteMatcher(createRadixRouter({ routes: routeRules }));
-  return defu({}, ...matcher.matchAll(path).reverse());
-}
+  const radixMatcher = toRouteMatcher(createRadixRouter({ routes: routeRules }));
+  resolveWithRadix3 = (path: string) => defu({}, ...radixMatcher.matchAll(path).reverse());
+});
 
-test('route-rule keys keep wildcards out of the middle of the path', async () => {
-  const routeRules = await loadRouteRules();
+test('route-rule keys keep wildcards out of the middle of the path', () => {
   for (const key of Object.keys(routeRules)) {
     const segments = key.split('/').filter(Boolean);
     expect(segments.slice(0, -1), key).not.toContain('**');
   }
 });
 
-test('every configured locale is covered by an explicit rule', async () => {
-  const routeRules = await loadRouteRules();
+test('every configured locale is covered by an explicit rule', () => {
   for (const locale of appLocales) {
     const prefix = locale.code === defaultLocaleCode ? '' : `/${locale.code}`;
     expect(routeRules[`${prefix}/dashboard`], locale.code).toBeDefined();
@@ -109,10 +103,9 @@ test('every configured locale is covered by an explicit rule', async () => {
   }
 });
 
-test('signed-out surfaces resolve the public shell and the dashboard resolves its own', async () => {
-  const routeRules = await loadRouteRules();
+test('signed-out surfaces resolve the public shell and the dashboard resolves its own', () => {
   // Mirrors Nuxt's layout resolution: a route rule wins only when it names a layout.
-  const layoutOf = (path: string) => resolveWithRou3(routeRules, path).appLayout ?? 'default';
+  const layoutOf = (path: string) => resolveWithRou3(path).appLayout ?? 'default';
   for (const path of [
     '/',
     '/zh-cn',
@@ -128,24 +121,21 @@ test('signed-out surfaces resolve the public shell and the dashboard resolves it
   }
 });
 
-test('both matchers resolve the same layout for every path', async () => {
-  const routeRules = await loadRouteRules();
+test('both matchers resolve the same layout for every path', () => {
   for (const { path, appLayout } of PATH_CASES) {
-    expect(resolveWithRou3(routeRules, path).appLayout, `rou3 ${path}`).toBe(appLayout);
-    expect(resolveWithRadix3(routeRules, path).appLayout, `radix3 ${path}`).toBe(appLayout);
+    expect(resolveWithRou3(path).appLayout, `rou3 ${path}`).toBe(appLayout);
+    expect(resolveWithRadix3(path).appLayout, `radix3 ${path}`).toBe(appLayout);
   }
 });
 
-test('both matchers resolve the same prerender decision for every path', async () => {
-  const routeRules = await loadRouteRules();
+test('both matchers resolve the same prerender decision for every path', () => {
   for (const { path, prerender } of PATH_CASES) {
-    expect(resolveWithRou3(routeRules, path).prerender, `rou3 ${path}`).toBe(prerender);
-    expect(resolveWithRadix3(routeRules, path).prerender, `radix3 ${path}`).toBe(prerender);
+    expect(resolveWithRou3(path).prerender, `rou3 ${path}`).toBe(prerender);
+    expect(resolveWithRadix3(path).prerender, `radix3 ${path}`).toBe(prerender);
   }
 });
 
-test('all routes inherit global security headers in both matchers', async () => {
-  const routeRules = await loadRouteRules();
+test('all routes inherit global security headers in both matchers', () => {
   for (const path of [
     '/',
     '/zh-cn',
@@ -157,17 +147,14 @@ test('all routes inherit global security headers in both matchers', async () => 
     '/_nuxt/app.js',
     '/foo',
   ]) {
-    expect(resolveWithRou3(routeRules, path).headers, `rou3 ${path}`).toEqual(SECURITY_HEADERS);
-    expect(resolveWithRadix3(routeRules, path).headers, `radix3 ${path}`).toEqual(SECURITY_HEADERS);
+    expect(resolveWithRou3(path).headers, `rou3 ${path}`).toEqual(SECURITY_HEADERS);
+    expect(resolveWithRadix3(path).headers, `radix3 ${path}`).toEqual(SECURITY_HEADERS);
   }
 });
 
-test('native approval routes add no-store without losing global security headers', async () => {
-  const routeRules = await loadRouteRules();
+test('native approval routes add no-store without losing global security headers', () => {
   for (const path of ['/native-login', '/zh-cn/native-login']) {
-    expect(resolveWithRou3(routeRules, path).headers, `rou3 ${path}`).toEqual(NATIVE_LOGIN_HEADERS);
-    expect(resolveWithRadix3(routeRules, path).headers, `radix3 ${path}`).toEqual(
-      NATIVE_LOGIN_HEADERS
-    );
+    expect(resolveWithRou3(path).headers, `rou3 ${path}`).toEqual(NATIVE_LOGIN_HEADERS);
+    expect(resolveWithRadix3(path).headers, `radix3 ${path}`).toEqual(NATIVE_LOGIN_HEADERS);
   }
 });

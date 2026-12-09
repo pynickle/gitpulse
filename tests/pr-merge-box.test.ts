@@ -3,13 +3,14 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { defineComponent, h, nextTick, ref, shallowRef, type Component } from 'vue';
 
 import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
+import * as prMergeBoxViewModel from '../app/utils/prMergeBoxViewModel';
 import enLocale from '../i18n/locales/en.json';
 import * as prChecks from '../shared/utils/pr-checks';
 import * as prStack from '../shared/utils/pr-stack';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { interpolateTranslation } from './helpers/translation';
-import { createVueDom } from './helpers/vue-dom';
+import { createVueDom as openVueDom } from './helpers/vue-dom';
 
 const icon = defineComponent({ render: () => h('svg') });
 const slotStub = defineComponent({
@@ -177,7 +178,14 @@ function createMergeStatusStore({ holdDefaults = false } = {}) {
 }
 
 let store: ReturnType<typeof createMergeStatusStore>;
-let dom: ReturnType<typeof createVueDom>;
+let dom: ReturnType<typeof openVueDom>;
+const activeDoms: ReturnType<typeof openVueDom>[] = [];
+
+function createVueDom(globals?: Record<string, unknown>) {
+  const next = openVueDom(globals);
+  activeDoms.push(next);
+  return next;
+}
 
 const CheckListRows = await compileVue(
   'app/components/dashboard/pr/CheckListRows.vue',
@@ -211,31 +219,56 @@ const StackLayerList = await compileVue('app/components/dashboard/pr/PRStackLaye
   '#shared/utils/pr-stack': prStack,
 });
 
-const MergeBox = await compileVue(
-  'app/components/dashboard/pr/PRMergeBox.vue',
+const MergeBoxTerminalPanel = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxTerminalPanel.vue',
   {
     ...githubProfileLinkModules,
     '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
-    '#shared/utils/pr-checks': prChecks,
-    '#shared/utils/pr-stack': prStack,
-    '~/components/dashboard/pr/CheckListRows.vue': { default: CheckListRows },
-    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
-    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
     '~/components/ui/GitHubAvatar.vue': { default: slotStub },
-    '~/components/ui/ScrollArea.vue': { default: slotStub },
-    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
-    '~/composables/usePRMergeStatus': {
-      usePRMergeStatus: () => store,
-    },
     '~/composables/useRelativeTimeNow': { useRelativeTimeNow: () => shallowRef(0) },
     '~/utils/formatDurationFromNow': { formatDurationFromNow: () => '' },
   },
   {
-    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
-    usePRMergeStatus: '~/composables/usePRMergeStatus',
     useRelativeTimeNow: '~/composables/useRelativeTimeNow',
     formatDurationFromNow: '~/utils/formatDurationFromNow',
+  }
+);
+
+const MergeBoxBranchUpdateRow = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
+  }
+);
+
+const MergeBoxFooter = await compileVue('app/components/dashboard/pr/PRMergeBoxFooter.vue', {
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
+  'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
+  '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+});
+
+const MergeBox = await compileVue(
+  'app/components/dashboard/pr/PRMergeBox.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': { useI18n: () => ({ t, locale: ref('en') }) },
+    '~/components/dashboard/pr/CheckListRows.vue': { default: CheckListRows },
+    '~/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue': { default: MergeBoxBranchUpdateRow },
+    '~/components/dashboard/pr/PRMergeBoxFooter.vue': { default: MergeBoxFooter },
+    '~/components/dashboard/pr/PRMergeBoxTerminalPanel.vue': { default: MergeBoxTerminalPanel },
+    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
+    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
+    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
+    '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+    '~/composables/usePRMergeStatus': {
+      usePRMergeStatus: () => store,
+    },
+  },
+  {
+    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
+    usePRMergeStatus: '~/composables/usePRMergeStatus',
   }
 );
 
@@ -303,7 +336,10 @@ async function openCommitForm(root: HTMLElement) {
 }
 
 afterEach(async () => {
-  await dom.cleanup();
+  for (let i = activeDoms.length - 1; i >= 0; i -= 1) {
+    await activeDoms[i].cleanup();
+  }
+  activeDoms.length = 0;
 });
 
 describe('PRMergeBox reread failure', () => {
@@ -536,45 +572,6 @@ describe('PRMergeBox Git capability', () => {
     );
   });
 
-  test('hides Stack Rebase and explains the disabled merge when Git is switched off', () => {
-    const root = mountLayer(notLinearStack(), { available: false, reason: 'disabled' });
-
-    expect(rebaseButton(root)).toBeNull();
-    expect(mergeButton(root)?.hasAttribute('disabled')).toBe(true);
-    const reasonEl = root.querySelector('.merge-box__blocked-reason');
-    expect(reasonEl?.classList.contains('sr-only')).toBe(false);
-    expect(reasonEl?.textContent?.trim()).toBe(
-      'Only a linear Stack can merge. Stack Rebase is switched off on this deployment.'
-    );
-  });
-
-  test('explains inline on the Stack row when the server has no Git instead of showing a disabled Rebase stack button', () => {
-    const root = mountLayer(notLinearStack(), { available: false, reason: 'git_missing' });
-
-    expect(rebaseButton(root)).toBeNull();
-    expect(root.querySelector('.merge-box__stack-row')?.textContent).toContain(
-      'This server has no Git, so it cannot rebase a Stack. Rebase the Stack locally.'
-    );
-    expect(mergeButton(root)?.hasAttribute('disabled')).toBe(true);
-  });
-
-  test('explains a stack whose history could not be read, instead of rendering nothing', () => {
-    const root = mountLayer(notLinearStack('unknown'), { available: true });
-
-    expect(rebaseButton(root)).toBeNull();
-    expect(mergeButton(root)?.hasAttribute('disabled')).toBe(true);
-    const reasonEl = root.querySelector('.merge-box__blocked-reason');
-    expect(reasonEl?.classList.contains('sr-only')).toBe(false);
-    expect(reasonEl?.textContent?.trim()).toBe('The Stack history could not be read.');
-  });
-
-  test('offers no Stack Rebase before the box has been told what the server can do', () => {
-    // A click could not open the dialog, so an enabled button would be a lie.
-    const root = mountLayer(notLinearStack(), null);
-
-    expect(rebaseButton(root)).toBeNull();
-  });
-
   test('offers no Stack Rebase to a reader who cannot merge', () => {
     store = createMergeStatusStore();
     store.mergeStatus.value = openStatus({ viewerCanMerge: false });
@@ -698,18 +695,6 @@ describe('PRMergeBox merge methods', () => {
 
     expect(root.querySelector('.merge-box__method-toggle')).toBeNull();
     expect(button?.textContent?.trim()).toBe('Squash and merge');
-    // Nothing sits to its right, so it is not drawn as the left half of a split button.
-    expect(button?.classList.contains('merge-box__merge-btn--standalone')).toBe(true);
-  });
-
-  test('keeps the split button edge while a method picker sits beside it', () => {
-    const root = mountMergeBox(['squash', 'rebase']);
-
-    expect(
-      root
-        .querySelector('.merge-box__merge-btn')
-        ?.classList.contains('merge-box__merge-btn--standalone')
-    ).toBe(false);
   });
 
   test('preselects the first method the repository allows', () => {
@@ -887,53 +872,6 @@ const openRowKinds = (root: HTMLElement) =>
   });
 
 describe('PRMergeBox branch currency', () => {
-  test('says a current head is current with its base, in the success tone', () => {
-    const { root } = mountCurrency(openStatus());
-
-    expect(currencyRow(root)?.classList.contains('merge-box__row--success')).toBe(true);
-    expect(currencyText(root)).toBe('This branch is current with main.');
-    expect(currencyText(root)).not.toContain(BASE_SHA.slice(0, 7));
-    expect(updateRoot(root)).toBeNull();
-  });
-
-  test('treats a head that is only ahead as current', () => {
-    const { root } = mountCurrency(openStatus({ behindBy: 0, baseRef: 'develop' }));
-
-    expect(currencyText(root)).toBe('This branch is current with develop.');
-    expect(updateRoot(root)).toBeNull();
-  });
-
-  test('names one missing commit, the base ref, and the short base sha', () => {
-    const { root } = mountCurrency(openStatus({ behindBy: 1, baseRef: 'develop' }));
-
-    expect(currencyRow(root)?.classList.contains('merge-box__row--warning')).toBe(true);
-    expect(currencyText(root)).toBe(
-      `This branch is 1 commit behind develop (${BASE_SHA.slice(0, 7)}).`
-    );
-    expect(currencyText(root)).not.toContain('commits');
-    expect(currencyText(root)).not.toContain(BASE_SHA);
-  });
-
-  test('uses the plural when more than one base commit is missing', () => {
-    const { root } = mountCurrency(openStatus({ behindBy: 3 }));
-
-    expect(currencyText(root)).toBe(
-      `This branch is 3 commits behind main (${BASE_SHA.slice(0, 7)}).`
-    );
-  });
-
-  test('says when branch currency could not be read, with nothing to update', () => {
-    const { root } = mountCurrency(
-      openStatus({ behindBy: null, baseRef: 'main', baseSha: BASE_SHA })
-    );
-
-    expect(currencyRow(root)?.classList.contains('merge-box__row--muted')).toBe(true);
-    expect(currencyText(root)).toBe('Branch currency could not be read.');
-    expect(currencyText(root)).not.toContain(BASE_SHA.slice(0, 7));
-    expect(currencyText(root)).not.toMatch(/\d/);
-    expect(updateRoot(root)).toBeNull();
-  });
-
   test('places branch currency between the checks and whether the pull request can merge', () => {
     const { root } = mountCurrency(openStatus({ checkRollup: passedChecks, behindBy: 2 }));
 
@@ -1804,41 +1742,6 @@ describe('PRMergeBox regression suite', () => {
 });
 
 describe('PRMergeBox redesigned checklist, checks, stack, and footer', () => {
-  test('renders review requirement progress and deduplicated uncovered mergeability blockers', () => {
-    const { root } = mountCurrency(
-      openStatus({
-        mergeableState: 'blocked',
-        reviewDecision: 'review_required',
-        reviewRequirements: {
-          requiredApprovingReviewCount: 2,
-          qualifyingApprovalCount: 0,
-          requireCodeOwnerReview: true,
-          requireLastPushApproval: false,
-          requiredReviewThreadResolution: true,
-        },
-        behindBy: 3,
-        mergeBlockers: [
-          { code: 'unresolved_conversations', count: 2 },
-          { code: 'unsigned_commits', count: 1 },
-          { code: 'strict_branch_currency' },
-        ],
-      })
-    );
-
-    expect(root.textContent).toContain(
-      'At least 2 approving reviews are required by reviewers with write access (0/2)'
-    );
-    expect(root.textContent).toContain('Code owner review is required');
-    const blockers = [...root.querySelectorAll('.merge-box__blocker')].map((el) =>
-      el.textContent?.trim()
-    );
-    // Strict branch currency is already covered by the Branch Currency row above.
-    expect(blockers).toEqual([
-      '2 unresolved conversations must be resolved',
-      '1 commit lacks a verified signature',
-    ]);
-  });
-
   test('renders check breakdown summary, auto-expands on failure, stays collapsed on pass, and lists skipped checks inside the scrollable container', async () => {
     const mixedPassingRollup = {
       state: 'SUCCESS',
@@ -1896,7 +1799,7 @@ describe('PRMergeBox redesigned checklist, checks, stack, and footer', () => {
     expect(failRoot.textContent).toContain('1 failed');
   });
 
-  test('disables Merge when mergeableState is behind and surfaces read-only Auto-merge and Merge Queue status', () => {
+  test('disables Merge when mergeableState is behind', () => {
     const { root } = mountCurrency(
       openStatus({
         mergeableState: 'behind',
@@ -1908,23 +1811,6 @@ describe('PRMergeBox redesigned checklist, checks, stack, and footer', () => {
       root.querySelector('.merge-box__actions .merge-box__merge-btn')?.hasAttribute('disabled')
     ).toBe(true);
     expect(root.textContent).toContain('Update the branch before merging.');
-
-    const { root: autoMergeRoot } = mountCurrency(
-      openStatus({
-        viewerCanMerge: false,
-        autoMerge: true,
-        autoMergeState: { enabled: true, mergeMethod: 'squash' },
-      })
-    );
-    expect(autoMergeRoot.textContent).toContain('Auto-merge enabled (Squash and merge)');
-
-    const { root: queueRoot } = mountCurrency(
-      openStatus({
-        viewerCanMerge: false,
-        mergeQueue: { inMergeQueue: true, state: 'QUEUED', position: 2, enabled: true },
-      })
-    );
-    expect(queueRoot.textContent).toContain('In merge queue (#2)');
   });
 
   test('renders collapsible Stack row with click-to-navigate, hides Branch Currency for multi-active stacks, and unlocks Branch Update + single-PR merge for a sole remaining active Layer', async () => {

@@ -1,14 +1,8 @@
-import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 
 import { createEvent, type H3Event } from 'h3';
-
-import * as envBoolean from '../shared/utils/env-boolean';
-import * as storageEnv from '../shared/utils/user-settings-storage-env';
-
-void mock.module('#shared/utils/env-boolean', () => envBoolean);
-void mock.module('#shared/utils/user-settings-storage-env', () => storageEnv);
 
 type FakeRemoteEvalCall = {
   script: string;
@@ -61,9 +55,15 @@ class FakeRedisRateLimitClient {
 }
 
 let activeRedisClient = new FakeRedisRateLimitClient();
+const realRedis = await import('redis');
 void mock.module('redis', () => ({
+  ...realRedis,
   createClient: () => activeRedisClient,
 }));
+
+afterAll(() => {
+  void mock.module('redis', () => realRedis);
+});
 
 const originalTrustProxy = process.env.NUXT_GITPULSE_TRUST_PROXY;
 const originalVercel = process.env.VERCEL;

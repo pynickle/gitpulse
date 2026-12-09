@@ -1,32 +1,23 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
-
-void mock.module(
-  '#server/utils/github-graphql-utils',
-  () => import('../server/utils/github-graphql-utils')
-);
-void mock.module('#shared/utils/reactions', () => reactions);
-void mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-void mock.module(
-  '#shared/types/comment-moderation',
-  () => import('../shared/types/comment-moderation')
-);
-
-const {
-  assignCommitCheckRollups,
+import {
   applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
   applyPRStackChanges,
-  enrichPRTimelineWithReviewData,
   fetchPRReviewMetadata,
   fetchPRTimelineSupplement,
+} from '../server/utils/github-pr-timeline-supplement-utils';
+import {
   normalizeIssueTimelineEvent,
   normalizePRTimelineEvent,
-  normalizeTimelineStateItems,
   omitSkippedTimelineEvents,
+} from '../server/utils/github-timeline-normalizers';
+import {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
+  normalizeTimelineStateItems,
   sortTimelineItems,
-} = await import('../server/utils/github-timeline-utils');
+} from '../server/utils/github-timeline-post-processing-utils';
 
 const context = { owner: 'gitpulse', repo: 'gitpulse' };
 
@@ -229,6 +220,48 @@ describe('issue timeline REST event normalization', () => {
       displayText: expect.stringContaining('details are unavailable'),
     });
     expect(item.subIssue).toBeUndefined();
+  });
+
+  test('maps a connected pull request subject from its type when REST omits the web URL', () => {
+    const item = normalizeIssueTimelineEvent(
+      {
+        id: 37952393970,
+        node_id: 'COE_lADOLt7AZM8AAAABbi6n188AAAAI1iOS8g',
+        event: 'connected',
+        actor: user('CerikoSky'),
+        created_at: '2026-12-02T11:42:55Z',
+        subject: {
+          type: 'pull_request',
+          number: 3989,
+          title: 'chore(jij): 移除 JiJ',
+          state: 'open',
+          url: 'https://api.github.com/repos/PCL-Community/PCL-CE/pulls/3989',
+          repository: {
+            name: 'PCL-CE',
+            full_name: 'PCL-Community/PCL-CE',
+            owner: { login: 'PCL-Community' },
+          },
+        },
+      },
+      context
+    );
+
+    expect(item).toMatchObject({
+      kind: 'event',
+      eventType: 'connected',
+      subject: {
+        resourceType: 'pull-request',
+        number: 3989,
+        title: 'chore(jij): 移除 JiJ',
+        state: 'open',
+        repository: {
+          name: 'PCL-CE',
+          nameWithOwner: 'PCL-Community/PCL-CE',
+          owner: { login: 'PCL-Community' },
+        },
+      },
+    });
+    expect(item.source).toBeUndefined();
   });
 });
 

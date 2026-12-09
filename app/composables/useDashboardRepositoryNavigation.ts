@@ -1,6 +1,6 @@
 import type { LocationQueryRaw } from 'vue-router';
 
-import { createDashboardRepositoryTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { createDashboardRepositoryTarget } from '~/utils/dashboardUrlTarget';
 import { getQueryParamValue } from '~/utils/getQueryParamValue';
 import { resolveNavigationEntryRoute } from '~/utils/navigationEntryRouting';
 

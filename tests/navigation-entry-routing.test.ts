@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { DashboardNavigationEntry } from '../app/utils/dashboardUrlNavigationUtils';
+import type { DashboardNavigationEntry } from '../app/utils/dashboardNavigationEntry';
 import {
   applyLogicalNavigationEvent,
   createLogicalNavigationState,

@@ -1,9 +1,10 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, ref, Suspense, type Component } from 'vue';
 
 import useDetailCompactHeader from '../app/composables/useDetailCompactHeader';
 import { useModalState } from '../app/composables/useModalState';
+import * as timelineEvents from '../app/composables/usePRTimelineEvents';
 import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
 import * as tokenizeCodeLine from '../app/utils/tokenizeCodeLine';
 import * as contract from '../shared/types/comment-moderation';
@@ -14,23 +15,68 @@ import { compileVue } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
 
-void mock.module(
-  '~/utils/parseGitHubMarkdownTarget',
-  () => import('../app/utils/parseGitHubMarkdownTarget')
-);
-void mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
-const timelineEvents = await import('../app/composables/usePRTimelineEvents');
+const nativeSetTimeout = globalThis.setTimeout;
+const nativeClearTimeout = globalThis.clearTimeout;
 
 const createDom = (extra: Record<string, unknown> = {}) => {
   const nuxtApp = {};
+  const frames = new Map<number, FrameRequestCallback>();
+  const timers = new Map<number, () => void>();
+  let nextFrameId = 1;
+  let nextTimerId = 1;
   const dom = createVueDom({
     useNuxtApp: () => nuxtApp,
     useUserSession: () => ({ user: ref(null) }),
     useGitPulseApiFetch: () => async () => ({}),
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      const id = nextFrameId++;
+      frames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id: number) => {
+      frames.delete(id);
+    },
+    setTimeout: (callback: () => void, delayMs = 0) => {
+      if (delayMs <= 0) return nativeSetTimeout(callback, 0);
+      const id = nextTimerId++;
+      timers.set(id, callback);
+      return { __fakeTimerId: id } as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimeout: (handle: ReturnType<typeof setTimeout> | { __fakeTimerId?: number }) => {
+      if (
+        handle &&
+        typeof handle === 'object' &&
+        '__fakeTimerId' in handle &&
+        handle.__fakeTimerId
+      ) {
+        timers.delete(handle.__fakeTimerId);
+        return;
+      }
+      nativeClearTimeout(handle as ReturnType<typeof setTimeout>);
+    },
     ...extra,
   });
+  const flushFrames = async () => {
+    for (let pass = 0; pass < 8 && frames.size > 0; pass += 1) {
+      const callbacks = [...frames.values()];
+      frames.clear();
+      for (const callback of callbacks) callback(pass * 16);
+      await nextTick();
+    }
+  };
+  const flushTimers = async () => {
+    for (let pass = 0; pass < 8 && timers.size > 0; pass += 1) {
+      const callbacks = [...timers.values()];
+      timers.clear();
+      for (const callback of callbacks) callback();
+      await Promise.resolve();
+      await nextTick();
+    }
+  };
   return {
     ...dom,
+    flushFrames,
+    flushTimers,
     mount: (component: Component) =>
       dom.mount(
         defineComponent({
@@ -47,7 +93,12 @@ const i18n = {
   }),
 };
 const empty = defineComponent({ setup: () => () => h('span') });
-async function loadComponents() {
+let cachedComponents: ReturnType<typeof compileComponents> | null = null;
+function loadComponents() {
+  return (cachedComponents ??= compileComponents());
+}
+
+async function compileComponents() {
   const presentation = await commentPresentationModules();
   const moderation = await commentModerationModules();
   const Header = await compileVue('app/components/dashboard/timeline/TimelineCardHeader.vue', {
@@ -122,27 +173,27 @@ const target = (): contract.CommentModeration => ({
   viewerCanUnminimize: false,
 });
 const flush = async () => {
-  await Bun.sleep(0);
+  await new Promise<void>((resolve) => nativeSetTimeout(resolve, 0));
   await nextTick();
 };
 const button = (root: ParentNode, text: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find(
     (el) => el.textContent?.trim() === text
   )!;
-// A dialog stage replaces the anchored menu once that menu's exit has run; this DOM
-// applies no stylesheet, so wait for the element instead of guessing a delay.
 const findDialog = async (dom: ReturnType<typeof createDom>) => {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let pass = 0; pass < 8; pass += 1) {
     const dialog = dom.document.querySelector<HTMLElement>('[role="dialog"]');
     if (dialog) return dialog;
-    await Bun.sleep(10);
-    await nextTick();
+    await dom.flushFrames();
+    await flush();
   }
   throw new Error('the comment dialog never opened');
 };
-const settleMotion = async () => {
-  await Bun.sleep(140);
-  await nextTick();
+const settleMotion = async (dom: ReturnType<typeof createDom>) => {
+  await dom.flushFrames();
+  await dom.flushTimers();
+  await dom.flushFrames();
+  await flush();
 };
 // A reason is a native radio in a label, so choosing one is a change on the input.
 const chooseReason = (dialog: HTMLElement, reason: string) => {
@@ -210,8 +261,8 @@ test('real comment header opens reasons with no selection and writes only on exp
     expect(writes).toHaveLength(1);
     button(view.root, 'commentModeration.collapse').click();
     await flush();
-    // The revealed body leaves the DOM once its fold has closed.
-    await Bun.sleep(260);
+    // The revealed body leaves the DOM once its fold timer completes.
+    await dom.flushTimers();
     expect(view.root.textContent).not.toContain('Keep the context readable');
     expect(writes).toHaveLength(1);
   } finally {
@@ -488,14 +539,14 @@ test('cancel and Escape do not write; each reason dialog reopens without a selec
     chooseReason(firstDialog, 'ABUSE');
     await flush();
     button(firstDialog, 'common.cancel').click();
-    await settleMotion();
+    await settleMotion(dom);
     trigger.click();
     await flush();
     button(dom.document, 'commentModeration.hide').click();
     const dialog = await findDialog(dom);
     expect(dialog.querySelector('input[type="radio"]:checked')).toBeNull();
     dialog.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await settleMotion();
+    await settleMotion(dom);
     expect(dom.document.querySelector('[role="dialog"]')).toBeNull();
     expect(writes).toEqual([]);
   } finally {

@@ -1,14 +1,9 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { computed, ref } from 'vue';
 
 import { createDashboardFilterSourceState } from '../app/composables/useDashboardFilters';
-import * as githubSearchQuery from '../shared/utils/github-search-query';
-
-void mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
-
-const { useDashboardRefreshCoordinator } =
-  await import('../app/composables/useDashboardRefreshCoordinator');
+import { useDashboardRefreshCoordinator } from '../app/composables/useDashboardRefreshCoordinator';
 
 const createFilterSourceStates = () =>
   computed(() => ({

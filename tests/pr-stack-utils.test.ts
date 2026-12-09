@@ -1,10 +1,12 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 
 import type { Octokit } from '@octokit/core';
 
 const compareResults = new Map<string, number | null>();
 
+const realMergeStatusUtils = await import('../server/utils/pr-merge-status-utils');
 void mock.module('#server/utils/pr-merge-status-utils', () => ({
+  ...realMergeStatusUtils,
   fetchBaseBehindCount: async (
     _octokit: Octokit,
     _owner: string,
@@ -13,6 +15,10 @@ void mock.module('#server/utils/pr-merge-status-utils', () => ({
     headOid: string
   ) => compareResults.get(`${baseRef}...${headOid}`) ?? null,
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/pr-merge-status-utils', () => realMergeStatusUtils);
+});
 
 const { fetchPullRequestStack, fetchRepositoryStack } =
   await import('../server/utils/pr-stack-utils');

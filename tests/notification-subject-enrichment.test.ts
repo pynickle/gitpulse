@@ -1,18 +1,9 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
+import { createNotificationSubjectEnrichmentSession } from '../app/composables/notification-subject-enrichment/session';
 import { parseGitHubNotificationSubjectTarget } from '../app/utils/parseGitHubNotificationSubjectTarget';
 import type { DashboardNotification } from '../shared/types/notifications';
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
-import * as subIssues from '../shared/utils/sub-issues';
 import { InMemoryNotificationSubjectEnrichmentAdapter } from './support/inMemoryNotificationSubjectEnrichmentAdapter';
-
-void mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-void mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-void mock.module('#shared/utils/sub-issues', () => subIssues);
-
-const { createNotificationSubjectEnrichmentSession } =
-  await import('../app/composables/notification-subject-enrichment/session');
 
 const notification = (
   id: string,

@@ -16,7 +16,7 @@ import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverl
 import GitHubAvatar from '~/components/ui/GitHubAvatar.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
 import PageErrorState from '~/components/ui/PageErrorState.vue';
-import { serializeDashboardDetailTarget } from '~/utils/dashboardUrlNavigationUtils';
+import { serializeDashboardDetailTarget } from '~/utils/dashboardNavigationEntry';
 import { getPullRequestStateIcon } from '~/utils/getPullRequestStateVisual';
 
 type BranchTypeFilter = 'all' | 'default' | 'protected' | 'unprotected' | 'with-pr';

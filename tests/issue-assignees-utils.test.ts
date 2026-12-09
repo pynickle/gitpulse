@@ -1,10 +1,16 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 
 let paginatedUsers: unknown[] = [];
 
-void mock.module('#server/utils/github-timeline-utils', () => ({
+const realPagination = await import('../server/utils/github-pagination');
+void mock.module('#server/utils/github-pagination', () => ({
+  ...realPagination,
   fetchPaginatedArray: async () => paginatedUsers,
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/github-pagination', () => realPagination);
+});
 
 const { fetchIssueAssigneeCandidates } = await import('../server/utils/issue-assignees-utils');
 
