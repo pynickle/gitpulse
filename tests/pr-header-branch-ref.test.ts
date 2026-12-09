@@ -155,6 +155,10 @@ describe('pull request header eyebrow and branch refs', () => {
 
   test('toggles branch expansion on click and copies the head branch without toggling', async () => {
     const copied: string[] = [];
+    const originalGlobalClipboard = Object.getOwnPropertyDescriptor(
+      globalThis.navigator,
+      'clipboard'
+    );
     Object.defineProperty(dom.window.navigator, 'clipboard', {
       configurable: true,
       value: {
@@ -172,48 +176,51 @@ describe('pull request header eyebrow and branch refs', () => {
       },
     });
 
-    const view = mountHeader({
-      title: 'Fix hover',
-      number: 12,
-      state: 'open',
-      head: {
-        ref: 'fix/hover',
-        label: 'pynickle:fix/hover',
-        repo: repository('pynickle', 'gitpulse'),
-      },
-      base: {
-        ref: 'main',
-        label: 'pynickle:main',
-        repo: repository('pynickle', 'gitpulse'),
-      },
-    });
-    await nextTick();
+    try {
+      const view = mountHeader({
+        title: 'Fix hover',
+        number: 12,
+        state: 'open',
+        head: {
+          ref: 'fix/hover',
+          label: 'pynickle:fix/hover',
+          repo: repository('pynickle', 'gitpulse'),
+        },
+        base: {
+          ref: 'main',
+          label: 'pynickle:main',
+          repo: repository('pynickle', 'gitpulse'),
+        },
+      });
+      await nextTick();
 
-    const branchRow = view.root.querySelector('.pr-branch-row');
-    const toggle = view.root.querySelector<HTMLButtonElement>('.pr-branch-row__toggle');
-    const copy = view.root.querySelector<HTMLButtonElement>('.pr-branch-row__copy');
+      const toggle = view.root.querySelector<HTMLButtonElement>('.pr-branch-row__toggle');
+      const copy = view.root.querySelector<HTMLButtonElement>('.pr-branch-row__copy');
 
-    expect(toggle).not.toBeNull();
-    expect(copy).not.toBeNull();
-    expect(toggle?.contains(copy!)).toBe(false);
-    expect(toggle?.querySelector('.header-branch')).not.toBeNull();
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(branchRow?.classList.contains('is-expanded')).toBe(false);
+      expect(toggle).not.toBeNull();
+      expect(copy).not.toBeNull();
+      expect(toggle?.contains(copy)).toBe(false);
+      expect(toggle?.querySelector('.header-branch')).not.toBeNull();
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
 
-    copy!.click();
-    await nextTick();
-    expect(copied).toEqual(['fix/hover']);
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(branchRow?.classList.contains('is-expanded')).toBe(false);
+      copy!.click();
+      await nextTick();
+      expect(copied).toEqual(['fix/hover']);
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
 
-    toggle!.click();
-    await nextTick();
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
-    expect(branchRow?.classList.contains('is-expanded')).toBe(true);
+      toggle!.click();
+      await nextTick();
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true');
 
-    toggle!.click();
-    await nextTick();
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(branchRow?.classList.contains('is-expanded')).toBe(false);
+      toggle!.click();
+      await nextTick();
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    } finally {
+      if (originalGlobalClipboard) {
+        Object.defineProperty(globalThis.navigator, 'clipboard', originalGlobalClipboard);
+      } else {
+        Reflect.deleteProperty(globalThis.navigator, 'clipboard');
+      }
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { defineComponent, h } from 'vue';
 
@@ -8,11 +8,6 @@ import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { interpolateTranslation } from './helpers/translation';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module(
-  '~/composables/usePRTimelineEvents',
-  () => import('../app/composables/usePRTimelineEvents')
-);
 
 const icon = defineComponent({ render: () => h('svg') });
 
@@ -64,7 +59,7 @@ const I18nT = defineComponent({
         if (index > cursor) {
           children.push(template.slice(cursor, index));
         }
-        const slotName = match[1]!;
+        const slotName = match[1];
         const slot = slots[slotName];
         if (slot) {
           children.push(...slot());
@@ -93,11 +88,12 @@ const StateEvents = await compileVue(
   { useI18n: 'vue-i18n', I18nT: 'vue-i18n' }
 );
 
-let dom: ReturnType<typeof createVueDom> | undefined;
+const doms: ReturnType<typeof createVueDom>[] = [];
 afterEach(async () => {
   activeLocale = 'en';
-  await dom?.cleanup();
-  dom = undefined;
+  for (const dom of doms.splice(0).reverse()) {
+    await dom.cleanup();
+  }
 });
 
 /** One timeline row, exactly as the server normalizer builds a force-pushed event. */
@@ -117,7 +113,8 @@ function forcePushItem(overrides: Record<string, unknown> = {}) {
 
 function mountItem(item: Record<string, unknown>, locale: LocaleCode = 'en') {
   activeLocale = locale;
-  dom = createVueDom({ useI18n });
+  const dom = createVueDom({ useI18n });
+  doms.push(dom);
   const Harness = defineComponent({
     setup: () => () => h(StateEvents, { item }),
   });

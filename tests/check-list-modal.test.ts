@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 
-import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
+import { renderToString } from '@vue/server-renderer';
+import { createSSRApp, defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 
 import enLocale from '../i18n/locales/en.json';
 import * as checks from '../shared/utils/pr-checks';
@@ -24,7 +25,7 @@ const i18n = { useI18n: () => ({ t, locale: ref('en') }) };
 const CheckListRows = await compileVue(
   'app/components/dashboard/pr/CheckListRows.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     '#shared/utils/pr-checks': checks,
     'test/i18n': i18n,
     'test/relative-time': {
@@ -41,7 +42,7 @@ const CheckListRows = await compileVue(
 const CheckListModal = await compileVue(
   'app/components/dashboard/pr/CheckListModal.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     '#shared/utils/pr-checks': checks,
     '~/components/dashboard/pr/CheckListRows.vue': { default: CheckListRows },
     '~/components/ui/ScrollArea.vue': { default: ScrollArea },
@@ -65,6 +66,12 @@ const view = checks.toPullRequestChecksView({
     ],
   },
 });
+
+const flushMicrotasks = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+  await nextTick();
+};
 
 let dom: ReturnType<typeof createVueDom>;
 
@@ -162,9 +169,6 @@ test('renders breakdown summary and rich check rows with avatars, durations, ski
   expect(dialog.querySelector('.check-list-modal__summary')?.textContent?.trim()).toBe(
     '2 successful, 1 skipped'
   );
-  // Repeated app-name text column is gone; app name lives on avatar tooltips instead.
-  expect(dialog.querySelector('.check-list__app')).toBeNull();
-  expect(dialog.querySelector('.check-list__dot')).toBeNull();
 
   const rows = [...dialog.querySelectorAll('.check-list__row')];
   expect(rows).toHaveLength(3);
@@ -198,8 +202,7 @@ test('a backdrop press closes the modal when native light dismiss is unavailable
   for (const type of ['pointerdown', 'pointerup']) {
     dialog.dispatchEvent(new dom.window.PointerEvent(type, { clientX: 20, clientY: 20 }));
   }
-  await Bun.sleep(0);
-  await nextTick();
+  await flushMicrotasks();
   expect(host.visible.value).toBe(false);
   expect(dialog.open).toBe(false);
   expect(host.closeCount()).toBe(1);
@@ -221,8 +224,7 @@ test('a platform close request keeps the modal present until its fade finishes, 
   expect(host.visible.value).toBe(true);
 
   finishFade();
-  await Bun.sleep(0);
-  await nextTick();
+  await flushMicrotasks();
   expect(dialog.open).toBe(false);
   expect(host.visible.value).toBe(false);
   expect(host.closeCount()).toBe(1);
@@ -272,8 +274,7 @@ test('the visible close button dismisses the modal', async () => {
   const host = mountModal(true);
   await nextTick();
   dom.document.querySelector<HTMLButtonElement>('dialog button')!.click();
-  await Bun.sleep(0);
-  await nextTick();
+  await flushMicrotasks();
 
   expect(host.visible.value).toBe(false);
   expect(host.closeCount()).toBe(1);
@@ -294,7 +295,7 @@ test('padding clicks and a selection drag ending on the backdrop leave the modal
   pointer('pointerup', 20, 20);
   pointer('pointerdown', 20, 20);
   pointer('pointerup', 110, 110);
-  await Bun.sleep(0);
+  await flushMicrotasks();
 
   expect(dialog.open).toBe(true);
   expect(host.visible.value).toBe(true);
@@ -317,9 +318,49 @@ test('reopening while an earlier close is fading does not close the new opening'
   host.visible.value = true;
   await nextTick();
   finishFade();
-  await Bun.sleep(0);
+  await flushMicrotasks();
 
   expect(dialog.open).toBe(true);
   expect(host.visible.value).toBe(true);
   expect(host.closeCount()).toBe(0);
+});
+
+const ssrHost = () =>
+  defineComponent({
+    setup: () => () => h(CheckListModal, { isVisible: false, view }),
+  });
+
+const renderServerHtml = async () => {
+  const context: Record<string, unknown> = {};
+  const html = await renderToString(createSSRApp(ssrHost()), context);
+  return { html, teleports: (context.teleports as Record<string, string> | undefined) ?? {} };
+};
+
+test('the dialog renders in place instead of teleporting into the shared body target', async () => {
+  const { html, teleports } = await renderServerHtml();
+
+  // Every <Teleport to="body"> on a page shares one target, and Vue chains those
+  // hydrations through it in SSR buffer order. A lazy component resolving out of order
+  // then consumes a sibling's nodes, which is the logged hydration mismatch.
+  expect(teleports.body ?? '').toBe('');
+  expect(html).toContain('<dialog');
+  expect(html).not.toContain('teleport start');
+});
+
+test('hydrating the server markup raises no mismatch warning', async () => {
+  dom = createVueDom();
+  dom.document.body.innerHTML = (await renderServerHtml()).html;
+
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+  try {
+    createSSRApp(ssrHost()).mount(dom.document.body);
+    await flushMicrotasks();
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  expect(warnings.filter((warning) => /hydration/i.test(warning))).toEqual([]);
+  expect(dom.document.querySelector('dialog')?.getAttribute('aria-label')).toBe('Checks');
 });

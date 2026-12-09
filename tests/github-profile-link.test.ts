@@ -1,16 +1,13 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import * as icons from '@lucide/vue';
 import { defineComponent, h, nextTick, provide, shallowRef } from 'vue';
 import { createMemoryHistory, createRouter, routeLocationKey, routerKey } from 'vue-router';
 
-import * as dashboardUrlNavigation from '../app/utils/dashboardUrlNavigationUtils';
+import { useGitHubLinkRouting } from '../app/composables/useGitHubLinkRouting';
 import { compileVue } from './helpers/compile-vue';
 import { compileGitHubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigation);
-const { useGitHubLinkRouting } = await import('../app/composables/useGitHubLinkRouting');
 const profileLinkModules = await compileGitHubProfileLinkModules(useGitHubLinkRouting);
 const ProfileLink = profileLinkModules['~/components/ui/GitHubProfileLink.vue'].default;
 const SearchItem = await compileVue(
@@ -48,18 +45,18 @@ test('a user search card follows the saved link destination while a code result 
   );
 
   const anchors = () => root.querySelectorAll('a');
-  const profile = new URL(anchors()[0]!.getAttribute('href')!, 'https://gitpulse.test');
+  const profile = new URL(anchors()[0].getAttribute('href')!, 'https://gitpulse.test');
   expect(profile.pathname).toBe('/dashboard/profile');
   expect(profile.searchParams.get('user')).toBe('dependabot[bot]');
-  expect(anchors()[0]!.getAttribute('target')).toBeNull();
-  expect(anchors()[1]!.getAttribute('href')).toBe(fileUrl);
+  expect(anchors()[0].getAttribute('target')).toBeNull();
+  expect(anchors()[1].getAttribute('href')).toBe(fileUrl);
 
   settings.value = { navigation: { linkTarget: 'github' } };
   await nextTick();
 
-  expect(anchors()[0]!.getAttribute('href')).toBe(botUrl);
-  expect(anchors()[0]!.getAttribute('target')).toBe('_blank');
-  expect(anchors()[1]!.getAttribute('href')).toBe(fileUrl);
+  expect(anchors()[0].getAttribute('href')).toBe(botUrl);
+  expect(anchors()[0].getAttribute('target')).toBe('_blank');
+  expect(anchors()[1].getAttribute('href')).toBe(fileUrl);
 });
 
 test('a profile link does not open the currently displayed account again', () => {

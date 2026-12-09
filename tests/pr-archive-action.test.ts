@@ -25,14 +25,10 @@ let apiImpl: (
   options?: { method?: string; body?: unknown }
 ) => Promise<unknown> = async () => ({});
 
-// The composable calls Nuxt's auto-imported fetch by bare name, so a standalone
-// mount has to publish it the way Nuxt does.
-Object.assign(globalThis, {
-  useGitPulseApiFetch: () => async (url: string, options?: { method?: string; body?: unknown }) => {
-    apiCalls.push({ url, method: options?.method, body: options?.body });
-    return apiImpl(url, options);
-  },
-});
+const apiFetch = () => async (url: string, options?: { method?: string; body?: unknown }) => {
+  apiCalls.push({ url, method: options?.method, body: options?.body });
+  return apiImpl(url, options);
+};
 
 const ConfirmModal = await compileVue(
   'app/components/dashboard/ConfirmModal.vue',
@@ -127,14 +123,14 @@ afterEach(async () => {
 });
 
 const settle = async () => {
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
   }
 };
 
 const mountActions = (overrides?: Record<string, unknown>, archivedNumbers: number[] = []) => {
-  dom = createVueDom();
+  dom = createVueDom({ useGitPulseApiFetch: apiFetch });
   apiImpl = async (url: string) => {
     if (url.endsWith('/archived-pulls')) return archivedNumbers;
     return { archived: true, state: 'CLOSED' };
@@ -244,7 +240,9 @@ test('keeps a failed archive in the dialog and leaves the pull request unchanged
 
   apiImpl = async (url: string) => {
     if (url.endsWith('/archived-pulls')) return [];
-    throw { data: { statusMessage: 'Repository was archived so is read-only' } };
+    throw Object.assign(new Error('Repository was archived so is read-only'), {
+      data: { statusMessage: 'Repository was archived so is read-only' },
+    });
   };
 
   findButtonByText(root, 'prReview.archivePullRequest')!.click();
@@ -258,9 +256,11 @@ test('keeps a failed archive in the dialog and leaves the pull request unchanged
 });
 
 test('does not offer Archive when the archive state could not be read reliably', async () => {
-  dom = createVueDom();
+  dom = createVueDom({ useGitPulseApiFetch: apiFetch });
   apiImpl = async (url: string) => {
-    if (url.endsWith('/archived-pulls')) throw { status: 403 };
+    if (url.endsWith('/archived-pulls')) {
+      throw Object.assign(new Error('Forbidden'), { status: 403 });
+    }
     return { archived: true };
   };
 

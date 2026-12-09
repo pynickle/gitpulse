@@ -113,6 +113,14 @@ function localeRouteRules<const T extends Record<string, unknown>>(
   return Object.fromEntries(localeVariants(path).map((variant) => [variant, { ...rule }]));
 }
 
+// Baseline headers only. A script-restricting CSP needs per-response Nuxt nonces.
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+};
+
 if (!personalModeEnabled && !tokenEnabled && !oauthRequested) {
   throw new Error(
     'GitPulse auth configuration is invalid: both token input and GitHub OAuth are disabled. Enable NUXT_AUTH_PAT_ENABLED or NUXT_AUTH_GITHUB_OAUTH_ENABLED before starting the app.'
@@ -177,7 +185,7 @@ export default defineNuxtConfig({
     },
   },
 
-  css: ['bulma/css/bulma.min.css', '~/assets/scss/main.scss'],
+  css: ['~/assets/scss/main.scss'],
 
   build: {
     // Nuxt 4.7 emits a synthetic ESM-only `vue` package in server output; packages
@@ -208,13 +216,11 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/**': { headers: SECURITY_HEADERS },
     ...localeRouteRules('/native-login', {
       prerender: false,
       headers: {
-        'Referrer-Policy': 'same-origin',
         'Cache-Control': 'no-store',
-        'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': "frame-ancestors 'none'",
       },
     }),
     ...localeRouteRules('/dashboard', { appLayout: 'dashboard' }),

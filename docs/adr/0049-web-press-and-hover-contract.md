@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A press paints nothing, and only a hovering pointer paints a tint
 
 ADR 0032 owns the two clients' interaction vocabulary: **a press paints no background, hover and
@@ -32,7 +28,7 @@ something the platform does rather than something the app does:
 3. **Hover paired with focus.** 39 of those declarations shared a selector list with `:focus`, and one
    card list painted `:focus-within` — so a tap that focused a control _inside_ a card shaded the
    whole card and kept it shaded, because a focus is not released by lifting the finger.
-4. **`:active` backgrounds.** Five declarations answered a press with `--bulma-background-hover`, which
+4. **`:active` backgrounds.** Five declarations answered a press with a hover-background token, which
    is the same tint by another name.
 
 43 of the 181 painted a blue-family tone — `info-soft`, `accent-soft`, `surface-active`, the
@@ -100,7 +96,7 @@ not this record's gesture policy and stays where it is: it belongs to the drag, 
   dependable in older WebViews), `touch-action: manipulation` on `html` (a tap must not wait for a
   double tap, and pinching still zooms), and the chrome selection rule.
 - `modules/hover-gate/` is the local Nuxt module that registers the build step. It moves every
-  `:hover` rule in every compiled stylesheet — global, scoped, and Bulma's own — inside the same
+  `:hover` rule in every compiled stylesheet — global and scoped — inside the same
   query, and a rule already inside it is left alone, so the mixin and the gate compose instead of
   nesting. `plugin.ts` is the transform and `index.ts` only installs it; the directory is the shape
   Nuxt documents for a project's own module.

@@ -119,7 +119,7 @@ afterEach(async () => {
 });
 
 const settle = async () => {
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
   }
@@ -284,7 +284,11 @@ describe('PRActions quick approval', () => {
 
     apiImpl = () => {
       if (mode === 'fail') {
-        return Promise.reject({ data: { statusMessage: 'Review failed on GitHub' } });
+        return Promise.reject(
+          Object.assign(new Error('Review failed on GitHub'), {
+            data: { statusMessage: 'Review failed on GitHub' },
+          })
+        );
       }
       return new Promise((resolve) => {
         resolvePending = resolve;

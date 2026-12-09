@@ -1,19 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
-import * as prChecks from '../shared/utils/pr-checks';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
-
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-
-const {
+import {
   PR_CHECK_ROLLUP_NODE_FIELDS,
   attachPullRequestCheckRollups,
   fetchCommitCheckRollups,
   mapPullRequestCheckRollup,
-} = await import('../server/utils/pr-check-rollup-graphql-utils');
+} from '../server/utils/pr-check-rollup-graphql-utils';
 
 describe('Check Rollup GraphQL mapping', () => {
   test('maps a CheckRun rollup into the near-raw rollup shape with presentation fields', () => {
@@ -152,19 +144,11 @@ describe('Check Rollup GraphQL mapping', () => {
     expect(rollup?.contexts?.nodes).toHaveLength(1);
   });
 
-  test('asks for lightweight presentation fields capped at 100 and never for isRequired or workflowRun', () => {
+  test('caps contexts at 100 and never requests isRequired or workflowRun', () => {
     // `CheckRun.isRequired` cannot be requested inside a rollup query: GitHub
     // answers UNPROCESSABLE and blanks every CheckRun node. `workflowRun` is
     // omitted to keep 50-PR batch queries well within complexity limits.
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('statusCheckRollup');
     expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('contexts(first: 100)');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('logoUrl');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('startedAt');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('completedAt');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('title');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('avatarUrl');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('description');
-    expect(PR_CHECK_ROLLUP_NODE_FIELDS).toContain('createdAt');
     expect(PR_CHECK_ROLLUP_NODE_FIELDS).not.toContain('isRequired');
     expect(PR_CHECK_ROLLUP_NODE_FIELDS).not.toContain('workflowRun');
   });

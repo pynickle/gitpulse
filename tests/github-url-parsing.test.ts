@@ -4,13 +4,15 @@ import {
   buildChildPageRouteFromNavigationEntry,
   buildDashboardQueryFromNavigationEntry,
   buildDashboardTabSwitchQuery,
+} from '../app/utils/dashboardNavigationEntry';
+import {
   buildGitHubUrlFromDashboardTarget,
   createDashboardFileTarget,
   createDashboardPullRequestReviewTarget,
   createDashboardReleaseTarget,
   createDashboardRepositoryTarget,
   parseDashboardUrlTarget,
-} from '../app/utils/dashboardUrlNavigationUtils';
+} from '../app/utils/dashboardUrlTarget';
 import { buildRepoRawFileUrl, parseMarkdownRepoResource } from '../app/utils/markdownRepoPathUtils';
 import { parseGitHubMarkdownTarget } from '../app/utils/parseGitHubMarkdownTarget';
 import { parseGitHubNotificationSubjectTarget } from '../app/utils/parseGitHubNotificationSubjectTarget';

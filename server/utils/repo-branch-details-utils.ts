@@ -169,7 +169,7 @@ async function fetchBranchLastCommit(
       ref: sha,
     });
 
-    return mapCommitToBranchLastCommit(data as GitHubCommitListItem);
+    return mapCommitToBranchLastCommit(data);
   } catch {
     return null;
   }

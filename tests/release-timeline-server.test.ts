@@ -1,152 +1,143 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
-import { z } from 'zod';
+import type { H3Event } from 'h3';
 
-import * as reactions from '../shared/utils/reactions';
-import * as follows from '../shared/utils/release-follows';
-import * as searchText from '../shared/utils/release-note-search-text';
-import * as timeline from '../shared/utils/release-timeline';
-import * as env from '../shared/utils/user-settings-storage-env';
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/user-settings-storage-env', () => env);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
-const graphql = await import('../server/utils/release-timeline-graphql-utils');
-const { createTimelineHistoryService } = await import('../server/utils/timeline-history-utils');
-import type { ReleaseTimelinePage } from '../shared/types/release-follows';
+import * as realGithubAuth from '../server/utils/github-auth-utils';
+import * as realTimelineHistory from '../server/utils/timeline-history-utils';
+import * as realUserSettings from '../server/utils/user-settings-utils';
 import type { TimelineHistory } from '../shared/types/timeline-history';
 
-// Execute the production loader with controllable provider/storage adapters. Like the
-// mounted SFC harness, this resolves Nuxt bindings without replacing its business logic.
-const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(
-  await Bun.file('server/utils/release-timeline-utils.ts').text()
-);
-const executable = code
-  .replace(
-    /import\s+({[^}]+})\s+from\s+['"]([^'"]+)['"];?/g,
-    (_, binding: string, name: string) =>
-      `const ${binding.replace(/\s+as\s+/g, ': ')} = modules[${JSON.stringify(name)}];`
-  )
-  .replace(
-    'export async function loadReleaseTimelineRound',
-    'async function loadReleaseTimelineRound'
-  );
+let stored: TimelineHistory | null = null;
+let failSave = false;
+let followCount = 1;
+let graphqlResponse: unknown = {};
+let duringReadMs = 0;
 
-function harness(count = 1) {
-  let stored: TimelineHistory | null = null;
-  let failSave = false;
-  const history = createTimelineHistoryService({
-    read: async () => stored,
-    write: async (_, value) => {
-      stored = value;
-    },
-    update: async (_, updater) => {
-      if (failSave) throw new Error('Storage down');
-      stored = await updater(stored);
-      return stored;
-    },
-  });
-  let response: unknown = {
-    repo0: { id: 'A', releases: { pageInfo: { hasNextPage: false }, nodes: [] } },
-  };
-  let duringRead = '';
-  const provider = {
-    graphql: async () => {
-      duringRead = new Date().toISOString();
-      return response;
-    },
-  };
-  const modules = {
-    zod: { z },
-    h3: {
-      getQuery: (event: unknown) => event,
-      createError: (data: { statusCode: number; statusMessage: string }) =>
-        Object.assign(new Error(data.statusMessage), { statusCode: data.statusCode }),
-    },
-    './github-auth-utils': {
-      getGitHubSessionContext: async () => ({ octokit: provider, userLogin: 'octo' }),
-    },
-    './release-timeline-graphql-utils': graphql,
-    './user-settings-utils': {
-      readUserSettings: async () => ({
-        followedRepositories: Array.from({ length: count }, (_, index) => ({
-          id: String.fromCharCode(65 + index),
-          owner: 'octo',
-          name: String.fromCharCode(65 + index),
-        })),
-      }),
-      renameFollowedRepositories: async () => {},
-    },
-    './timeline-history-utils': { createTimelineHistoryService: () => history },
-    '#shared/utils/release-follows': follows,
-    '#shared/utils/release-timeline': timeline,
-  };
-  // oxlint-disable-next-line no-implied-eval -- evaluates a checked-in fixture against injected mocks
-  const load = new Function('modules', `${executable}; return loadReleaseTimelineRound;`)(
-    modules
-  ) as (query: Record<string, unknown>, refresh?: boolean) => Promise<ReleaseTimelinePage>;
+const history = realTimelineHistory.createTimelineHistoryService({
+  read: async () => stored,
+  write: async (_, value) => {
+    stored = value;
+  },
+  update: async (_, updater) => {
+    if (failSave) throw new Error('Storage down');
+    stored = await updater(stored);
+    return stored;
+  },
+});
+
+const provider = {
+  graphql: async () => {
+    duringReadMs = Date.now();
+    return graphqlResponse;
+  },
+};
+
+void mock.module('../server/utils/github-auth-utils', () => ({
+  ...realGithubAuth,
+  getGitHubSessionContext: async () => ({ octokit: provider, userLogin: 'octo' }),
+}));
+void mock.module('../server/utils/user-settings-utils', () => ({
+  ...realUserSettings,
+  readUserSettings: async () => ({
+    followedRepositories: Array.from({ length: followCount }, (_, index) => ({
+      id: String.fromCharCode(65 + index),
+      owner: 'octo',
+      name: String.fromCharCode(65 + index),
+    })),
+  }),
+  renameFollowedRepositories: async () => {},
+}));
+void mock.module('../server/utils/timeline-history-utils', () => ({
+  ...realTimelineHistory,
+  createTimelineHistoryService: () => history,
+}));
+
+afterAll(() => {
+  void mock.module('../server/utils/github-auth-utils', () => realGithubAuth);
+  void mock.module('../server/utils/user-settings-utils', () => realUserSettings);
+  void mock.module('../server/utils/timeline-history-utils', () => realTimelineHistory);
+});
+
+const { loadReleaseTimelineRound } = await import('../server/utils/release-timeline-utils');
+
+function eventWithQuery(query: Record<string, string | string[]>): H3Event {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item);
+    } else {
+      params.set(key, value);
+    }
+  }
+  const qs = params.toString();
+  const path = qs ? `/api/releases/timeline?${qs}` : '/api/releases/timeline';
   return {
-    load,
-    history,
-    setResponse: (value: unknown) => {
-      response = value;
-    },
-    failSave: () => {
-      failSave = true;
-    },
-    duringRead: () => duringRead,
-  };
+    path,
+    node: { req: { url: path } },
+  } as unknown as H3Event;
 }
 
+beforeEach(() => {
+  stored = null;
+  failSave = false;
+  followCount = 1;
+  duringReadMs = 0;
+  graphqlResponse = {
+    repo0: { id: 'A', releases: { pageInfo: { hasNextPage: false }, nodes: [] } },
+  };
+});
+
 test('refresh captures server time before GitHub reads, accepts empty success and keeps the previous baseline', async () => {
-  const app = harness();
-  const first = await app.load({ timeZone: 'UTC' }, true);
+  const before = Date.now();
+  const first = await loadReleaseTimelineRound(eventWithQuery({ timeZone: 'UTC' }), true);
   expect(first.refresh?.previousBaseline).toBeNull();
-  expect(Date.parse(first.refresh!.startedAt)).toBeLessThanOrEqual(Date.parse(app.duringRead()));
-  expect((await app.history.read('octo')).baseline).toBe(first.refresh!.startedAt);
-  const second = await app.load({}, true);
+  const startedMs = Date.parse(first.refresh!.startedAt);
+  expect(startedMs).toBeGreaterThanOrEqual(before);
+  expect(startedMs).toBeLessThanOrEqual(duringReadMs);
+  expect((await history.read('octo')).baseline).toBe(first.refresh!.startedAt);
+
+  const second = await loadReleaseTimelineRound(eventWithQuery({}), true);
   expect(second.refresh?.previousBaseline).toBe(first.refresh!.startedAt);
 });
 
 test('HTTP-success total failure and ordinary GET/history reads never advance the baseline', async () => {
-  const app = harness();
-  await app.history.advanceBaseline('octo', '2026-01-01T00:00:00Z');
-  app.setResponse({});
-  const failure = await app.load({}, true);
+  await history.advanceBaseline('octo', '2026-01-01T00:00:00Z');
+  graphqlResponse = {};
+  const failure = await loadReleaseTimelineRound(eventWithQuery({}), true);
   expect(failure.transientIds).toEqual(['A']);
-  expect((await app.history.read('octo')).baseline).toBe('2026-01-01T00:00:00Z');
-  app.setResponse({
+  expect((await history.read('octo')).baseline).toBe('2026-01-01T00:00:00Z');
+
+  graphqlResponse = {
     repo0: { id: 'A', releases: { nodes: [], pageInfo: { hasNextPage: false } } },
-  });
-  await app.load({ cursors: JSON.stringify({ A: 'cursor' }) });
-  await app.load({});
-  expect((await app.history.read('octo')).baseline).toBe('2026-01-01T00:00:00Z');
+  };
+  await loadReleaseTimelineRound(eventWithQuery({ cursors: JSON.stringify({ A: 'cursor' }) }));
+  await loadReleaseTimelineRound(eventWithQuery({}));
+  expect((await history.read('octo')).baseline).toBe('2026-01-01T00:00:00Z');
 });
 
 test('a baseline persistence failure returns usable GitHub data and an explicit save error', async () => {
-  const app = harness();
-  app.failSave();
-  const result = await app.load({}, true);
+  failSave = true;
+  const result = await loadReleaseTimelineRound(eventWithQuery({}), true);
   expect(result.pages.A?.status).toBe('available');
   expect(result.persistenceError).toBeTruthy();
-  expect((await app.history.read('octo')).baseline).toBeNull();
+  expect((await history.read('octo')).baseline).toBeNull();
 });
 
 test('partial refresh success advances the baseline despite another repository failing', async () => {
-  const app = harness(2);
-  app.setResponse({
+  followCount = 2;
+  graphqlResponse = {
     repo0: { id: 'A', releases: { nodes: [], pageInfo: { hasNextPage: false } } },
     repo1: null,
-  });
-  const result = await app.load({}, true);
+  };
+  const result = await loadReleaseTimelineRound(eventWithQuery({}), true);
   expect(result.unavailableIds).toEqual(['B']);
-  expect((await app.history.read('octo')).baseline).toBe(result.refresh!.startedAt);
+  expect((await history.read('octo')).baseline).toBe(result.refresh!.startedAt);
 });
 
 test.each([true, false])(
   'timeline round supplies complete readable note text (refresh=%s)',
   async (refresh) => {
-    const app = harness();
-    app.setResponse({
+    graphqlResponse = {
       repo0: {
         id: 'A',
         releases: {
@@ -162,8 +153,8 @@ test.each([true, false])(
           ],
         },
       },
-    });
-    const result = await app.load({}, refresh);
+    };
+    const result = await loadReleaseTimelineRound(eventWithQuery({}), refresh);
     const page = result.pages.A;
     if (page?.status !== 'available') throw new Error('Expected an available release page');
     expect(page.releases[0]!.notesSearchText.endsWith('修复 登录 问题 docs badge rawalt')).toBe(
@@ -175,13 +166,11 @@ test.each([true, false])(
 );
 
 test('rejects a cursors parameter that is not a single string with a 400', async () => {
-  const app = harness();
-
   // A repeated `?cursors=` parameter reaches the handler as an array. The payload is
   // valid JSON, so only the string type check can reject it.
-  const error = await app
-    .load({ cursors: [JSON.stringify({ A: 'cursor' })] })
-    .catch((caught: unknown) => caught);
+  const error = await loadReleaseTimelineRound(
+    eventWithQuery({ cursors: [JSON.stringify({ A: 'cursor' }), JSON.stringify({ A: 'cursor2' })] })
+  ).catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(Error);
   expect((error as Error & { statusCode?: number }).statusCode).toBe(400);

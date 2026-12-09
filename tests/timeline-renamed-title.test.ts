@@ -1,19 +1,12 @@
-import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, ref, shallowRef } from 'vue';
 
+import * as issueTimelineEvents from '../app/composables/useIssueTimelineEvents';
+import * as prTimelineEvents from '../app/composables/usePRTimelineEvents';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module(
-  '~/utils/parseGitHubMarkdownTarget',
-  () => import('../app/utils/parseGitHubMarkdownTarget')
-);
-mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
-
-const issueTimelineEvents = await import('../app/composables/useIssueTimelineEvents');
-const prTimelineEvents = await import('../app/composables/usePRTimelineEvents');
 
 const i18n = {
   useI18n: () => ({
@@ -78,15 +71,23 @@ const IssueTimelineEvents = await compileVue(
   }
 );
 
-const PRTimelineEvents = await compileVue('app/components/dashboard/pr/PRTimelineEvents.vue', {
-  ...renamedModules,
-  '~/components/dashboard/pr/PRTimelineCommentCard.vue': { default: empty },
-  '~/components/dashboard/pr/PRTimelineCommitCard.vue': { default: empty },
-  '~/components/dashboard/pr/PRTimelineEventBody.vue': { default: eventBodyStub },
-  '~/components/dashboard/pr/PRTimelineMergeCard.vue': { default: empty },
-  '~/components/dashboard/pr/PRTimelineReviewCard.vue': { default: empty },
-  '~/composables/usePRTimelineEvents': prTimelineEvents,
-});
+const icon = defineComponent({ render: () => h('svg') });
+
+const PRTimelineEvents = await compileVue(
+  'app/components/dashboard/pr/PRTimelineEvents.vue',
+  {
+    ...renamedModules,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'virtual:api': { useGitPulseApiFetch: () => async () => ({}) },
+    '~/components/dashboard/pr/PRTimelineCommentCard.vue': { default: empty },
+    '~/components/dashboard/pr/PRTimelineCommitCard.vue': { default: empty },
+    '~/components/dashboard/pr/PRTimelineEventBody.vue': { default: eventBodyStub },
+    '~/components/dashboard/pr/PRTimelineMergeCard.vue': { default: empty },
+    '~/components/dashboard/pr/PRTimelineReviewCard.vue': { default: empty },
+    '~/composables/usePRTimelineEvents': prTimelineEvents,
+  },
+  { useGitPulseApiFetch: 'virtual:api' }
+);
 
 const actor = {
   login: 'Chiloven945',

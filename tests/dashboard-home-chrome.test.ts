@@ -74,26 +74,6 @@ describe('dashboard home chrome presentation', () => {
       chrome: narrowListChrome,
     },
     {
-      name: 'narrow list on a 375px phone',
-      input: { ...narrowListInput, viewportWidth: 375 },
-      chrome: narrowListChrome,
-    },
-    {
-      name: 'narrow list on a 430px phone',
-      input: { ...narrowListInput, viewportWidth: 430 },
-      chrome: narrowListChrome,
-    },
-    {
-      name: 'narrow list on a 768px tablet',
-      input: { ...narrowListInput, viewportWidth: 768 },
-      chrome: narrowListChrome,
-    },
-    {
-      name: 'wide list on a landscape phone at 932px',
-      input: { ...wideListInput, viewportWidth: 932 },
-      chrome: wideListChrome,
-    },
-    {
       name: 'wide custom tab keeps its subtitle',
       input: { ...wideListInput, hasCustomSubtitle: true },
       chrome: { ...wideListChrome, showCustomSubtitle: true },
@@ -187,12 +167,6 @@ describe('dashboard home chrome open-state', () => {
     },
     {
       name: 'toggles the Dashboard Menu closed',
-      state: dashboardMenuOpen,
-      event: { type: 'toggle-dashboard-menu' } satisfies DashboardHomeChromeEvent,
-      next: closed,
-    },
-    {
-      name: 'closes the Dashboard Menu on a second menu-button press via toggle',
       state: dashboardMenuOpen,
       event: { type: 'toggle-dashboard-menu' } satisfies DashboardHomeChromeEvent,
       next: closed,

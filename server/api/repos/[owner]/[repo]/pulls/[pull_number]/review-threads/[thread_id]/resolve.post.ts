@@ -1,7 +1,7 @@
 import {
   setPullRequestReviewThreadResolved,
   validateReviewThreadId,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-pr-review-threads-utils';
 import { parseReviewThreadResolveBody } from '#server/utils/repo-request-validation-utils';
 import { extractPullRouteParams, executeGitHubRequest } from '#server/utils/repo-route-utils';
 

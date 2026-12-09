@@ -1,8 +1,20 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 
 import type { Octokit } from '@octokit/core';
 import { createError } from 'h3';
-Object.assign(globalThis, { createError });
+
+import {
+  fetchPRReviewerSummary,
+  fetchReviewerCandidates,
+  requestPRReviewers,
+} from '../server/utils/pr-reviewers-utils';
+import { patchGlobals } from './helpers/globals';
+
+const restoreGlobals = patchGlobals({ createError });
+
+afterAll(() => {
+  restoreGlobals();
+});
 
 const access = (eligible = true, pending = false) => ({
   repository: {
@@ -21,20 +33,6 @@ const access = (eligible = true, pending = false) => ({
     },
   },
 });
-
-const reactions = await import('../shared/utils/reactions');
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-const timelineUtils = await import('../server/utils/github-timeline-utils');
-mock.module('#server/utils/github-timeline-utils', () => timelineUtils);
-mock.module(
-  '#server/utils/zod-validation-utils',
-  () => import('../server/utils/zod-validation-utils')
-);
-
-const { fetchPRReviewerSummary, fetchReviewerCandidates, requestPRReviewers } =
-  await import('../server/utils/pr-reviewers-utils');
 
 function client({
   users = [],

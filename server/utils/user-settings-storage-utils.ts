@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { Redis } from '@upstash/redis';
 import { createClient, type RedisClientType } from 'redis';
 
@@ -26,7 +28,11 @@ return 0
 `;
 const WRITE_LOCKED_SETTINGS_SCRIPT = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then
-  redis.call("SET", KEYS[2], ARGV[2])
+  if ARGV[3] and tonumber(ARGV[3]) and tonumber(ARGV[3]) > 0 then
+    redis.call("SET", KEYS[2], ARGV[2], "PX", tonumber(ARGV[3]))
+  else
+    redis.call("SET", KEYS[2], ARGV[2])
+  end
   return 1
 end
 return 0
@@ -36,9 +42,12 @@ const cachedUserSettingsStorageAdapters = new Map<
   string,
   { signature: string; adapter: unknown }
 >();
+const cachedRedisClients = new Map<string, Promise<RedisClient>>();
+const cachedUpstashClients = new Map<string, UpstashRedisClient>();
+let cachedRemoteRedisBackend: { signature: string; backend: RemoteRedisBackend } | null = null;
 
-type UpstashRedisClient = Pick<Redis, 'eval' | 'get' | 'set'>;
-type RedisClient = Pick<RedisClientType, 'eval' | 'get' | 'set'>;
+type UpstashRedisClient = Pick<Redis, 'del' | 'eval' | 'get' | 'set'>;
+type RedisClient = Pick<RedisClientType, 'del' | 'eval' | 'get' | 'set'>;
 type UserSettingsStorageContext = {
   driver: string;
   base?: string;
@@ -47,14 +56,38 @@ type UserSettingsStorageContext = {
   collection?: string;
 };
 
+export interface UserSettingsStorageWriteOptions {
+  ttlMs?: number;
+}
+
+export interface UserSettingsStorageUpdateOptions<T = UserSettings> {
+  ttlMs?: number | ((value: T) => number | undefined);
+}
+
+export interface RemoteRedisBackend {
+  driver: 'redis' | 'upstash';
+  prefixKey: (key: string) => string;
+  eval: (script: string, keys: string[], args: string[]) => Promise<unknown>;
+  del: (key: string) => Promise<void>;
+}
+
 export type UserSettingsStorageUpdater<T = UserSettings> = (
   currentSettings: T | null
 ) => Promise<T> | T;
 
 export interface UserSettingsStorageAdapter<T = UserSettings> {
   read: (userLogin: string) => Promise<T | null>;
-  write: (userLogin: string, settings: T) => Promise<void>;
-  update: (userLogin: string, updater: UserSettingsStorageUpdater<T>) => Promise<T>;
+  write: (
+    userLogin: string,
+    settings: T,
+    options?: UserSettingsStorageWriteOptions
+  ) => Promise<void>;
+  update: (
+    userLogin: string,
+    updater: UserSettingsStorageUpdater<T>,
+    options?: UserSettingsStorageUpdateOptions<T>
+  ) => Promise<T>;
+  remove: (userLogin: string) => Promise<void>;
 }
 
 const normalizeStorageBase = (base: string | undefined) => {
@@ -92,6 +125,11 @@ export const getUserSettingsItemKey = (userLogin: string, collection = '') => {
   const login = encodeURIComponent(userLogin.trim().toLowerCase());
   if (!collection) return `users:${login}`;
   return `collections:${encodeURIComponent(collection)}:users:${login}`;
+};
+
+export const getUserSettingsCollectionFsDir = (collection: string) => {
+  const base = getConfiguredUserSettingsStorageBase('fs') ?? defaultUserSettingsStorageBase('fs')!;
+  return join(base, 'collections', encodeURIComponent(collection), 'users');
 };
 
 const getNamespacedSettingsKey = (base: string | undefined, userLogin: string, collection = '') => {
@@ -219,6 +257,66 @@ const runWithRedisWriteLock = async <T>(
   throw new Error('Timed out while acquiring GitPulse user settings storage lock.');
 };
 
+function normalizeTtlMs(ttlMs: number | undefined): number | undefined {
+  if (ttlMs === undefined || !Number.isFinite(ttlMs) || ttlMs <= 0) {
+    return undefined;
+  }
+
+  return Math.ceil(ttlMs);
+}
+
+function buildLockedWriteArgs<T>(
+  lockToken: string,
+  nextSettings: T,
+  writeOptions?: UserSettingsStorageUpdateOptions<T>
+): string[] {
+  const rawTtl =
+    typeof writeOptions?.ttlMs === 'function'
+      ? writeOptions.ttlMs(nextSettings)
+      : writeOptions?.ttlMs;
+  const ttlMs = normalizeTtlMs(rawTtl);
+  const serialized = JSON.stringify(nextSettings);
+
+  return ttlMs !== undefined ? [lockToken, serialized, String(ttlMs)] : [lockToken, serialized];
+}
+
+function getSharedRedisClient(url?: string): Promise<RedisClient> {
+  const resolvedUrl = url ?? getConfiguredRedisUrl();
+  const cached = cachedRedisClients.get(resolvedUrl);
+  if (cached) {
+    return cached;
+  }
+
+  const clientPromise = (async () => {
+    const client = createClient({ url: resolvedUrl });
+    client.on('error', (error) => {
+      console.warn('[user-settings] Redis client error.', error);
+    });
+
+    await client.connect();
+    return client as RedisClient;
+  })().catch((error) => {
+    cachedRedisClients.delete(resolvedUrl);
+    throw error;
+  });
+
+  cachedRedisClients.set(resolvedUrl, clientPromise);
+  return clientPromise;
+}
+
+function getSharedUpstashClient(credentials?: UpstashRedisCredentials): UpstashRedisClient {
+  const resolved = credentials ?? resolveUpstashRedisCredentials(process.env);
+  const signature = `${resolved.url}:${resolved.token}`;
+  const cached = cachedUpstashClients.get(signature);
+  if (cached) {
+    return cached;
+  }
+
+  const client = new Redis(resolved) as UpstashRedisClient;
+  cachedUpstashClients.set(signature, client);
+  return client;
+}
+
 export function createNitroUserSettingsStorageAdapter<T extends object = UserSettings>(
   collection = ''
 ): UserSettingsStorageAdapter<T> {
@@ -242,6 +340,9 @@ export function createNitroUserSettingsStorageAdapter<T extends object = UserSet
         return nextSettings;
       });
     },
+    async remove(userLogin) {
+      await storage.removeItem(getUserSettingsItemKey(userLogin, collection));
+    },
   };
 }
 
@@ -253,25 +354,22 @@ export function createUpstashRedisUserSettingsStorageAdapter<
   credentials?: UpstashRedisCredentials;
   redis?: UpstashRedisClient;
 }): UserSettingsStorageAdapter<T> {
-  const redis =
-    options.redis ??
-    (() => {
-      const credentials = options.credentials ?? resolveUpstashRedisCredentials(process.env);
-
-      return new Redis(credentials);
-    })();
+  const redis = options.redis ?? getSharedUpstashClient(options.credentials);
 
   return {
     async read(userLogin) {
       return redis.get<T>(getNamespacedSettingsKey(options.base, userLogin, options.collection));
     },
-    async write(userLogin, settings) {
-      await redis.set(
-        getNamespacedSettingsKey(options.base, userLogin, options.collection),
-        settings
-      );
+    async write(userLogin, settings, writeOptions) {
+      const settingsKey = getNamespacedSettingsKey(options.base, userLogin, options.collection);
+      const ttlMs = normalizeTtlMs(writeOptions?.ttlMs);
+      if (ttlMs !== undefined) {
+        await redis.set(settingsKey, settings, { px: ttlMs });
+      } else {
+        await redis.set(settingsKey, settings);
+      }
     },
-    async update(userLogin, updater) {
+    async update(userLogin, updater, writeOptions) {
       const settingsKey = getNamespacedSettingsKey(options.base, userLogin, options.collection);
 
       return enqueueUserSettingsWrite(settingsKey, async () => {
@@ -282,13 +380,16 @@ export function createUpstashRedisUserSettingsStorageAdapter<
           const committed = await redis.eval(
             WRITE_LOCKED_SETTINGS_SCRIPT,
             [lock.key, settingsKey],
-            [lock.token, JSON.stringify(nextSettings)]
+            buildLockedWriteArgs(lock.token, nextSettings, writeOptions)
           );
           if (committed !== 1)
             throw new Error('User data storage lock expired before saving. Retry the update.');
           return nextSettings;
         });
       });
+    },
+    async remove(userLogin) {
+      await redis.del(getNamespacedSettingsKey(options.base, userLogin, options.collection));
     },
   };
 }
@@ -300,24 +401,13 @@ export function createRedisUserSettingsStorageAdapter<T extends object = UserSet
   redis?: RedisClient;
 }): UserSettingsStorageAdapter<T> {
   const redis = options.redis;
-  let redisPromise: Promise<RedisClient> | undefined;
 
   const getRedis = () => {
     if (redis) {
       return Promise.resolve(redis);
     }
 
-    redisPromise ??= (async () => {
-      const client = createClient({ url: options.url ?? getConfiguredRedisUrl() });
-      client.on('error', (error) => {
-        console.warn('[user-settings] Redis client error.', error);
-      });
-
-      await client.connect();
-      return client as RedisClient;
-    })();
-
-    return redisPromise;
+    return getSharedRedisClient(options.url);
   };
 
   const readSettings = async (settingsKey: string) => {
@@ -331,23 +421,33 @@ export function createRedisUserSettingsStorageAdapter<T extends object = UserSet
     return JSON.parse(serializedSettings) as T;
   };
 
-  const writeSettings = async (settingsKey: string, settings: T) => {
+  const writeSettings = async (
+    settingsKey: string,
+    settings: T,
+    writeOptions?: UserSettingsStorageWriteOptions
+  ) => {
     const client = await getRedis();
+    const ttlMs = normalizeTtlMs(writeOptions?.ttlMs);
 
-    await client.set(settingsKey, JSON.stringify(settings));
+    if (ttlMs !== undefined) {
+      await client.set(settingsKey, JSON.stringify(settings), { PX: ttlMs });
+    } else {
+      await client.set(settingsKey, JSON.stringify(settings));
+    }
   };
 
   return {
     async read(userLogin) {
       return readSettings(getNamespacedSettingsKey(options.base, userLogin, options.collection));
     },
-    async write(userLogin, settings) {
+    async write(userLogin, settings, writeOptions) {
       await writeSettings(
         getNamespacedSettingsKey(options.base, userLogin, options.collection),
-        settings
+        settings,
+        writeOptions
       );
     },
-    async update(userLogin, updater) {
+    async update(userLogin, updater, writeOptions) {
       const settingsKey = getNamespacedSettingsKey(options.base, userLogin, options.collection);
 
       return enqueueUserSettingsWrite(settingsKey, async () => {
@@ -359,7 +459,7 @@ export function createRedisUserSettingsStorageAdapter<T extends object = UserSet
 
           const committed = await client.eval(WRITE_LOCKED_SETTINGS_SCRIPT, {
             keys: [lock.key, settingsKey],
-            arguments: [lock.token, JSON.stringify(nextSettings)],
+            arguments: buildLockedWriteArgs(lock.token, nextSettings, writeOptions),
           });
           if (committed !== 1)
             throw new Error('User data storage lock expired before saving. Retry the update.');
@@ -367,12 +467,17 @@ export function createRedisUserSettingsStorageAdapter<T extends object = UserSet
         });
       });
     },
+    async remove(userLogin) {
+      const client = await getRedis();
+      await client.del(getNamespacedSettingsKey(options.base, userLogin, options.collection));
+    },
   };
 }
 
-export function getUserSettingsStorageAdapter<T extends object = UserSettings>(
-  collection = ''
-): UserSettingsStorageAdapter<T> {
+function getConfiguredStorageContext(collection = ''): {
+  context: UserSettingsStorageContext;
+  signature: string;
+} {
   const driver = getConfiguredUserSettingsStorageDriver();
   const context: UserSettingsStorageContext = {
     collection,
@@ -391,17 +496,69 @@ export function getUserSettingsStorageAdapter<T extends object = UserSettings>(
     context.upstashCredentials?.token ?? '',
   ].join(':');
 
+  return { context, signature };
+}
+
+export function getConfiguredRemoteRedisBackend(): RemoteRedisBackend | null {
+  const { context, signature } = getConfiguredStorageContext();
+  if (context.driver !== 'redis' && context.driver !== 'upstash') {
+    return null;
+  }
+
+  if (cachedRemoteRedisBackend?.signature === signature) {
+    return cachedRemoteRedisBackend.backend;
+  }
+
+  const normalizedBase = normalizeStorageBase(context.base);
+  const prefixKey = (key: string) => (normalizedBase ? `${normalizedBase}:${key}` : key);
+
+  const backend: RemoteRedisBackend =
+    context.driver === 'redis'
+      ? {
+          driver: 'redis',
+          prefixKey,
+          async eval(script, keys, args) {
+            const client = await getSharedRedisClient(context.redisUrl);
+            return client.eval(script, { keys, arguments: args });
+          },
+          async del(key) {
+            const client = await getSharedRedisClient(context.redisUrl);
+            await client.del(key);
+          },
+        }
+      : {
+          driver: 'upstash',
+          prefixKey,
+          async eval(script, keys, args) {
+            const client = getSharedUpstashClient(context.upstashCredentials);
+            return client.eval(script, keys, args);
+          },
+          async del(key) {
+            const client = getSharedUpstashClient(context.upstashCredentials);
+            await client.del(key);
+          },
+        };
+
+  cachedRemoteRedisBackend = { signature, backend };
+  return backend;
+}
+
+export function getUserSettingsStorageAdapter<T extends object = UserSettings>(
+  collection = ''
+): UserSettingsStorageAdapter<T> {
+  const { context, signature } = getConfiguredStorageContext(collection);
+
   const cached = cachedUserSettingsStorageAdapters.get(collection);
   if (cached?.signature === signature) return cached.adapter as UserSettingsStorageAdapter<T>;
 
   const adapter =
-    driver === 'redis'
+    context.driver === 'redis'
       ? createRedisUserSettingsStorageAdapter<T>({
           base: context.base,
           collection,
           url: context.redisUrl,
         })
-      : driver === 'upstash'
+      : context.driver === 'upstash'
         ? createUpstashRedisUserSettingsStorageAdapter<T>({
             base: context.base,
             collection,
@@ -415,4 +572,7 @@ export function getUserSettingsStorageAdapter<T extends object = UserSettings>(
 
 export function clearCachedUserSettingsStorageAdapterForTesting() {
   cachedUserSettingsStorageAdapters.clear();
+  cachedRedisClients.clear();
+  cachedUpstashClients.clear();
+  cachedRemoteRedisBackend = null;
 }

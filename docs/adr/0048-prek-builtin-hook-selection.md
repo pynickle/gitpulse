@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # The pre-commit hook set guards what the formatter cannot see
 
 GitPulse runs its commit hooks through `prek`, installed by `bun install` through the `prepare` script.

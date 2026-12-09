@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -9,7 +9,9 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, {
+import { patchGlobals } from './helpers/globals';
+
+const restoreGlobals = patchGlobals({
   createError,
   defineEventHandler,
   definePrivateApiCoalescedEventHandler: defineEventHandler,
@@ -23,7 +25,7 @@ interface SearchCall {
 
 const searchCalls: SearchCall[] = [];
 let searchPages: Record<string, unknown>[][] = [[]];
-let searchError: unknown = null;
+let searchError: Error | null = null;
 
 const github = {
   request: async (route: string, parameters: Record<string, unknown>) => {
@@ -40,10 +42,14 @@ const github = {
 
 const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
-mock.module('#server/utils/pr-archive-utils', () => import('../server/utils/pr-archive-utils'));
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/repos/[owner]/[repo]/archived-pulls.get')).default;
 const router = createRouter().get('/api/repos/:owner/:repo/archived-pulls', handler);

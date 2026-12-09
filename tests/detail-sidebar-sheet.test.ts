@@ -1,23 +1,19 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
-import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
+import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
+import * as detailOverlayChrome from '../app/composables/useDetailOverlayChrome';
+import * as detailSheetDrag from '../app/composables/useDetailSheetDrag';
 import { createFocusTrapController } from '../app/utils/createFocusTrapController';
 import { filterDetailPeoplePickerCandidates } from '../app/utils/filterDetailPeoplePickerCandidates';
 import { resolveDetailSidebarSheetOpen } from '../app/utils/resolveDetailSidebarSheetOpen';
 import { resolveReleaseDrawerSheetGesture } from '../app/utils/resolveReleaseDrawerSheetGesture';
-import * as detailOverlayPresentation from '../shared/utils/detail-overlay-presentation';
-import * as prReviewPresentation from '../shared/utils/pr-review-workspace-presentation';
+import type { PullRequestDetailViewModel } from '../shared/types/pulls';
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
+import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module('#shared/utils/detail-overlay-presentation', () => detailOverlayPresentation);
-mock.module('#shared/utils/pr-review-workspace-presentation', () => prReviewPresentation);
-
-const detailOverlayChrome = await import('../app/composables/useDetailOverlayChrome');
-const detailSheetDrag = await import('../app/composables/useDetailSheetDrag');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const iconProxy = new Proxy({}, { get: () => empty });
@@ -57,8 +53,8 @@ const DetailPeoplePickerModal = await compileVue(
 const detailPane = defineComponent({
   props: { detailSidebarHidden: Boolean },
   setup: (props) => () =>
-    h('div', { class: 'columns' }, [
-      h('div', { class: 'column detail-main-column' }, [
+    h('div', { class: 'detail-columns' }, [
+      h('div', { class: 'detail-main-column' }, [
         h('button', { class: 'page-control', type: 'button' }, 'page'),
       ]),
       h(
@@ -141,44 +137,26 @@ const createDom = (
   };
 };
 
+const createModel = () => {
+  const model = createDetailOverlayHostModel();
+  model.panes.pullRequest.visible.value = true;
+  model.panes.pullRequest.key.value = 'pr-octo-app-42';
+  model.panes.pullRequest.data.value = {
+    number: 42,
+    title: 'Fix the side panel',
+    state: 'open',
+  } as PullRequestDetailViewModel;
+  return model;
+};
+
 const mountHost = async (dom: ReturnType<typeof createDom>['dom']) => {
-  const view = dom.mount(defineComponent({ setup: () => () => h(Host, createProps()) }));
+  const model = createModel();
+  const view = dom.mount(defineComponent({ setup: () => () => h(Host, { model }) }));
   await Bun.sleep(0);
   await nextTick();
   await nextTick();
   return view;
 };
-
-const createProps = () =>
-  reactive({
-    issue: null,
-    pullRequest: { number: 42, title: 'Fix the side panel', state: 'open' },
-    discussion: null,
-    release: null,
-    repository: null,
-    issueError: '',
-    pullRequestError: '',
-    discussionError: '',
-    releaseError: '',
-    repoError: '',
-    isIssueVisible: false,
-    isPullRequestVisible: true,
-    isDiscussionVisible: false,
-    isReleaseVisible: false,
-    isRepositoryVisible: false,
-    isPullRequestReviewRoute: false,
-    issueDetailKey: '',
-    pullRequestDetailKey: 'pr-octo-app-42',
-    discussionDetailKey: '',
-    releaseDetailKey: '',
-    repositoryDetailKey: '',
-    loadingIssue: false,
-    loadingPullRequest: false,
-    loadingDiscussion: false,
-    loadingRelease: false,
-    loadingRepository: false,
-    sourceNotification: null,
-  });
 
 const dispatchPointer = (
   win: typeof globalThis.window,
@@ -227,7 +205,7 @@ test('a wide viewport leaves the Detail Sidebar inline and ignores outside click
   try {
     const view = await mountHost(dom);
 
-    const columns = view.root.querySelector('.columns');
+    const columns = view.root.querySelector('.detail-columns');
     expect(columns?.querySelector('.detail-sidebar-column')).not.toBeNull();
     expect(view.root.querySelector('.detail-sidebar-sheet-backdrop')).toBeNull();
     expect(view.root.querySelector('.detail-sidebar-sheet')).toBeNull();
@@ -359,11 +337,13 @@ test('Escape in DetailPeoplePickerModal closes the modal once without dismissing
   const isModalVisible = shallowRef(true);
   let modalCloseCount = 0;
 
+  const hostModel = createModel();
+
   try {
     const view = dom.mount(
       defineComponent({
         setup: () => () => [
-          h(Host, createProps()),
+          h(Host, { model: hostModel }),
           h(DetailPeoplePickerModal as never, {
             isVisible: isModalVisible.value,
             title: 'Request reviewers',

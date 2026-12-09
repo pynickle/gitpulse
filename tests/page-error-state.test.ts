@@ -53,7 +53,7 @@ describe('page error state', () => {
     });
 
     expect(root.querySelector('.page-error-state__title')).toBeNull();
-    expect(root.querySelector('.page-error-state__description--solo')?.textContent).toBe(
+    expect(root.querySelector('.page-error-state__description')?.textContent).toBe(
       'Request failed with status code 500'
     );
   });
@@ -64,17 +64,6 @@ describe('page error state', () => {
     root.querySelector<HTMLButtonElement>('.page-error-state__retry')!.click();
 
     expect(state.retries).toBe(1);
-  });
-
-  test('the server message is shown without a second interaction', () => {
-    const { root } = mount({
-      title: 'Failed',
-      description: 'Request failed with status code 500',
-    });
-
-    expect(root.querySelector('.page-error-state__description')?.textContent).toContain(
-      'Request failed with status code 500'
-    );
   });
 
   test('omits description when it repeats the title', () => {

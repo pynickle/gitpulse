@@ -1,26 +1,14 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import { shallowRef } from 'vue';
 
+import { createNotificationSubjectEnrichmentSession } from '../app/composables/notification-subject-enrichment/session';
+import { useNotificationTodos } from '../app/composables/useNotificationTodos';
 import { parseGitHubNotificationSubjectTarget } from '../app/utils/parseGitHubNotificationSubjectTarget';
 import type { DashboardNotification } from '../shared/types/notifications';
 import type { NotificationTodoItem } from '../shared/types/user-settings';
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
-import * as subIssues from '../shared/utils/sub-issues';
+import { patchGlobals } from './helpers/globals';
 import { InMemoryNotificationSubjectEnrichmentAdapter } from './support/inMemoryNotificationSubjectEnrichmentAdapter';
-
-const userSettingsUtils = await import('../shared/utils/user-settings');
-
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-
-const { createNotificationSubjectEnrichmentSession } =
-  await import('../app/composables/notification-subject-enrichment/session');
-
-const { useNotificationTodos } = await import('../app/composables/useNotificationTodos');
 
 const todo = (
   id: string,
@@ -52,6 +40,13 @@ const flushPromises = async () => {
   await Promise.resolve();
 };
 
+let restoreGlobals: (() => void) | undefined;
+
+afterEach(() => {
+  restoreGlobals?.();
+  restoreGlobals = undefined;
+});
+
 const createHarness = (
   initialTodos: NotificationTodoItem[],
   adapter: InMemoryNotificationSubjectEnrichmentAdapter
@@ -59,32 +54,27 @@ const createHarness = (
   const settings = shallowRef({ notificationTodos: structuredClone(initialTodos) });
   const persisted: NotificationTodoItem[][] = [];
 
-  (
-    globalThis as unknown as {
-      useUserSettings: typeof useUserSettings;
-    }
-  ).useUserSettings = () =>
-    ({
-      settings,
-      loadSettings: async () => settings.value,
-      updateSettings: async (patch: { notificationTodos?: NotificationTodoItem[] }) => {
-        if (patch.notificationTodos) {
-          const nextTodos = structuredClone(patch.notificationTodos);
-          persisted.push(nextTodos);
-          settings.value = { notificationTodos: nextTodos };
-        }
-        return settings.value;
-      },
-    }) as ReturnType<typeof useUserSettings>;
-  (
-    globalThis as unknown as {
-      useNotificationSubjectEnrichment: typeof useNotificationSubjectEnrichment;
-    }
-  ).useNotificationSubjectEnrichment = () =>
-    createNotificationSubjectEnrichmentSession({
-      adapter,
-      parseSubject: parseGitHubNotificationSubjectTarget,
-    });
+  restoreGlobals?.();
+  restoreGlobals = patchGlobals({
+    useUserSettings: () =>
+      ({
+        settings,
+        loadSettings: async () => settings.value,
+        updateSettings: async (patch: { notificationTodos?: NotificationTodoItem[] }) => {
+          if (patch.notificationTodos) {
+            const nextTodos = structuredClone(patch.notificationTodos);
+            persisted.push(nextTodos);
+            settings.value = { notificationTodos: nextTodos };
+          }
+          return settings.value;
+        },
+      }) as ReturnType<typeof useUserSettings>,
+    useNotificationSubjectEnrichment: () =>
+      createNotificationSubjectEnrichmentSession({
+        adapter,
+        parseSubject: parseGitHubNotificationSubjectTarget,
+      }),
+  });
 
   return {
     composable: useNotificationTodos(),

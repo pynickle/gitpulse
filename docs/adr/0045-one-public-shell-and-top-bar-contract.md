@@ -1,10 +1,6 @@
----
-status: accepted
----
-
 # One public shell, one dashboard frame, one top-bar contract
 
-The signed-out surfaces had drifted into three layouts plus a hand-rolled error chrome. `landing.vue` and `native-login.vue` were the same two-panel card written twice — one with a Bulma hero, one with a flex column — differing in gutter, panel padding, card max-width, title scale, and whether a skip link existed at all. The error page drew its own top bar and hero outside any layout, so a 404 had a fifth, hand-rolled chrome. The public top bar also could not fit a phone: brand and controls shared one non-wrapping row that needed 405–430px, and the hidden scrollbar made the overflow invisible instead of obvious.
+The signed-out surfaces had drifted into three layouts plus a hand-rolled error chrome. `landing.vue` and `native-login.vue` were the same two-panel card written twice — one with a hero, one with a flex column — differing in gutter, panel padding, card max-width, title scale, and whether a skip link existed at all. The error page drew its own top bar and hero outside any layout, so a 404 had a fifth, hand-rolled chrome. The public top bar also could not fit a phone: brand and controls shared one non-wrapping row that needed 405–430px, and the hidden scrollbar made the overflow invisible instead of obvious.
 
 The dashboard had the same problem in the other direction. The dashboard home is an in-flow `.dashboard-page` of `frame − top bar` height. Every child page and detail overlay is a fixed, full-viewport layer that paints over the layout top bar, with its own header 4px shorter and tighter control gaps (`0.5rem` against the top bar's `0.75rem`). A child page also mounted the layout top bar underneath the overlay, so two language switchers and two color-mode toggles existed in the DOM on every one.
 

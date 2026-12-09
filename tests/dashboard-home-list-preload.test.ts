@@ -1,19 +1,20 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 
 import { useHead } from '@unhead/vue';
 import { createHead, renderSSRHead } from '@unhead/vue/server';
 import { effectScope, shallowRef } from 'vue';
 
-import * as githubSearchQuery from '../shared/utils/github-search-query';
-
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
-
-const { createDashboardFilterSourceState, parseDashboardRouteFilters } =
-  await import('../app/composables/useDashboardFilters');
-const { parseDashboardPage } = await import('../app/composables/useDashboardRouteState');
-const { buildCustomTabUrl, buildPaginationUrl, dashboardListPageSize } =
-  await import('../app/utils/dashboardListRequest');
-const { resolveDashboardHomeListPreload } = await import('../app/utils/dashboardHomeListPreload');
+import {
+  createDashboardFilterSourceState,
+  parseDashboardRouteFilters,
+} from '../app/composables/useDashboardFilters';
+import { parseDashboardPage } from '../app/composables/useDashboardRouteState';
+import { resolveDashboardHomeListPreload } from '../app/utils/dashboardHomeListPreload';
+import {
+  buildCustomTabUrl,
+  buildPaginationUrl,
+  dashboardListPageSize,
+} from '../app/utils/dashboardListRequest';
 
 const routeState: { path: string; query: Record<string, unknown> } = {
   path: '/dashboard',

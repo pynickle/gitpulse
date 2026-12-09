@@ -19,7 +19,7 @@ The accepted Account Identity contract requires a numeric GitHub ID. A saved
 identity without that ID is unsupported: startup clears that backend's local
 session credentials and account cache and offers sign-in, preserving device
 preferences and backend configuration. It neither displays the old identity nor
-attempts to repair it using its cookie. See [ADR 0037](adr/0037-flutter-account-identity.md).
+attempts to repair it using its cookie. See [ADR 0037](../flutter/docs/adr/0037-flutter-account-identity.md).
 
 Account API requests wait for the initial session check to finish. Successful
 validation continues normal loading and refresh. An explicit authentication

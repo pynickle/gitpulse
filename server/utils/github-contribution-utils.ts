@@ -64,7 +64,7 @@ export function normalizeContributionCalendar(
   response: GraphQLContributionResponse
 ): ContributionCalendar {
   const calendar = response.user?.contributionsCollection?.contributionCalendar;
-  const rawWeeks = Array.isArray(calendar?.weeks) ? calendar!.weeks : [];
+  const rawWeeks = Array.isArray(calendar?.weeks) ? calendar.weeks : [];
 
   const weeks: ContributionWeek[] = rawWeeks.map((week) => {
     const days: ContributionDay[] = (

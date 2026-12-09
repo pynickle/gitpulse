@@ -1,7 +1,9 @@
 import { computed } from 'vue';
 
-import type { DashboardUrlTarget } from '~/utils/dashboardUrlNavigationUtils';
-import { buildGitHubUrlFromDashboardTarget } from '~/utils/dashboardUrlNavigationUtils';
+import {
+  buildGitHubUrlFromDashboardTarget,
+  type DashboardUrlTarget,
+} from '~/utils/dashboardUrlTarget';
 
 interface OpenGitHubTargetOptions {
   target?: '_self' | '_blank';

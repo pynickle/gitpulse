@@ -67,7 +67,7 @@ test('chooses a lock reason in a named dialog and submits it once while saving',
   ]);
   expect(confirm.disabled).toBe(true);
 
-  reasons[1]!.click();
+  reasons[1].click();
   await nextTick();
   expect(confirm.disabled).toBe(false);
   confirm.click();

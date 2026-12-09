@@ -119,7 +119,7 @@ afterEach(async () => {
 });
 
 const settle = async () => {
-  for (let index = 0; index < 4; index += 1) {
+  for (let index = 0; index < 3; index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await nextTick();
   }
@@ -194,7 +194,11 @@ test('closes after confirmation, blocks a second submit, and keeps the error in 
 
   apiImpl = () => {
     if (mode === 'fail') {
-      return Promise.reject({ data: { statusMessage: 'Could not close pull request' } });
+      return Promise.reject(
+        Object.assign(new Error('Could not close pull request'), {
+          data: { statusMessage: 'Could not close pull request' },
+        })
+      );
     }
     return new Promise((resolve) => {
       resolvePending = resolve;

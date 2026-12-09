@@ -21,16 +21,12 @@ import fsDriver from 'unstorage/drivers/fs-lite';
 
 import * as authReturn from '../../shared/utils/auth-return-route';
 import * as searchText from '../../shared/utils/release-note-search-text';
-import * as env from '../../shared/utils/user-settings-storage-env';
 
-mock.module('#shared/utils/auth-return-route', () => authReturn);
-mock.module('#shared/utils/user-settings-storage-env', () => env);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
 // `deriveSecret` from `nuxt/server` reads `appSecret` through this module, which a
 // real build replaces with the configured runtime config. Defer to the `useRuntimeConfig`
 // this harness installs on `globalThis` so the sealed session and the handoff grant key
 // agree on one secret.
-mock.module('nuxt/internal/server-runtime-config', () => ({
+void mock.module('nuxt/internal/server-runtime-config', () => ({
   useRuntimeConfig: () => globalThis.useRuntimeConfig(),
 }));
 
@@ -44,7 +40,7 @@ const scenario = {
 // Only the GitHub reads are replaced: paging status, per-repository
 // classification, timeline assembly, and the baseline stay the real code.
 const graphqlUtils = await import('../../server/utils/release-timeline-graphql-utils');
-mock.module('../../server/utils/release-timeline-graphql-utils', () => ({
+void mock.module('../../server/utils/release-timeline-graphql-utils', () => ({
   ...graphqlUtils,
   fetchFollowedRepositoryReleaseLookups: async (
     _octokit: unknown,
@@ -131,10 +127,10 @@ export async function createReleaseTimelineTestHandler(baseURL = '/') {
       const { getUserSettingsLogin, patchUserSettings } =
         await import('../../server/utils/user-settings-utils');
       const login = await getUserSettingsLogin(event);
-      const body = (await readBody(event)) as {
+      const body = await readBody<{
         follows?: FixtureRepository[];
         pages?: Record<string, FixturePage>;
-      };
+      }>(event);
       scenario.pages = body.pages ?? {};
       if (body.follows) await patchUserSettings(login, { followedRepositories: body.follows });
       return { ok: true };
@@ -158,7 +154,7 @@ export async function createReleaseTimelineTestHandler(baseURL = '/') {
       const { createTimelineHistoryService } =
         await import('../../server/utils/timeline-history-utils');
       const login = await getUserSettingsLogin(event);
-      const body = (await readBody(event)) as { baseline: string };
+      const body = await readBody<{ baseline: string }>(event);
       await createTimelineHistoryService().advanceBaseline(login, body.baseline);
       return { ok: true };
     })

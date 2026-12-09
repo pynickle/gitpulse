@@ -8,7 +8,7 @@
 
 ---
 
-## 特色
+## 🌟 特色
 
 ### ✨ 自定义视图
 
@@ -32,32 +32,32 @@
 
 ---
 
-## 常见问题
+## 📱 移动端
 
-### GitPulse 会存储我的 token 吗？
-
-不会。你的 token 保存在加密的服务端会话 cookie 中——永远不会写入数据库或服务器。
+用 [Flutter 应用](flutter/README.md) 在手机上查看 Release 时间线。关注你关心的仓库，它们发布的 Release 会汇总到同一条时间线里，按发布时间从新到旧排列——点开仓库或某条 Release，就能看更新日志、翻看下载资产。登录 [gitpulse.euphony.ink](https://gitpulse.euphony.ink)，或连接到你自己的服务器。Android 安装包在 [Releases](https://github.com/pynickle/gitpulse/releases)。
 
 ---
 
-## 自部署
+## ❓ 常见问题
+
+### 🔑 GitPulse 会存储我的 token 吗？
+
+不会。你的 token 保存在加密的服务端会话 cookie 中，不会写入数据库。唯一的短时例外是 Flutter 应用通过浏览器授权登录（Native Login Handoff）期间：批准后的凭证会以 AES-256-GCM 密文暂存在服务端存储中（最长 10 分钟），并在兑换、取消或过期时清除。
+
+---
+
+## 🖥️ 自部署
 
 详情参考 [自部署指南](docs/self-hosted.md)
 
 ---
 
-## 移动端 Release Timeline 应用
-
-我们还提供了一个独立的 [Flutter 应用](flutter/README.md)，方便你随时随地查看版本发布动态。你可以查看 Release 时间线、关注版本发布，并打开仓库和版本详情。该应用以 Android 为主，代码库中也支持 iOS。
-
----
-
-## 致谢
+## 🙏 致谢
 
 本项目在 [LINUX DO](https://linux.do) 社区分享和推广。
 
 ---
 
-## 许可证
+## ⚖️ 许可证
 
 GNU Affero General Public License v3.0 — 详见 [LICENSE](LICENSE)。

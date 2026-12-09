@@ -36,11 +36,11 @@ describe('buildContributionGrid', () => {
     expect(grid.weekCount).toBe(1);
     expect(grid.rows).toHaveLength(7);
     // Sunday row holds Jan 4, Monday holds Jan 5, Saturday holds Jan 10.
-    expect(grid.rows[0]![0]?.date).toBe('2026-01-04');
-    expect(grid.rows[1]![0]?.date).toBe('2026-01-05');
-    expect(grid.rows[6]![0]?.date).toBe('2026-01-10');
+    expect(grid.rows[0][0]?.date).toBe('2026-01-04');
+    expect(grid.rows[1][0]?.date).toBe('2026-01-05');
+    expect(grid.rows[6][0]?.date).toBe('2026-01-10');
     // Unfilled weekdays are null so the column keeps GitHub's empty cells.
-    expect(grid.rows[2]![0]).toBeNull();
+    expect(grid.rows[2][0]).toBeNull();
   });
 
   test('keeps a leading partial week aligned to real weekdays', () => {
@@ -51,11 +51,11 @@ describe('buildContributionGrid', () => {
 
     const grid = buildContributionGrid(weeks);
 
-    expect(grid.rows[0]![0]).toBeNull();
-    expect(grid.rows[1]![0]).toBeNull();
-    expect(grid.rows[2]![0]).toBeNull();
-    expect(grid.rows[3]![0]?.date).toBe('2026-01-07');
-    expect(grid.rows[6]![0]?.date).toBe('2026-01-10');
+    expect(grid.rows[0][0]).toBeNull();
+    expect(grid.rows[1][0]).toBeNull();
+    expect(grid.rows[2][0]).toBeNull();
+    expect(grid.rows[3][0]?.date).toBe('2026-01-07');
+    expect(grid.rows[6][0]?.date).toBe('2026-01-10');
   });
 
   test('derives month labels at the first column of each new month, skipping the last column', () => {

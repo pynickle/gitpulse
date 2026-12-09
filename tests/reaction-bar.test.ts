@@ -80,7 +80,16 @@ beforeEach(() => {
   fetchImpl = async () => ({ items: sampleItems });
 });
 
+const mountedViews: Array<{ unmount: () => void }> = [];
+const originalMount = dom.mount.bind(dom);
+dom.mount = ((component) => {
+  const mounted = originalMount(component);
+  mountedViews.push(mounted);
+  return mounted;
+}) as typeof dom.mount;
+
 afterEach(() => {
+  for (const mounted of mountedViews.splice(0).reverse()) mounted.unmount();
   dom.document.body.innerHTML = '';
 });
 
@@ -206,7 +215,7 @@ test('ordinary write failure rolls back, closes the popover, and renders a dismi
 test('runtime reaction_forbidden disables controls and shows a muted cannot-react notice instead of updateFailed', async () => {
   const emittedCanReact: boolean[] = [];
   fetchImpl = async () => {
-    throw {
+    throw Object.assign(new Error('Forbidden'), {
       statusCode: 403,
       data: {
         data: {
@@ -214,7 +223,7 @@ test('runtime reaction_forbidden disables controls and shows a muted cannot-reac
           canReact: false,
         },
       },
-    };
+    });
   };
 
   const mounted = dom.mount(
@@ -358,7 +367,7 @@ test('feedback auto-clears after 5s, clears on next click or target change, and 
     // Trigger failure again -> unmounting clears active timer.
     dom.document.querySelector<HTMLButtonElement>('.reaction-bar__chip')?.click();
     await flushUi();
-    const pendingId = [...timers.keys()][0]!;
+    const pendingId = [...timers.keys()][0];
     mounted.unmount();
     expect(clearedIds).toContain(pendingId);
   } finally {

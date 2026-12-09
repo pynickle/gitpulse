@@ -8,17 +8,19 @@ import Button from '~/components/ui/Button.vue';
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
 import type { RepoIssuePrKind } from '~/utils/repoIssuePrSearchQuery';
 
-defineProps<{
+const { hasActiveSearch = false } = defineProps<{
   kind: RepoIssuePrKind;
   items: DashboardIssuePrEntity[];
   loading: boolean;
   error: string;
   emptyMessage: string;
+  hasActiveSearch?: boolean;
 }>();
 
 const emit = defineEmits<{
   select: [item: DashboardIssuePrEntity];
   retry: [];
+  'clear-search': [];
   'linked-pull-request-count-click': [payload: LinkedPullRequestCountClickPayload];
   'sub-issues-open': [issue: SubIssueIdentity];
 }>();
@@ -53,14 +55,22 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
       </div>
       <p class="repo-issue-pr-list__error-title">{{ t('repoDetail.listErrorTitle') }}</p>
       <p class="repo-issue-pr-list__error-message">{{ error }}</p>
-      <Button color="primary" size="normal" @click="emit('retry')">
+      <Button variant="primary" size="normal" @click="emit('retry')">
         {{ t('repoDetail.retry') }}
       </Button>
     </div>
 
     <template v-else>
       <div v-if="items.length === 0" class="repo-issue-pr-list__empty">
-        {{ emptyMessage }}
+        <p class="repo-issue-pr-list__empty-message">{{ emptyMessage }}</p>
+        <Button
+          v-if="hasActiveSearch"
+          variant="secondary"
+          size="small"
+          @click="emit('clear-search')"
+        >
+          {{ t('repoDetail.searchClear') }}
+        </Button>
       </div>
 
       <div v-else class="repo-issue-pr-list__items">
@@ -114,7 +124,7 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
 
 .repo-issue-pr-list__error-title {
   margin: 0;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -122,6 +132,10 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
 .repo-issue-pr-list__error-message {
   margin: 0 0 0.5rem;
   max-width: 28rem;
+}
+
+.repo-issue-pr-list__empty-message {
+  margin: 0;
 }
 
 .repo-issue-pr-list__items {
@@ -145,8 +159,7 @@ const handleListRowKeydown = (event: KeyboardEvent, item: DashboardIssuePrEntity
     outline-offset: 2px;
   }
 
-  /* Kill global .card margin so left/right protrusion is identical (full width). */
-  :deep(.card),
+  /* Kill list card margin so left/right protrusion is identical (full width). */
   :deep(.dashboard-list-card) {
     margin: 0;
     width: 100%;

@@ -86,21 +86,21 @@ describe('ReleaseAssetsList', () => {
 
     const sections = [...root.querySelectorAll('.release-assets-list__section')];
     expect(sections).toHaveLength(2);
-    expect(texts(sections[0]!, '.release-assets-list__stem')).toEqual([
+    expect(texts(sections[0], '.release-assets-list__stem')).toEqual([
       'openlogi-v0.8.17-linux-amd64',
     ]);
-    expect(texts(sections[1]!, '.release-assets-list__stem')).toEqual([
+    expect(texts(sections[1], '.release-assets-list__stem')).toEqual([
       'openlogi-v0.8.17-linux-amd64.deb',
       'CHECKSUMS',
     ]);
-    expect(sections[1]!.getAttribute('role')).toBe('group');
+    expect(sections[1].getAttribute('role')).toBe('group');
   });
 
   test('draws the group boundary only when a group sits above it', () => {
     const both = mountList([asset('build.zip'), asset('build.zip.sig')]);
     expect(both.querySelectorAll('.release-assets-list__section--separated')).toHaveLength(1);
     expect(
-      [...both.querySelectorAll('.release-assets-list__section--separated')][0]!.getAttribute(
+      [...both.querySelectorAll('.release-assets-list__section--separated')][0].getAttribute(
         'aria-label'
       )
     ).toBe('releaseDetail.assetSidecars');

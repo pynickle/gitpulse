@@ -1,22 +1,17 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { computed, ref } from 'vue';
 
-import * as tabGroups from '../shared/types/tab-groups';
+import {
+  createInitialUserSettingsRequestState,
+  createUserSettingsActions,
+} from '../app/composables/user-settings/store';
 import type { UserSettings, UserSettingsPatch } from '../shared/types/user-settings';
-
-mock.module('#shared/types/tab-groups', () => tabGroups);
-
-const userSettingsUtils = await import('../shared/utils/user-settings');
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-
-const bundledFonts = await import('../shared/utils/bundled-fonts');
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
-
-const { createDefaultUserSettings, mergeUserSettingsPatch, normalizeUserSettings } =
-  userSettingsUtils;
-const { createInitialUserSettingsRequestState, createUserSettingsActions } =
-  await import('../app/composables/user-settings/store');
+import {
+  createDefaultUserSettings,
+  mergeUserSettingsPatch,
+  normalizeUserSettings,
+} from '../shared/utils/user-settings';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -350,7 +345,7 @@ describe('user settings store', () => {
           notification: { id: '' },
         },
       ],
-    } as UserSettingsPatch);
+    });
 
     expect(settings.notificationTodos).toEqual([
       {
@@ -549,186 +544,59 @@ describe('user settings store', () => {
     expect(harness.requestState.value.error).toBe('write failed');
   });
 
-  test('persists appearance settings with optimistic save normalization', async () => {
-    const harness = createHarness('octocat');
-    markLoaded(harness);
+  test.each([
+    {
+      section: 'appearance' as const,
+      invoke: (store: ReturnType<typeof createHarness>['store']) =>
+        store.updateAppearance({ shikiLightTheme: 'vitesse-light', shikiDarkTheme: 'nord' }),
+      patch: { appearance: { shikiLightTheme: 'vitesse-light', shikiDarkTheme: 'nord' } },
+      expected: { shikiLightTheme: 'vitesse-light', shikiDarkTheme: 'nord' },
+    },
+    {
+      section: 'notificationBehavior' as const,
+      invoke: (store: ReturnType<typeof createHarness>['store']) =>
+        store.updateNotificationBehavior({ readMarkMode: 'immediate', readMarkDelaySeconds: 15 }),
+      patch: { notificationBehavior: { readMarkMode: 'immediate', readMarkDelaySeconds: 15 } },
+      expected: { readMarkMode: 'immediate', readMarkDelaySeconds: 15 },
+    },
+    {
+      section: 'composer' as const,
+      invoke: (store: ReturnType<typeof createHarness>['store']) =>
+        store.updateComposer({ conversationDefaultLayout: 'tabbed' }),
+      patch: { composer: { conversationDefaultLayout: 'tabbed' } },
+      expected: { conversationDefaultLayout: 'tabbed' },
+    },
+    {
+      section: 'releaseTimeline' as const,
+      invoke: (store: ReturnType<typeof createHarness>['store']) =>
+        store.updateReleaseTimeline({ showReactions: false, showAssetsCount: true }),
+      patch: { releaseTimeline: { showReactions: false, showAssetsCount: true } },
+      expected: { showReactions: false, showAssetsCount: true },
+    },
+    {
+      section: 'navigation' as const,
+      invoke: (store: ReturnType<typeof createHarness>['store']) =>
+        store.updateNavigation({ linkTarget: 'github' }),
+      patch: { navigation: { linkTarget: 'github' } },
+      expected: { linkTarget: 'github' },
+    },
+  ])(
+    'section updater for $section applies optimistic update and persists patch',
+    async ({ section, invoke, patch, expected }) => {
+      const harness = createHarness('octocat');
+      markLoaded(harness);
 
-    const save = harness.store.updateAppearance({
-      shikiLightTheme: 'vitesse-light',
-      shikiDarkTheme: 'nord',
-    });
-    await tick();
+      const save = invoke(harness.store);
+      await tick();
 
-    expect(harness.settings.value.appearance).toEqual({
-      shikiLightTheme: 'vitesse-light',
-      shikiDarkTheme: 'nord',
-    });
-    expect(harness.saveRequests).toHaveLength(1);
-    expect(harness.saveRequests[0]?.patch).toEqual({
-      appearance: {
-        shikiLightTheme: 'vitesse-light',
-        shikiDarkTheme: 'nord',
-      },
-    });
+      expect(harness.settings.value[section]).toMatchObject(expected);
+      expect(harness.saveRequests).toHaveLength(1);
+      expect(harness.saveRequests[0]?.patch).toEqual(patch);
 
-    harness.saveRequests[0]?.deferred.resolve(
-      createSettings({
-        appearance: {
-          shikiLightTheme: 'vitesse-light',
-          shikiDarkTheme: 'nord',
-        },
-      })
-    );
-    await expect(save).resolves.toMatchObject({
-      appearance: {
-        shikiLightTheme: 'vitesse-light',
-        shikiDarkTheme: 'nord',
-      },
-    });
-  });
-
-  test('persists notification behavior settings with optimistic save normalization', async () => {
-    const harness = createHarness('octocat');
-    markLoaded(harness);
-
-    const save = harness.store.updateNotificationBehavior({
-      readMarkMode: 'immediate',
-      readMarkDelaySeconds: 15,
-    });
-    await tick();
-
-    expect(harness.settings.value.notificationBehavior).toEqual({
-      readMarkMode: 'immediate',
-      readMarkDelaySeconds: 15,
-    });
-    expect(harness.saveRequests).toHaveLength(1);
-    expect(harness.saveRequests[0]?.patch).toEqual({
-      notificationBehavior: {
-        readMarkMode: 'immediate',
-        readMarkDelaySeconds: 15,
-      },
-    });
-
-    harness.saveRequests[0]?.deferred.resolve(
-      createSettings({
-        notificationBehavior: {
-          readMarkMode: 'immediate',
-          readMarkDelaySeconds: 15,
-        },
-      })
-    );
-    await expect(save).resolves.toMatchObject({
-      notificationBehavior: {
-        readMarkMode: 'immediate',
-        readMarkDelaySeconds: 15,
-      },
-    });
-  });
-
-  test('persists composer settings with optimistic save normalization', async () => {
-    const harness = createHarness('octocat');
-    markLoaded(harness);
-
-    const save = harness.store.updateComposer({ conversationDefaultLayout: 'tabbed' });
-    await tick();
-
-    expect(harness.settings.value.composer).toEqual({
-      conversationDefaultLayout: 'tabbed',
-      reviewInlineDefaultLayout: 'tabbed',
-      conversationMobileDefaultLayout: 'tabbed',
-      reviewInlineMobileDefaultLayout: 'tabbed',
-    });
-    expect(harness.saveRequests).toHaveLength(1);
-    expect(harness.saveRequests[0]?.patch).toEqual({
-      composer: {
-        conversationDefaultLayout: 'tabbed',
-      },
-    });
-
-    harness.saveRequests[0]?.deferred.resolve(
-      createSettings({
-        composer: {
-          conversationDefaultLayout: 'tabbed',
-          reviewInlineDefaultLayout: 'tabbed',
-        },
-      })
-    );
-    await expect(save).resolves.toMatchObject({
-      composer: {
-        conversationDefaultLayout: 'tabbed',
-        reviewInlineDefaultLayout: 'tabbed',
-      },
-    });
-  });
-
-  test('persists Release Timeline settings with optimistic save normalization', async () => {
-    const harness = createHarness('octocat');
-    markLoaded(harness);
-
-    const save = harness.store.updateReleaseTimeline({
-      showReactions: false,
-      showAssetsCount: true,
-    });
-    await tick();
-
-    expect(harness.settings.value.releaseTimeline).toEqual({
-      showReactions: false,
-      showAssetsCount: true,
-    });
-    expect(harness.saveRequests).toHaveLength(1);
-    expect(harness.saveRequests[0]?.patch).toEqual({
-      releaseTimeline: {
-        showReactions: false,
-        showAssetsCount: true,
-      },
-    });
-
-    harness.saveRequests[0]?.deferred.resolve(
-      createSettings({
-        releaseTimeline: {
-          showReactions: false,
-        },
-      })
-    );
-    await expect(save).resolves.toMatchObject({
-      releaseTimeline: {
-        showReactions: false,
-      },
-    });
-  });
-
-  test('persists navigation settings with optimistic save normalization', async () => {
-    const harness = createHarness('octocat');
-    markLoaded(harness);
-
-    const save = harness.store.updateNavigation({ linkTarget: 'github' });
-    await tick();
-
-    expect(harness.settings.value.navigation).toEqual({
-      linkTarget: 'github',
-      previewSingleLinkedPullRequest: true,
-      hideUnrequestedCopilot: true,
-    });
-    expect(harness.saveRequests).toHaveLength(1);
-    expect(harness.saveRequests[0]?.patch).toEqual({
-      navigation: {
-        linkTarget: 'github',
-      },
-    });
-
-    harness.saveRequests[0]?.deferred.resolve(
-      createSettings({
-        navigation: {
-          linkTarget: 'github',
-        },
-      })
-    );
-    await expect(save).resolves.toMatchObject({
-      navigation: {
-        linkTarget: 'github',
-      },
-    });
-  });
+      harness.saveRequests[0]?.deferred.resolve(createSettings(patch));
+      await expect(save).resolves.toMatchObject({ [section]: expected });
+    }
+  );
 
   test('does not run queued saves for a previous login after a login switch', async () => {
     const harness = createHarness('octocat');

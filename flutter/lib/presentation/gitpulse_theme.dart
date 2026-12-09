@@ -106,7 +106,7 @@ const gitPulseHoverTintAlpha = 0.5;
 ///
 /// It is a tonal move, not a scrim — light mode moves toward the Accent's own wash instead of
 /// darkening toward black, and dark mode brightens instead of greying out. A press paints
-/// nothing at all (ADR 0023), so this tone is the whole of the app's ink feedback and no
+/// nothing at all (ADR 0032), so this tone is the whole of the app's ink feedback and no
 /// surface sets its own overlay colour. ADR 0031 keeps the rule and re-tones it from the
 /// preset: the active step is the strongest step the palette carries in either presentation,
 /// which is what keeps a hover or a focus ring visible on a white card.
@@ -116,7 +116,7 @@ Color gitPulseHoverTint(ColorScheme scheme) =>
 /// The ink any pressable control paints, state by state: nothing at all while it is pressed,
 /// and [gitPulseHoverTint] while it is hovered or focused.
 ///
-/// `pressed` resolving to nothing is the app-wide rule (ADR 0023): the click itself is the
+/// `pressed` resolving to nothing is the app-wide rule (ADR 0032): the click itself is the
 /// feedback, and Material's own component default — a 10% wash of the control's foreground
 /// colour — is exactly the dark tinge this removes. Hover and keyboard focus keep the tint
 /// because they answer a different question: whether a surface is clickable, and where the
@@ -145,7 +145,7 @@ WidgetStateProperty<Color?> gitPulseInkOverlay(ColorScheme scheme) {
 
 /// The proportion a filled or tonal surface lays its own foreground on while it is pressed.
 ///
-/// ADR 0023's rule — a press paints nothing at all — is the app's rule, and it holds on every
+/// ADR 0032 — a press paints nothing at all — is the app's rule, and it holds on every
 /// surface that has no fill of its own. A control that already paints the Accent keeps an answer
 /// to a press instead, because a coloured surface that did nothing at all under the finger would
 /// read as broken rather than as calm (ADR 0032). One tenth is the strength Material's own filled

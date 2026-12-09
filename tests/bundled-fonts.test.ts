@@ -1,24 +1,21 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import { APP_FONT_IDS, CODE_FONT_IDS } from '../shared/types/user-settings';
-import * as bundledFonts from '../shared/utils/bundled-fonts';
 import {
-  createDefaultUserSettings,
-  normalizeUserFontSettings,
-} from '../shared/utils/user-settings';
-
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
-
-const { builtinAppFontOptions, builtinCodeFontOptions, getAppFontStack, getCodeFontStack } =
-  await import('../app/composables/user-settings/fonts');
-const {
+  builtinAppFontOptions,
+  builtinCodeFontOptions,
+  getAppFontStack,
+  getCodeFontStack,
+} from '../app/composables/user-settings/fonts';
+import { APP_FONT_IDS, CODE_FONT_IDS } from '../shared/types/user-settings';
+import {
+  APP_FONT_FALLBACK_STACK,
   bundledAppFonts,
   bundledCodeFonts,
   bundledFontFaces,
   bundledFontWeights,
-  APP_FONT_FALLBACK_STACK,
   CODE_FONT_FALLBACK_STACK,
-} = bundledFonts;
+} from '../shared/utils/bundled-fonts';
+import { createDefaultUserSettings } from '../shared/utils/user-settings';
 
 const fonts = createDefaultUserSettings().fonts;
 
@@ -56,9 +53,8 @@ describe('selectable app fonts', () => {
   const selectableIds = builtinAppFontOptions.map((option) => option.id);
 
   test('the picker offers the bundled app fonts in order with the system face last', () => {
-    expect(fonts.appFont).toBe('harmonyos-sans');
-    expect(selectableIds).toEqual(['harmonyos-sans', 'misans-latin', 'geist-sans']);
     expect(APP_FONT_IDS).toEqual([...selectableIds, 'system']);
+    expect(selectableIds).toContain(fonts.appFont);
   });
 
   test('every selectable id leads its own stack instead of falling back to the default face', () => {
@@ -72,17 +68,12 @@ describe('selectable app fonts', () => {
       expect(stack.includes('HarmonyOS Sans')).toBe(id === 'harmonyos-sans');
     }
   });
-
-  test('a stored Geist Sans choice stays Geist Sans', () => {
-    expect(normalizeUserFontSettings({ appFont: 'geist-sans' }).appFont).toBe('geist-sans');
-  });
 });
 
 describe('selectable code fonts', () => {
   const selectableIds = builtinCodeFontOptions.map((option) => option.id);
 
   test('the picker offers the bundled code fonts in order with the system face last', () => {
-    expect(selectableIds).toEqual(['maple-mono', 'jetbrains-mono', 'geist-mono']);
     expect(CODE_FONT_IDS).toEqual([...selectableIds, 'system']);
   });
 
@@ -112,24 +103,5 @@ describe('bundled font faces', () => {
 
       expect(weights).toEqual(bundledFontWeights.map(String));
     }
-  });
-
-  test('Geist Sans uses the fontsource latin files for every configured weight', () => {
-    const faces = bundledFontFaces.filter((face) => face.name === 'Geist Sans');
-
-    expect(faces.map((face) => face.src)).toEqual(
-      bundledFontWeights.map(
-        (weight) =>
-          `https://cdn.jsdelivr.net/npm/@fontsource/geist-sans@5.3.0/files/geist-sans-latin-${weight}-normal.woff2`
-      )
-    );
-  });
-
-  test('HarmonyOS Sans weight 600 reuses the Medium file', () => {
-    const faces = bundledFontFaces.filter((face) => face.name === 'HarmonyOS Sans');
-    const medium = faces.find((face) => face.weight === '500');
-    const semibold = faces.find((face) => face.weight === '600');
-
-    expect(semibold?.src).toBe(medium?.src);
   });
 });

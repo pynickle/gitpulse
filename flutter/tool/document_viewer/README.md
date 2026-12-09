@@ -37,7 +37,7 @@ ships. It injects `preview-adapter.js`, a preview-only address simulation. The p
 The comparison — and the WebView plugin, sanitizer and highlighter it was chosen against — is in
 [`docs/research/flutter-document-webview.md`](../../../docs/research/flutter-document-webview.md).
 The boundary between the page and the app is
-[ADR 0028](../../../docs/adr/0028-flutter-document-webview-boundary.md): the page parses, sanitizes
+[ADR 0028](../../docs/adr/0028-flutter-document-webview-boundary.md): the page parses, sanitizes
 and paints; the app owns the theme, the reading scale, where an address points, where a tap goes and
 the clipboard.
 

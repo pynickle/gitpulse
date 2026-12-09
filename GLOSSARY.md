@@ -2,11 +2,7 @@
 
 GitPulse presents GitHub activity for focused review and follow-up in one dashboard.
 
-## Flutter Installation
-
-**Device Preferences**:
-The language, appearance, Followed Repository View, and Timeline Cache Retention Window chosen for one Flutter app installation, shared across its accounts and backends. These choices survive sign-out, cache clearing, and account or backend changes, apply before the backend can be reached, and are independent of another installation's choices.
-_Avoid_: account settings, presentation preferences when referring to these installation choices
+## Presentation
 
 **Band**:
 One full-width horizontal section of a page, owning a single job and ending where a rule or a change of surface says it ends.
@@ -171,6 +167,10 @@ The Issue that another Issue duplicates. It may be open or closed and may belong
 A pull request attached to an Issue through GitHub Development — a closing keyword or a manual Development link — in any lifecycle state.
 _Avoid_: associated PR, related PR, connected PR, mentioned PR, cross-referenced PR
 
+**Linked Issue**:
+An Issue attached to a Pull Request through GitHub Development — a closing keyword or a manual Development link — in any lifecycle state. It is the Pull Request-side view of the relationship that appears as a Linked Pull Request on the Issue.
+_Avoid_: connected issue, associated issue, related issue, cross-referenced issue
+
 **Linked Pull Request Count**:
 How many Linked Pull Requests an Issue currently has.
 _Avoid_: associated PR count, related PR count
@@ -209,14 +209,26 @@ _Avoid_: sub-issue modal, child chooser
 
 ## Timelines
 
+**User Mention**:
+A person named with @ inside the text of an issue or pull request.
+_Avoid_: mentioned this PR, mentioned PR
+
+**Cross-reference**:
+A citation from one issue or pull request to another issue or pull request, apart from a **Linked Pull Request** or **Linked Issue** created by a closing keyword or a manual Development link.
+_Avoid_: mentioned this PR, mentioned PR
+
 **Grouped Timeline Activity**:
 Consecutive events of the same type by the same GitHub user, presented together with a shared actor and a separate target and time for each event.
 _Avoid_: merged event, when individual actions remain distinct
 
+**Automatic Base Change**:
+GitHub retargets a pull request onto a new base on its own. The timeline line names the previous base and the new base, and it names no person.
+_Avoid_: the person on the event, a manual base change, Trunk
+
 ## Stack
 
 **Stack**:
-An ordered set of pull requests in one repository that GitHub has linked. Each one targets the branch of the pull request below it, and the set lands on a single Trunk.
+An ordered set of pull requests in one repository that GitHub has linked, each targeting the branch of the pull request below it and landing on a single Trunk. Its number identifies that set in the repository and is not a pull request number.
 _Avoid_: chain, stacked branch, Graphite stack
 
 **Layer**:
@@ -232,7 +244,7 @@ The control on a Layer that shows this pull request's place in its Stack and ope
 _Avoid_: stack badge, stack icon, stack label
 
 **Stack Detail**:
-The modal opened from a Stack Chip that lists the Stack's Trunk, its linearity, and its Layers from the first Layer to the top, showing each Layer's state and whether an active Layer is behind its base. The current Layer is marked, choosing another Layer opens that pull request, and the modal does not land or rebase the Stack.
+The modal that lists a Stack's Trunk, its linearity, and its Layers from the first Layer to the top, showing each Layer's state and whether an active Layer is behind its base. A Stack Chip opens the Stack this pull request belongs to, and a timeline stack number opens the Stack that number names, including one this pull request has left; the current Layer is marked only while this pull request is still listed, choosing another Layer opens that pull request, and the modal does not land or rebase the Stack.
 _Avoid_: stack map, stack popover, stack panel
 
 **Stack Merge**:
@@ -463,6 +475,14 @@ _Avoid_: watchers_count, Star Count
 **Language Share**:
 One language's percentage of a repository's bytes, as the repository Detail Sidebar lists it. A language whose share rounds to 0% is not listed; the listed shares still total 100%.
 
+**Repository Milestone List**:
+The milestones that belong to one repository, filtered by open or closed state, showing completion progress, due dates, and management actions for permitted readers.
+_Avoid_: milestones tab, milestone board
+
+**Milestone Detail**:
+The view of one repository milestone showing its completion progress, due date, description, and the unified list of issues and pull requests assigned to it.
+_Avoid_: milestone overlay, milestone issues page
+
 ## Detail Overlays
 
 **Detail Overlay**:
@@ -478,7 +498,7 @@ The persistent bar at the bottom of a narrow Detail Overlay that exposes primary
 _Avoid_: bottom nav, tab bar, Review Bottom Bar
 
 **Metadata Editor Modal**:
-The modal a Detail Sidebar card opens to change one metadata value of the subject — the labels card's editor or the issue type card's editor, which draw their shell (overlay, title, scrollable option list, Cancel/Save) from one stylesheet. The assignee card's picker is a different shell. The labels editor is one component serving both an issue and a pull request, because both attach labels through the same GitHub endpoint.
+The modal a **Detail Sidebar** card opens to change one metadata value of the subject — the labels card's editor, the issue type card's editor, or the milestone card's editor, which draw their shell (overlay, title, scrollable option list, Cancel/Save) from one stylesheet. The assignee card's picker is a different shell. The labels editor and the milestone editor each serve both an issue and a pull request from one component, because both attach labels and milestones through the same GitHub endpoint.
 _Avoid_: label editor when naming the shell, metadata dialog
 
 ## Release Follows
@@ -513,21 +533,9 @@ _Avoid_: Complete Timeline Window for bounded pagination coverage
 A Shared Timeline Window displayed while one or more Followed Repositories could not be included in the current load.
 _Avoid_: full repository coverage when a repository could not be loaded
 
-**Timeline Cache Retention Window**:
-The rolling publication-time interval for which a Flutter installation retains Release Timeline history for later reuse. It is held by the installation, alongside its language and appearance, so it applies to every account the installation signs in to and can be changed offline; it expresses eligibility for retention, not completeness of the retained history.
-_Avoid_: request age, account setting, cached-at window when referring to this publication-time interval
-
 **Connected Cached History**:
 A repository's retained release history that the current refresh has reached by loading successive release pages back into previously retained records. This connection permits history reuse without establishing complete publication-time coverage.
 _Avoid_: complete history, date overlap when referring to a verified connection
-
-**Saved Visible Timeline**:
-The most recently saved Release Timeline window exposed by the Flutter application before user display filters, available for offline reading. It excludes retained history disconnected from that window.
-_Avoid_: all cached history, per-request snapshot
-
-**Saved Timeline Timestamp**:
-The moment a Flutter installation last wrote its Saved Visible Timeline. It states how old the history an offline reader is looking at is, and is separate from the account's Timeline Refresh Baseline, which is when the account last refreshed.
-_Avoid_: last refresh time, Timeline Refresh Baseline when referring to the saved copy
 
 **Timeline Refresh Baseline**:
 The time of the account's previous Release Timeline refresh that returned usable results, including partial results, shared by web and app clients. It distinguishes new releases from earlier ones and does not represent reading progress.

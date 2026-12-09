@@ -58,8 +58,8 @@ Unknown totals omit the total rather than inventing a last page.
 
 The first-page action also returns to the top when already on page one, without
 refreshing. Ordinary page controls use the existing standard control target
-geometry and support larger text. ADR 0033 replaces the special
-32dp pill geometry in ADR 0026. The management sheet retains its
+geometry and support larger text. ADR 0033 is the page indicator's
+geometry. The management sheet retains its
 existing presentation; no overlay-lifecycle redesign is proposed.
 
 The user subsequently requested removal of the pencil, smaller integer editors,

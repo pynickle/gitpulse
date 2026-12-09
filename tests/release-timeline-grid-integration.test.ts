@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
@@ -38,7 +38,10 @@ test('the production grid reports its viewport and cancels return-to-top motion 
   dom.window.cancelAnimationFrame = (id) => {
     frames.delete(id);
   };
+  let now = 1_000;
+  const nowSpy = spyOn(performance, 'now').mockImplementation(() => now);
   const advance = async (time: number) => {
+    now = time;
     const batch = [...frames.values()];
     frames.clear();
     batch.forEach((callback) => callback(time));
@@ -59,30 +62,31 @@ test('the production grid reports its viewport and cancels return-to-top motion 
       })
     );
     await nextTick();
-    await advance(performance.now());
+    await advance(now);
     const viewport = grid.value!.scrollElement;
     Object.defineProperty(viewport, 'clientHeight', { value: 300 });
     viewport.scrollTop = 800;
     viewport.dispatchEvent(new dom.window.Event('scroll'));
     expect(positions.at(-1)).toEqual({ scrollTop: 800, viewportHeight: 300 });
     grid.value!.scrollToTop();
-    await advance(performance.now() + 100);
+    await advance(now + 100);
     expect(viewport.scrollTop).toBeLessThan(800);
     expect(viewport.scrollTop).toBeGreaterThan(0);
     viewport.dispatchEvent(new dom.window.Event('wheel'));
     const interrupted = viewport.scrollTop;
-    await advance(performance.now() + 2000);
+    await advance(now + 2000);
     expect(viewport.scrollTop).toBe(interrupted);
     grid.value!.scrollToTop();
     view.root.firstElementChild!.dispatchEvent(
       new dom.window.PointerEvent('pointerdown', { bubbles: true })
     );
-    await advance(performance.now() + 2000);
+    await advance(now + 2000);
     expect(viewport.scrollTop).toBe(interrupted);
     grid.value!.scrollToTop();
-    await advance(performance.now() + 2000);
+    await advance(now + 2000);
     expect(viewport.scrollTop).toBe(0);
   } finally {
+    nowSpy.mockRestore();
     await dom.cleanup();
   }
 });
@@ -154,13 +158,17 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
     y: top,
     toJSON: () => ({}),
   });
+  const originalRect = Object.getOwnPropertyDescriptor(
+    dom.window.HTMLElement.prototype,
+    'getBoundingClientRect'
+  );
   Object.defineProperty(dom.window.HTMLElement.prototype, 'getBoundingClientRect', {
     configurable: true,
     value: function (this: HTMLElement): DOMRect {
       const scroller = grid.value?.scrollElement;
-      if (this === scroller) return rect(0, 400) as DOMRect;
+      if (this === scroller) return rect(0, 400);
       if (this.classList.contains('release-timeline-grid__rows'))
-        return rect(16 - (scroller?.scrollTop ?? 0), 4000) as DOMRect;
+        return rect(16 - (scroller?.scrollTop ?? 0), 4000);
       if (this.classList.contains('release-timeline-grid__row')) {
         let top = 16 - (scroller?.scrollTop ?? 0);
         for (const sibling of Array.from(this.parentElement!.children)) {
@@ -171,15 +179,9 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
               ? 48
               : 210;
         }
-        return rect(
-          top,
-          this.classList.contains('release-timeline-grid__row--date') ? 48 : 210
-        ) as DOMRect;
+        return rect(top, this.classList.contains('release-timeline-grid__row--date') ? 48 : 210);
       }
-      return (
-        this.closest('.release-timeline-grid__row')?.getBoundingClientRect() ??
-        (rect(0, 0) as DOMRect)
-      );
+      return this.closest('.release-timeline-grid__row')?.getBoundingClientRect() ?? rect(0, 0);
     },
   });
   try {
@@ -209,7 +211,7 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
         groups.value = [
           {
             date: '2026-10-10',
-            items: [item(101), item(102), item(103), ...groups.value[0]!.items],
+            items: [item(101), item(102), item(103), ...groups.value[0].items],
           },
         ];
       await flush();
@@ -223,26 +225,31 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
           return media;
         };
       }
-      grid.value!.scrollToTop();
-      const start = performance.now();
-      const scrollPositions = [scroller.scrollTop];
-      for (let elapsed = 16; elapsed <= 1000; elapsed += 16) {
-        // Native scroll events precede rAF; scrollTop writes notify on the next frame.
-        scroller.dispatchEvent(new dom.window.Event('scroll'));
-        const batch = [...frames.values()];
-        frames.clear();
-        for (const callback of batch) callback(start + elapsed);
-        await nextTick();
-        await nextTick();
-        scrollPositions.push(scroller.scrollTop);
+      const start = 5_000;
+      const nowSpy = spyOn(performance, 'now').mockImplementation(() => start);
+      try {
+        grid.value!.scrollToTop();
+        const scrollPositions = [scroller.scrollTop];
+        for (let elapsed = 16; elapsed <= 1000; elapsed += 16) {
+          // Native scroll events precede rAF; scrollTop writes notify on the next frame.
+          scroller.dispatchEvent(new dom.window.Event('scroll'));
+          const batch = [...frames.values()];
+          frames.clear();
+          for (const callback of batch) callback(start + elapsed);
+          await nextTick();
+          await nextTick();
+          scrollPositions.push(scroller.scrollTop);
+        }
+        expect(scroller.scrollTop).toBe(0);
+        expect(dom.document.querySelector<HTMLElement>('[data-release]')?.dataset.release).toBe(
+          distant ? '1' : '101'
+        );
+        expect(
+          scrollPositions.every((top, index) => index === 0 || top <= scrollPositions[index - 1])
+        ).toBe(true);
+      } finally {
+        nowSpy.mockRestore();
       }
-      expect(scroller.scrollTop).toBe(0);
-      expect(dom.document.querySelector<HTMLElement>('[data-release]')?.dataset.release).toBe(
-        distant ? '1' : '101'
-      );
-      expect(
-        scrollPositions.every((top, index) => index === 0 || top <= scrollPositions[index - 1]!)
-      ).toBe(true);
       return;
     }
     const anchor = Array.from(dom.document.querySelectorAll<HTMLElement>('[data-release]')).find(
@@ -256,7 +263,7 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
     groups.value = [
       {
         date: '2026-10-10',
-        items: [item(101), item(102), item(103), item(104), ...groups.value[0]!.items],
+        items: [item(101), item(102), item(103), item(104), ...groups.value[0].items],
       },
     ];
     await flush();
@@ -264,6 +271,15 @@ test.each(gridActions)('production virtual grid: %s with measured rows', async (
       dom.document.querySelector<HTMLElement>(`[data-release="${id}"]`)!.getBoundingClientRect().top
     ).toBe(offset);
   } finally {
+    if (originalRect) {
+      Object.defineProperty(
+        dom.window.HTMLElement.prototype,
+        'getBoundingClientRect',
+        originalRect
+      );
+    } else {
+      Reflect.deleteProperty(dom.window.HTMLElement.prototype, 'getBoundingClientRect');
+    }
     await dom.cleanup();
   }
 });
@@ -290,10 +306,10 @@ test('the production grid places the previous-refresh marker between publication
     );
     await nextTick();
     const rows = Array.from(dom.document.querySelectorAll('.release-timeline-grid__row'));
-    const marker = rows[2]!.querySelector('[role="separator"]');
-    expect(rows[1]!.querySelector('[data-release="15"]')).not.toBeNull();
+    const marker = rows[2].querySelector('[role="separator"]');
+    expect(rows[1].querySelector('[data-release="15"]')).not.toBeNull();
     expect(marker?.textContent?.trim()).toBe('releaseTimeline.previousRefreshMark');
-    expect(rows[3]!.querySelector('[data-release="10"]')).not.toBeNull();
+    expect(rows[3].querySelector('[data-release="10"]')).not.toBeNull();
   } finally {
     await dom.cleanup();
   }

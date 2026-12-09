@@ -2059,8 +2059,7 @@ void main() {
       expectNoReplacedMaterialFaces(page);
       // The only Material button family left on the page is inside the sort
       // control: it is the selection control the app keeps as Material's own,
-      // the way it keeps the choice chip (ADR 0023 records it, ADR 0032 names
-      // the chip as the same kind of decision).
+      // the way it keeps the choice chip (ADR 0032).
       final sortControl = find.descendant(
         of: page,
         matching: find.byType(SegmentedButton<StarredRepositorySort>),

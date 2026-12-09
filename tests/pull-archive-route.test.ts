@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 import {
   createApp,
@@ -9,7 +9,9 @@ import {
   toWebHandler,
 } from 'h3';
 
-Object.assign(globalThis, { createError, defineEventHandler, readBody });
+import { patchGlobals } from './helpers/globals';
+
+const restoreGlobals = patchGlobals({ createError, defineEventHandler, readBody });
 
 interface RestCall {
   route: string;
@@ -41,10 +43,14 @@ const github = {
 
 const auth = await import('../server/utils/github-auth-utils');
 const githubAdapter = { ...auth, getGitHubClient: async () => github };
-mock.module('#server/utils/github-auth-utils', () => githubAdapter);
-mock.module('../server/utils/github-auth-utils', () => githubAdapter);
-mock.module('#server/utils/repo-route-utils', () => import('../server/utils/repo-route-utils'));
-mock.module('#server/utils/pr-archive-utils', () => import('../server/utils/pr-archive-utils'));
+void mock.module('#server/utils/github-auth-utils', () => githubAdapter);
+void mock.module('../server/utils/github-auth-utils', () => githubAdapter);
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  void mock.module('../server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/pulls/[owner]/[repo]/[pull_number]/archive.post'))
   .default;
@@ -77,8 +83,8 @@ test('archives through the GraphQL mutation and reports the new state', async ()
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ archived: true });
   expect(graphqlCalls).toHaveLength(1);
-  expect(graphqlCalls[0]!.query).toContain('archivePullRequest');
-  expect(graphqlCalls[0]!.variables).toEqual({ input: { pullRequestId: 'PR_node_7' } });
+  expect(graphqlCalls[0].query).toContain('archivePullRequest');
+  expect(graphqlCalls[0].variables).toEqual({ input: { pullRequestId: 'PR_node_7' } });
 });
 
 test('unarchives through the matching mutation, which leaves the pull request closed', async () => {
@@ -89,8 +95,8 @@ test('unarchives through the matching mutation, which leaves the pull request cl
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ archived: false });
   expect(graphqlCalls).toHaveLength(1);
-  expect(graphqlCalls[0]!.query).toContain('unarchivePullRequest');
-  expect(graphqlCalls[0]!.query).toContain('mutation UnarchivePullRequest');
+  expect(graphqlCalls[0].query).toContain('unarchivePullRequest');
+  expect(graphqlCalls[0].query).toContain('mutation UnarchivePullRequest');
 });
 
 test('rejects a missing or unknown action without touching GitHub', async () => {

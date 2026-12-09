@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, test } from 'bun:test';
 
 import {
   createApp,
@@ -9,13 +9,7 @@ import {
   toWebHandler,
 } from 'h3';
 
-import * as pagination from '../server/utils/github-pagination';
-
-Object.assign(globalThis, {
-  createError,
-  getQuery,
-  definePrivateApiCoalescedEventHandler: defineEventHandler,
-});
+import { patchGlobals } from './helpers/globals';
 
 interface RestCall {
   route: string;
@@ -32,7 +26,10 @@ const github = {
   },
 };
 
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
+  createError,
+  getQuery,
+  definePrivateApiCoalescedEventHandler: defineEventHandler,
   getGitHubClient: async () => github,
   getGitHubSessionContext: async () => ({
     accessTokenCacheKey: 'test',
@@ -40,16 +37,10 @@ Object.assign(globalThis, {
     userLogin: 'octocat',
   }),
 });
-mock.module('#server/utils/github-auth-utils', () => import('../server/utils/github-auth-utils'));
-mock.module(
-  '#shared/utils/github-search-query',
-  () => import('../shared/utils/github-search-query')
-);
-mock.module(
-  '#server/utils/github-issue-search-route-utils',
-  () => import('../server/utils/github-issue-search-route-utils')
-);
-mock.module('../utils/github-pagination', () => pagination);
+
+afterAll(() => {
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/repos.get')).default;
 const fetchApi = toWebHandler(createApp().use(createRouter().get('/api/repos', handler).handler));

@@ -5,6 +5,13 @@ import type {
   RepoLatestCommitPayload,
   RepositoryDetailPayload,
 } from '#shared/types/repos';
+import {
+  inspectRepoIssuePrUserQuery,
+  stripRepoIssuePrSortQualifiers,
+  stripRepoIssuePrStateQualifiers,
+  type RepoIssuePrSort,
+  type RepoIssuePrState,
+} from '~/utils/repoIssuePrSearchQuery';
 
 import { useRepoCommitList } from '../useRepoCommitList';
 import { useRepoIssuePrList } from '../useRepoIssuePrList';
@@ -44,7 +51,38 @@ export function useRepoDetailSession(options: UseRepoDetailSessionOptions) {
   const apiFetch = useGitPulseApiFetch();
 
   const location = createRepoDetailLocation({ route, router });
-  const { activePanel, listState, isListPanel, listKind } = location;
+  const { activePanel, listState, listSort, listQuery, isListPanel, listKind } = location;
+
+  const listQueryInspection = computed(() => inspectRepoIssuePrUserQuery(listQuery.value));
+  const listStateOverridden = computed(() => listQueryInspection.value.hasStateOverride);
+  const listSortOverridden = computed(() => listQueryInspection.value.hasSortOverride);
+
+  const selectListState = async (value: RepoIssuePrState) => {
+    if (listStateOverridden.value) {
+      await location.selectListState(value, stripRepoIssuePrStateQualifiers(listQuery.value));
+      return;
+    }
+    await location.selectListState(value);
+  };
+
+  const selectListSort = async (value: RepoIssuePrSort) => {
+    if (listSortOverridden.value) {
+      await location.selectListSort(value, stripRepoIssuePrSortQualifiers(listQuery.value));
+      return;
+    }
+    await location.selectListSort(value);
+  };
+
+  const submitListQuery = async (value: string) => {
+    const trimmed = value.trim();
+    if (trimmed === listQuery.value) return;
+    await location.setListQuery(trimmed);
+  };
+
+  const clearListQuery = async () => {
+    if (!listQuery.value) return;
+    await location.setListQuery('');
+  };
 
   const files = useRepoFiles();
 
@@ -69,6 +107,9 @@ export function useRepoDetailSession(options: UseRepoDetailSessionOptions) {
 
   const list = useRepoIssuePrList(listOwner, listRepo, listKind, listState, {
     getResumePage: () => location.resumeListPage.value,
+    sort: listSort,
+    query: listQuery,
+    repoArchived: () => Boolean(options.repository().archived),
   });
 
   const commits = useRepoCommitList(commitsOwner, commitsRepo, commitsRef, {
@@ -209,10 +250,17 @@ export function useRepoDetailSession(options: UseRepoDetailSessionOptions) {
     // Panel location
     activePanel,
     listState,
+    listSort,
+    listQuery,
+    listStateOverridden,
+    listSortOverridden,
     isListPanel,
     listKind,
     selectPanel: location.selectPanel,
-    selectListState: location.selectListState,
+    selectListState,
+    selectListSort,
+    submitListQuery,
+    clearListQuery,
 
     // Branch context
     repoDefaultBranch,

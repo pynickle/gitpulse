@@ -6,7 +6,7 @@ import type {
 } from '#shared/types/mention-suggestions';
 import { buildGitHubMentionUrl, isValidGitHubMentionLogin } from '#shared/utils/markdown-mentions';
 
-import { fetchPaginatedArray } from './github-timeline-utils';
+import { fetchPaginatedArray } from './github-pagination';
 
 type GitHubClient = Octokit;
 

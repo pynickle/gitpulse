@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Keep the Flutter Release Timeline client alongside the existing Nitro backend
 
 Build the publicly distributable Flutter application in the GitPulse repository, reusing the existing Nitro backend and the same account's Release Follows. Unlike the broader web application, its product boundary is Release Timeline and necessary repository/release surfaces; issues and pull requests are excluded. Allow necessary backward-compatible Nitro adaptations rather than making the new client reproduce every constraint of the current web-facing protocol.

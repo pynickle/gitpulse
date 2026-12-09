@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -11,13 +11,33 @@ import type {
 } from '#shared/types/pulls';
 
 import type { GitReplayMode } from './git-availability';
+import { getConfiguredRemoteRedisBackend } from './user-settings-storage-utils';
 
 const exec = promisify(execFile);
 const commitOid = /^[0-9a-f]{40}$/;
 
 const TEMP_DIR_PREFIX = 'gitpulse-stack-';
+export const STACK_REBASE_TEMP_CLEANUP_INTERVAL_MS = 15 * 60_000;
+const STALE_TEMP_DIR_MAX_AGE_MS = 15 * 60_000;
 const MAX_CONCURRENT_GIT_REBASES = 3;
+const STACK_REBASE_TIMEOUT_MS = 90_000;
+const STACK_LOCK_KEY_PREFIX = 'stack-rebase-lock';
+const STACK_LOCK_TTL_MS = 120_000;
+const MIN_TEMP_FREE_BYTES = 128 * 1024 * 1024;
 const REV_PARSE_BATCH = 200;
+
+const ACQUIRE_STACK_LOCK_SCRIPT = `
+if redis.call("SET", KEYS[1], ARGV[1], "NX", "PX", tonumber(ARGV[2])) then
+  return 1
+end
+return 0
+`;
+const RELEASE_STACK_LOCK_SCRIPT = `
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0
+`;
 
 /** Stacks with a rebase in flight, so two clicks cannot race the same branches. */
 const activeStacks = new Set<string>();
@@ -95,6 +115,8 @@ const COMMITTER = [
 
 const CONFLICT_MESSAGE = 'The stack layer could not be rebased cleanly';
 const STACK_CHANGED_MESSAGE = 'The stack has changed; reload before rebasing';
+const STACK_RUNNING_MESSAGE = 'A rebase is already running for this stack';
+const TIMEOUT_MESSAGE = 'Git rebase timed out on the server';
 const ACTIVE_STATES = new Set<PullRequestStackLayerState>(['open', 'draft']);
 
 const branchRef = (branch: string) => `refs/gitpulse/branches/${branch}`;
@@ -113,9 +135,30 @@ function warnGitFailure(error: GitExecError) {
   );
 }
 
+export interface StackRebaseRuntimeDeps {
+  now?: () => number;
+  statfs?: typeof statfs;
+  run?: (
+    options: StackPullRequestRebaseOptions,
+    deps?: StackRebaseRuntimeDeps
+  ) => Promise<StackRebaseResult>;
+  execGit?: (
+    args: string[],
+    options: {
+      cwd: string;
+      env: Record<string, string>;
+      maxBuffer: number;
+      timeout: number;
+      windowsHide: boolean;
+    }
+  ) => Promise<{ stdout: string }>;
+}
+
 /** Removes rebase workspaces a crashed or killed process left behind. */
-export async function cleanupStaleStackRebaseTempDirs(maxAgeMs = 3_600_000) {
-  const root = tmpdir();
+export async function cleanupStaleStackRebaseTempDirs(
+  maxAgeMs = STALE_TEMP_DIR_MAX_AGE_MS,
+  root = tmpdir()
+) {
   let entries: string[];
   try {
     entries = await readdir(root);
@@ -191,13 +234,17 @@ async function replayLayerOntoBase(
 ): Promise<string | null> {
   let stdout: string;
   try {
-    stdout = await ctx.git([
-      ...COMMITTER,
-      'replay',
-      `--onto=${ctx.baseTip}`,
-      ...(mode === 'replay-print' ? ['--ref-action=print'] : []),
-      `${ctx.forkPoint}..${ctx.layerRef}`,
-    ]);
+    stdout = await ctx.git(
+      [
+        ...COMMITTER,
+        'replay',
+        `--onto=${ctx.baseTip}`,
+        ...(mode === 'replay-print' ? ['--ref-action=print'] : []),
+        `${ctx.forkPoint}..${ctx.layerRef}`,
+      ],
+      // Promisor partial clones lazily fetch blobs involved in 3-way merges.
+      { network: true }
+    );
   } catch (error: unknown) {
     if (!(error instanceof GitExecError)) throw error;
     if (error.code === 1) throw new StackLayerConflict();
@@ -247,14 +294,18 @@ async function replayLayerPatchByPatch(
     let tree: string;
     try {
       tree = (
-        await git([
-          'merge-tree',
-          '--write-tree',
-          '--no-messages',
-          `--merge-base=${commit.parent}`,
-          parent,
-          commit.oid,
-        ])
+        await git(
+          [
+            'merge-tree',
+            '--write-tree',
+            '--no-messages',
+            `--merge-base=${commit.parent}`,
+            parent,
+            commit.oid,
+          ],
+          // Promisor partial clones lazily fetch blobs involved in 3-way merges.
+          { network: true }
+        )
       )
         .split('\n')[0]!
         .trim();
@@ -322,18 +373,61 @@ function assertValidLayers(trunk: string, active: StackRebaseLayerInput[]) {
   }
 }
 
+async function acquireRemoteStackLock(stackLockKey: string): Promise<(() => Promise<void>) | null> {
+  const remote = getConfiguredRemoteRedisBackend();
+  if (!remote) {
+    return null;
+  }
+
+  const remoteKey = remote.prefixKey(
+    `${STACK_LOCK_KEY_PREFIX}:${encodeURIComponent(stackLockKey)}`
+  );
+  const lockToken = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}:${Math.random()}`;
+
+  let acquired: unknown;
+  try {
+    acquired = await remote.eval(
+      ACQUIRE_STACK_LOCK_SCRIPT,
+      [remoteKey],
+      [lockToken, String(STACK_LOCK_TTL_MS)]
+    );
+  } catch (error) {
+    console.warn(
+      '[stack-rebase] Remote stack lock acquire failed; falling back to in-memory lock.',
+      error
+    );
+    return null;
+  }
+
+  if (Number(acquired) !== 1) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: STACK_RUNNING_MESSAGE,
+    });
+  }
+
+  return async () => {
+    try {
+      await remote.eval(RELEASE_STACK_LOCK_SCRIPT, [remoteKey], [lockToken]);
+    } catch (error) {
+      console.warn('[stack-rebase] Failed to release remote stack lock.', error);
+    }
+  };
+}
+
 /**
  * Rebases every open Layer of a Stack onto the Layer below it, bottom-up, and pushes the
  * rewritten branches in one atomic push. Nothing is pushed unless every Layer replays.
  */
 export async function rebasePullRequestStack(
-  options: StackPullRequestRebaseOptions
+  options: StackPullRequestRebaseOptions,
+  deps: StackRebaseRuntimeDeps = {}
 ): Promise<StackRebaseResult> {
   const { stackLockKey } = options;
   if (activeStacks.has(stackLockKey)) {
     throw createError({
       statusCode: 409,
-      statusMessage: 'A rebase is already running for this stack',
+      statusMessage: STACK_RUNNING_MESSAGE,
     });
   }
   if (activeRebases >= MAX_CONCURRENT_GIT_REBASES) {
@@ -345,20 +439,39 @@ export async function rebasePullRequestStack(
   activeStacks.add(stackLockKey);
   activeRebases += 1;
   try {
-    return await runStackRebase(options);
+    const releaseRemoteLock = await acquireRemoteStackLock(stackLockKey);
+    try {
+      return await (deps.run ?? runStackRebase)(options, deps);
+    } finally {
+      await releaseRemoteLock?.();
+    }
   } finally {
     activeStacks.delete(stackLockKey);
     activeRebases -= 1;
   }
 }
 
-async function runStackRebase({
-  remote,
-  accessToken,
-  trunk,
-  layers,
-  replayMode,
-}: StackPullRequestRebaseOptions): Promise<StackRebaseResult> {
+async function assertTempDiskSpace(checkStatfs: typeof statfs = statfs) {
+  let info: Awaited<ReturnType<typeof statfs>>;
+  try {
+    info = await checkStatfs(tmpdir());
+  } catch (error: unknown) {
+    console.warn('Stack rebase: could not check temporary disk space; proceeding.', error);
+    return;
+  }
+  const freeBytes = Number(info.bavail) * Number(info.bsize);
+  if (Number.isFinite(freeBytes) && freeBytes < MIN_TEMP_FREE_BYTES) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Insufficient temporary disk space for stack rebase',
+    });
+  }
+}
+
+async function runStackRebase(
+  { remote, accessToken, trunk, layers, replayMode }: StackPullRequestRebaseOptions,
+  deps: StackRebaseRuntimeDeps = {}
+): Promise<StackRebaseResult> {
   const results: StackRebaseLayerResult[] = [];
   const active = layers.filter(isActive);
   assertValidLayers(trunk, active);
@@ -368,6 +481,14 @@ async function runStackRebase({
     return { ok: true, results };
   }
 
+  await assertTempDiskSpace(deps.statfs);
+
+  const now = deps.now ?? Date.now;
+  const execGit =
+    deps.execGit ??
+    ((args: string[], options: Parameters<NonNullable<StackRebaseRuntimeDeps['execGit']>>[1]) =>
+      exec('git', args, options));
+  const deadline = now() + STACK_REBASE_TIMEOUT_MS;
   const cwd = await mkdtemp(join(tmpdir(), TEMP_DIR_PREFIX));
   const globalConfig = join(cwd, 'gitpulse-global-config');
   const messageFile = join(cwd, 'gitpulse-message');
@@ -394,12 +515,16 @@ async function runStackRebase({
     : env;
 
   const git: LayerGit = async (args, { network = false, env: extraEnv = {} } = {}) => {
+    const remainingMs = deadline - now();
+    if (remainingMs <= 0) {
+      throw createError({ statusCode: 504, statusMessage: TIMEOUT_MESSAGE });
+    }
     try {
-      const { stdout } = await exec('git', args, {
+      const { stdout } = await execGit(args, {
         cwd,
         env: { ...(network ? transportEnv : env), ...extraEnv },
         maxBuffer: 16 * 1024 * 1024,
-        timeout: 90_000,
+        timeout: remainingMs,
         windowsHide: true,
       });
       return stdout;
@@ -427,7 +552,7 @@ async function runStackRebase({
       }
       if (failure.killed || failure.signal === 'SIGTERM') {
         warnGitFailure(execError);
-        throw createError({ statusCode: 504, statusMessage: 'Git rebase timed out on the server' });
+        throw createError({ statusCode: 504, statusMessage: TIMEOUT_MESSAGE });
       }
       throw execError;
     }
@@ -437,6 +562,8 @@ async function runStackRebase({
     await writeFile(globalConfig, '');
     // A bare repository keeps the objects without checking a work tree out.
     await git(['init', '--quiet', '--bare', '--template=']);
+    // A named remote lets `--filter=blob:none` configure a promisor remote for lazy blob fetches.
+    await git(['remote', 'add', 'origin', '--', remote]);
 
     const branches = [
       ...new Set([trunk, ...active.flatMap((layer) => [layer.baseRef, layer.headRef])]),
@@ -459,8 +586,8 @@ async function runStackRebase({
           '--quiet',
           '--no-tags',
           '--no-recurse-submodules',
-          '--',
-          remote,
+          '--filter=blob:none',
+          'origin',
           ...branches.map((branch) => `refs/heads/${branch}:${branchRef(branch)}`),
         ],
         { network: true }
@@ -570,7 +697,7 @@ async function runStackRebase({
               (push) => `--force-with-lease=refs/heads/${push.headRef}:${push.expectedHeadOid}`
             ),
             '--',
-            remote,
+            'origin',
             ...pendingPushes.map((push) => `${push.rebasedTip}:refs/heads/${push.headRef}`),
           ],
           { network: true }
@@ -592,6 +719,6 @@ async function runStackRebase({
     }
     throw error;
   } finally {
-    await rm(cwd, { recursive: true, force: true }).catch(() => {});
+    await rm(cwd, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }).catch(() => {});
   }
 }

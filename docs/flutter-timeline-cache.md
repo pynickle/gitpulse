@@ -17,7 +17,7 @@ ID for every session; sessions without it are unsupported rather than usable
 without durable caching. Startup clears a saved identity without the ID, that
 backend's local session credentials and account cache, and requires sign-in without
 attempting automatic repair. Device preferences and backend configuration survive.
-See [ADR 0037](adr/0037-flutter-account-identity.md) for this decision.
+See [ADR 0037](../flutter/docs/adr/0037-flutter-account-identity.md) for this decision.
 Passwords and PATs are never written to this cache.
 
 Eligibility uses publication time at or after the current UTC instant minus the
@@ -161,7 +161,7 @@ and derives the display projection with the user's current filters. Device choic
 and their ordered choose-and-apply facade remain outside the content module.
 The cache module owns SQL, transaction ordering, pruning and account isolation.
 Write-path optimizations remain behind that module's existing interface.
-See [ADR 0038](adr/0038-flutter-timeline-content-and-recovery-ownership.md).
+See [ADR 0038](../flutter/docs/adr/0038-flutter-timeline-content-and-recovery-ownership.md).
 
 Known local save retries do not fetch. The existing exceptional retry path before
 the retention window is resolved still asks the facade to initialize through a

@@ -383,7 +383,9 @@ async function submitComment(body: string) {
     comments.value = appendUniqueById(comments.value, [cloneComment(payload.comment)]);
     commentsTotalCount.value = Math.max(commentsTotalCount.value + 1, comments.value.length);
   } catch (error) {
-    throw new Error(getFetchErrorMessage(error, t('discussionDetail.submitCommentFailed')));
+    throw new Error(getFetchErrorMessage(error, t('discussionDetail.submitCommentFailed')), {
+      cause: error,
+    });
   } finally {
     submittingComment.value = false;
   }
@@ -428,7 +430,7 @@ async function submitReply(comment: DiscussionComment, body: string) {
   } catch (error) {
     const message = getFetchErrorMessage(error, t('discussionDetail.submitReplyFailed'));
     setReplyError(comment.id, message);
-    throw new Error(message);
+    throw new Error(message, { cause: error });
   } finally {
     setIdInSet(submittingReplyIds, comment.id, false);
   }
@@ -473,10 +475,10 @@ watch(
     @scroll="onCompactHeaderScroll"
     media="(max-width: 1024px)"
   >
-    <div class="columns" :class="{ 'columns--detail-sidebar-hidden': detailSidebarHidden }">
+    <div class="detail-columns" :class="{ 'detail-columns--sidebar-hidden': detailSidebarHidden }">
       <ScrollArea
         @scroll-element="mainColumnRef = $event"
-        class="column detail-main-column"
+        class="detail-main-column"
         @scroll="onCompactHeaderScroll"
         media="(min-width: 1025px)"
       >
@@ -553,7 +555,7 @@ watch(
   overflow: hidden;
 }
 
-.detail-scroll :deep(.columns) {
+.detail-scroll :deep(.detail-columns) {
   height: 100%;
   min-height: 0;
   align-items: stretch;

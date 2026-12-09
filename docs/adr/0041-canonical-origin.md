@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # A deployment's canonical origin is configuration, and production refuses to start without one
 
 Search results and link previews were sent to a host this project no longer serves, because `site.url` fell back to that host at build time and the fallback outranked the request host. Putting one public host in source would hand every other deployment that same problem.

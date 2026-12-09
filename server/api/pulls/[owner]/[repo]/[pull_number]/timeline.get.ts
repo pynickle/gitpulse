@@ -1,20 +1,27 @@
 import { enrichCommentModeration } from '#server/utils/comment-moderation-utils';
+import { fetchPaginatedArray, fetchTimelinePage } from '#server/utils/github-pagination';
 import {
+  applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
-  assignCommitCheckRollups,
-  buildPRTimelineCapabilities,
-  createUnsupportedWarnings,
-  enrichPRTimelineWithReviewData,
-  fetchPaginatedArray,
+  applyPRStackChanges,
   fetchPRTimelineSupplement,
   type PRTimelineSupplement,
-  fetchTimelinePage,
-  normalizePRTimelineItems,
+} from '#server/utils/github-pr-timeline-supplement-utils';
+import {
   normalizePRTimelineEvent,
-  SKIPPED_TIMELINE_EVENTS,
+  omitSkippedTimelineEvents,
+} from '#server/utils/github-timeline-normalizers';
+import {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
+  normalizePRTimelineItems,
   sortTimelineItems,
+} from '#server/utils/github-timeline-post-processing-utils';
+import {
+  buildPRTimelineCapabilities,
+  createUnsupportedWarnings,
   throwTimelineFatalError,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-timeline-response-utils';
 import { fetchCommitCheckRollups } from '#server/utils/pr-check-rollup-graphql-utils';
 
 function buildPullCommitLookup(commits: Record<string, any>[]) {
@@ -67,7 +74,8 @@ function enrichTimelineEventWithPullCommit(
 /**
  * Everything GraphQL adds to the REST timeline, in one request. A failed read
  * degrades each part on its own: threads and provenance go missing, and a force
- * push still renders without its branch, but the timeline itself still loads.
+ * push, automatic base change, or stack event still renders without the fields
+ * GraphQL would have added, but the timeline itself still loads.
  */
 async function fetchPRTimelineSupplementForTimeline(
   octokit: Parameters<typeof fetchPRTimelineSupplement>[0],
@@ -79,7 +87,13 @@ async function fetchPRTimelineSupplementForTimeline(
     return await fetchPRTimelineSupplement(octokit, owner, repo, pullNumber);
   } catch (error: unknown) {
     console.warn('Failed to fetch pull request timeline supplement:', error);
-    return { reviewThreads: [], reviewMetadata: new Map(), forcePushRefs: [] };
+    return {
+      reviewThreads: [],
+      reviewMetadata: new Map(),
+      forcePushRefs: [],
+      automaticBaseChanges: [],
+      stackChanges: [],
+    };
   }
 }
 
@@ -147,11 +161,9 @@ export default definePrivateApiCoalescedEventHandler(async (event) => {
       ]);
 
     const pullCommitsBySha = buildPullCommitLookup(pullCommits);
-    const enrichedTimeline = timelinePage.items
-      .filter(
-        (rawEvent: Record<string, any>) => !SKIPPED_TIMELINE_EVENTS.has(String(rawEvent.event))
-      )
-      .map((rawEvent) => enrichTimelineEventWithPullCommit(rawEvent, pullCommitsBySha));
+    const enrichedTimeline = omitSkippedTimelineEvents(timelinePage.items).map((rawEvent) =>
+      enrichTimelineEventWithPullCommit(rawEvent, pullCommitsBySha)
+    );
 
     const normalizedTimeline = normalizePRTimelineItems(
       sortTimelineItems(
@@ -159,6 +171,8 @@ export default definePrivateApiCoalescedEventHandler(async (event) => {
       )
     );
     applyPRForcePushRefs(normalizedTimeline, supplement.forcePushRefs);
+    applyPRAutomaticBaseChanges(normalizedTimeline, supplement.automaticBaseChanges);
+    applyPRStackChanges(normalizedTimeline, supplement.stackChanges);
     const timeline = enrichPRTimelineWithReviewData(
       normalizedTimeline,
       pullReviews,

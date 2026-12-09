@@ -1,10 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { EMPTY_DATE_RANGE } from '../app/utils/filterDateRange';
-import * as searchText from '../shared/utils/release-note-search-text';
-mock.module('#shared/utils/release-note-search-text', () => searchText);
-const { hasActiveTimelineFilter, toFollowedRepositoryKey, filterReleaseTimelineGroups } =
-  await import('../app/utils/filterReleaseTimelineGroups');
+import {
+  filterReleaseTimelineGroups,
+  hasActiveTimelineFilter,
+  toFollowedRepositoryKey,
+} from '../app/utils/filterReleaseTimelineGroups';
 import type { ReleaseTimelineGroup, TimelineRelease } from '../shared/types/release-follows';
 
 const release = (id: number, overrides: Partial<TimelineRelease> = {}): TimelineRelease => ({
@@ -97,7 +98,7 @@ describe('filterReleaseTimelineGroups', () => {
         hidePrereleases: true,
       })
     ).toEqual([]);
-    expect(loaded[0]!.items).toEqual([widgets, preview]);
+    expect(loaded[0].items).toEqual([widgets, preview]);
   });
 
   test('returns the original groups when every condition is empty', () => {

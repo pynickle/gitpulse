@@ -32,6 +32,8 @@ export default definePrivateApiCoalescedEventHandler(async (event) => {
         canLockIssue: canPush,
         canEditAssignees: canTriage,
         canManageItemState: canTriage,
+        canManageMilestones: canPush,
+        canEditMilestone: canTriage,
       };
     },
     'Failed to fetch repository permissions'

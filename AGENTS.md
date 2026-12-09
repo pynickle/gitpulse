@@ -47,7 +47,7 @@ The test: Every changed line should trace directly to the user's request.
 ## Commands
 
 - `bun run build` is reserved for CI; run it locally only when asked. `bun run generate` is the static export.
-- `bun test --parallel` isolates each file, so a test installs its own `mock.module` aliases before importing the module under test.
+- `bun test --parallel tests` (`bun run test`) scopes root tests to `tests/`; `bunfig.toml` preloads `tests/preload.ts` to resolve `#shared/*`, `#server/utils/*`, `~/utils/*`, and `~/composables/*`, pin `TZ=UTC`, and strip leak-prone host env vars, so tests do not add boilerplate alias-shim `mock.module` calls (ADR 0060). Reserve `mock.module` for genuine behavioral stubs and restore them in `afterAll` so non-isolated `bun test tests` stays clean.
 - The extension is a separate WXT package; `cd extension && bun install` may be needed for WXT/editor state.
 
 ## Layout & Wiring
@@ -59,13 +59,24 @@ The test: Every changed line should trace directly to the user's request.
 - Logical navigation history is **derived from the route** — pages and components must never record it manually. The client plugin feeds each `router.afterEach` into `useNavigationHistory` → `applyLogicalNavigationEvent` (`app/utils/navigationEntryRouting.ts`); logical Back/Home are the same function. New dashboard URL shapes must be added to `routeToNavigationEntry` and covered by `tests/navigation-entry-routing.test.ts`. An inadmissible dashboard child URL (`/dashboard/wiki` without `?repo=`) redirects to the dashboard root after the auth gate (`app/middleware/dashboard-route-shape.global.ts`); cover new child pages in `tests/dashboard-route-shape.test.ts`.
 - Dashboard child pages (`/dashboard/profile`, `/dashboard/releases`, `/dashboard/wiki`, …) must use the generic **Back + Home** header via `useNavigationRouting` unless explicitly required otherwise; never hardcode labels, back targets, or local route fallbacks — `resolveNavigationEntryRoute` is the only resolver.
 
+## Structure
+
+- A dashboard child page stays a thin route shell: the overlay header, the route, and which view is open. Data fetching, request-ID race guards, permissions, and CRUD modal state machines live in composables. A view with more than one panel lives in that feature's component directory.
+- A component owns its styles in `<style scoped lang="scss">` (ADR 0057). Shared rules are a partial each owner `@use`s inside that scoped block, so a parent does not carry an unscoped sheet for its children.
+- A composable that owns a workflow keeps the state machine, request cancellation, error recovery, and reset in that composable. HTTP for the workflow is called from there.
+
 ## Pointer contract (Web, ADR 0049)
 
 - A touch leaves no tint: a tap paints neither the platform highlight nor a hover background, a press paints nothing (it does not move or scale either), a filled control answers a press with its own deeper tone, and only the keyboard paints focus.
 - A hover state is written as `@include hover-only { &:hover { … } }` (`app/assets/scss/_pointer.scss`); the query is `(hover: hover) and (pointer: fine)` — capability, never a width. `modules/hover-gate/` gates every hover rule in the built CSS, so a stylesheet that predates this rule and still writes a bare `:hover` is covered; one you write or edit must use the mixin.
 - Anything that paints on `:focus` uses `:focus-visible`. Form fields keep bare `:focus`, because a field is tinted while the reader types in it.
 - A `:focus-within` that _tints_ (a card wash) is gated with its `:hover`; a `:focus-within` that _reveals_ a control (a row's add button) stays outside the gate — a reveal is a keyboard affordance.
-- A press never adds a tint and never adds motion; the one exception is a filled control, which deepens its own fill. The base rules live in `app/assets/scss/main.scss`, so a component does not re-declare the tap highlight itself; a drag surface keeps its own `touch-action: none`, and a component may keep its own `user-select: none`.
+- A press never adds a tint and never adds motion; the one exception is a filled control, which deepens its own fill. The base rules live in `app/assets/scss/base.scss` (imported by `app/assets/scss/main.scss`), so a component does not re-declare the tap highlight itself; a drag surface keeps its own `touch-action: none`, and a component may keep its own `user-select: none`.
+
+## Web styling (ADR 0057)
+
+- Web styles live in native CSS and Vue `<style scoped lang="scss">`, driven by `--gitpulse-*` Foundation Layer tokens and semantic `.gp-*` Control Layer primitives (`docs/adr/0057-web-scss-architecture.md`).
+- `@layer reset` preserves bare `ul`/`ol` list semantics, so a UI list opts into `list-style: none`. Global and scoped app styles stay unlayered above `@layer reset`.
 
 ## Imports (Strict)
 
@@ -117,10 +128,13 @@ The test: Every changed line should trace directly to the user's request.
 
 ## Linting, Formatting, Hooks
 
-- Oxlint runs the `unicorn`, `typescript` and `oxc` plugins with `correctness` at `deny`, so `bun run lint` fails on any diagnostic. Formatting, linting and hook commands: `CONTRIBUTING.md`.
+- Oxlint runs the `unicorn`, `typescript`, `oxc`, `vue`, `import` and `promise` plugins with `correctness` at `deny`, so `bun run lint` fails on any diagnostic. Formatting, linting and hook commands: `CONTRIBUTING.md`.
+- Code outside `tests/` must not use Bun APIs, because deploy targets include Node (Vercel); `no-restricted-imports` bans `bun`/`bun:*` and `no-restricted-globals` bans `Bun` there, while `tests/**` is exempt because Bun is the only runner for them.
+- Code quality outranks the lint score. A rule that would make code worse, or whose hits are false positives, loses — drop the rule or narrow its options, never the code.
 
 ## Testing
 
+- The root test suite's sole external CLI prerequisite is `git >= 2.40` on `PATH` (no `.nuxt/` build artifacts or Python runtime required); Flutter Python packaging tests live in `flutter/tool/` under Flutter CI.
 - Timeline/detail response shapes and launch GitHub URL mappings are the highest-risk surfaces; re-verify against real GitHub payloads and cover new launch mappings in `tests/resolve-gitpulse-launch-route.test.ts`.
 - Drive a real browser — Chrome DevTools, browser-use, or clicking through `bun run dev` — only when the user explicitly asks for browser testing; do not start the dev server on your own initiative.
 
@@ -161,7 +175,5 @@ Use the five canonical triage labels without overrides. See `docs/agents/triage-
 
 ### Domain docs
 
-Use the single-context domain layout. See `docs/agents/domain.md`.
-Domain files such as `GLOSSARY.md` and `docs/adr/` are tracked source, not ignored files — read them
-directly. If one is absent from the index, inspect that path through the filesystem instead of
-concluding the file does not exist.
+Multi-context. The root `GLOSSARY.md` and `docs/adr/` hold the Web app plus every decision shared by more than one client or binding the server. Decisions that bind only the Flutter client live in `flutter/GLOSSARY.md` and `flutter/docs/adr/`. An extension-only decision is filed under `extension/docs/adr/` when one exists. The next ADR number is one higher than the highest number across those ADR directories. See `docs/agents/domain.md`.
+Domain files are tracked source, not ignored files — read them directly. If one is absent from the index, inspect that path through the filesystem instead of concluding the file does not exist.

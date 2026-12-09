@@ -1,8 +1,6 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
-import * as env from '../shared/utils/user-settings-storage-env';
-mock.module('#shared/utils/user-settings-storage-env', () => env);
-const { createTimelineHistoryService } = await import('../server/utils/timeline-history-utils');
+import { createTimelineHistoryService } from '../server/utils/timeline-history-utils';
 import type { UserSettingsStorageAdapter } from '../server/utils/user-settings-storage-utils';
 import type { TimelineHistory } from '../shared/types/timeline-history';
 
@@ -128,9 +126,9 @@ test('Upstash uses canonical account/collection keys, JSON snapshots and atomic 
       return 'OK' as const;
     },
     async eval(_script: string, keys: string[], args: unknown[]) {
-      if (JSON.parse(values.get(keys[0]!) ?? 'null') === args[0]) {
-        if (keys.length === 2) values.set(keys[1]!, String(args[1]));
-        else values.delete(keys[0]!);
+      if (JSON.parse(values.get(keys[0]) ?? 'null') === args[0]) {
+        if (keys.length === 2) values.set(keys[1], String(args[1]));
+        else values.delete(keys[0]);
         return 1;
       }
       return 0;

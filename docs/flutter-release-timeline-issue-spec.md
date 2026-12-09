@@ -1,4 +1,4 @@
-> Partly superseded: [ADR 0029](adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document is the published copy of the original brief.
+> Partly superseded: [ADR 0029](../flutter/docs/adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document is the published copy of the original brief.
 
 ## Problem Statement
 

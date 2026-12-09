@@ -1,31 +1,18 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
 import * as repoRouteUtils from '../server/utils/repo-route-utils';
-import * as linkedPullRequestTypes from '../shared/types/linked-pull-requests';
 import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-
-const linkedPullRequestGraphql = await import('../server/utils/linked-pull-request-graphql-utils');
-mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
+import { patchGlobals } from './helpers/globals';
 
 let graphQLRequest: (query: string, variables: Record<string, unknown>) => Promise<unknown>;
 let requestQuery: Record<string, unknown> = {};
 
-(
-  globalThis as unknown as {
-    definePrivateApiCoalescedEventHandler: typeof definePrivateApiCoalescedEventHandler;
-  }
-).definePrivateApiCoalescedEventHandler = ((handler: unknown) =>
-  handler) as typeof definePrivateApiCoalescedEventHandler;
+const restoreGlobals = patchGlobals({
+  definePrivateApiCoalescedEventHandler: (handler: unknown) => handler,
+  getQuery: () => requestQuery,
+});
 
-(globalThis as unknown as { getQuery: (event: unknown) => Record<string, unknown> }).getQuery =
-  () => requestQuery;
-
-mock.module('#server/utils/repo-route-utils', () => ({
+void mock.module('#server/utils/repo-route-utils', () => ({
   ...repoRouteUtils,
   extractIssueRouteParams: () => ({ owner: 'acme', repo: 'widgets', issueNumber: 7 }),
   executeGitHubRequest: async (
@@ -33,6 +20,11 @@ mock.module('#server/utils/repo-route-utils', () => ({
     requestFn: (octokit: { graphql: typeof graphQLRequest }) => Promise<unknown>
   ) => requestFn({ graphql: graphQLRequest }),
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/repo-route-utils', () => repoRouteUtils);
+  restoreGlobals();
+});
 
 interface LinkedPullRequestsResponse {
   owner: string;

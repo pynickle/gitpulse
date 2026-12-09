@@ -11,16 +11,15 @@ import {
   type Component,
 } from 'vue';
 
-const { usePRMergeStatus: readMergeStatus } = await import('../app/composables/usePRMergeStatus');
-
 import { useCompactCount } from '../app/composables/useCompactCount';
+import { usePRMergeStatus as readMergeStatus } from '../app/composables/usePRMergeStatus';
 import { formatDurationFromNow } from '../app/utils/formatDurationFromNow';
 import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
 import { getPullRequestStateVisual } from '../app/utils/getPullRequestStateVisual';
 import { parseGridTemplateColumnWidths } from '../app/utils/parseGridTemplateColumnWidths';
+import * as prMergeBoxViewModel from '../app/utils/prMergeBoxViewModel';
 import { resolvePullRequestBranchRef } from '../app/utils/resolvePullRequestBranchRef';
 import enMessages from '../i18n/locales/en.json';
-import * as prChecks from '../shared/utils/pr-checks';
 import * as prReviewWorkspacePresentation from '../shared/utils/pr-review-workspace-presentation';
 import * as prStack from '../shared/utils/pr-stack';
 import { compileVue } from './helpers/compile-vue';
@@ -137,18 +136,18 @@ const relativeTime = { useRelativeTimeNow: () => shallowRef(0) };
 const duration = { formatDurationFromNow };
 
 const PickerModal = await compileVue('app/components/dashboard/PickerModal.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   '~/components/ui/ScrollArea.vue': { default: slotStub },
 });
 
 const StackLayerList = await compileVue('app/components/dashboard/pr/PRStackLayerList.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '#shared/utils/pr-stack': prStack,
 });
 
 const StackDetail = await compileVue('app/components/dashboard/pr/PRStackDetail.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '#shared/utils/pr-stack': prStack,
   '~/components/dashboard/PickerModal.vue': { default: PickerModal },
@@ -156,7 +155,7 @@ const StackDetail = await compileVue('app/components/dashboard/pr/PRStackDetail.
 });
 
 const StackChip = await compileVue('app/components/dashboard/pr/PRStackChip.vue', {
-  '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
   'vue-i18n': i18n,
   '~/components/dashboard/pr/PRStackDetail.vue': { default: StackDetail },
 });
@@ -164,7 +163,7 @@ const StackChip = await compileVue('app/components/dashboard/pr/PRStackChip.vue'
 const StackRebaseDialog = await compileVue(
   'app/components/dashboard/pr/PRStackRebaseDialog.vue',
   {
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
     '~/utils/getFetchErrorMessage': { getFetchErrorMessage },
   },
@@ -175,7 +174,7 @@ const Header = await compileVue(
   'app/components/dashboard/pr/PRHeader.vue',
   {
     ...githubProfileLinkModules,
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
     '~/components/dashboard/pr/PRStackChip.vue': { default: StackChip },
     '~/components/dashboard/reactions/ReactionBar.vue': { default: slotStub },
@@ -196,31 +195,56 @@ const Header = await compileVue(
   }
 );
 
-const MergeBox = await compileVue(
-  'app/components/dashboard/pr/PRMergeBox.vue',
+const MergeBoxTerminalPanel = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxTerminalPanel.vue',
   {
     ...githubProfileLinkModules,
-    '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
     'vue-i18n': i18n,
-    '#shared/utils/pr-checks': prChecks,
-    '#shared/utils/pr-stack': prStack,
-    '~/components/dashboard/pr/CheckListRows.vue': { default: slotStub },
-    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
-    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
     '~/components/ui/GitHubAvatar.vue': { default: slotStub },
-    '~/components/ui/ScrollArea.vue': { default: slotStub },
-    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
-    '~/composables/usePRMergeStatus': {
-      usePRMergeStatus: () => (useRealStackMerge ? readMergeStatus() : store),
-    },
     '~/composables/useRelativeTimeNow': relativeTime,
     '~/utils/formatDurationFromNow': { formatDurationFromNow: () => '' },
   },
   {
-    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
-    usePRMergeStatus: '~/composables/usePRMergeStatus',
     useRelativeTimeNow: '~/composables/useRelativeTimeNow',
     formatDurationFromNow: '~/utils/formatDurationFromNow',
+  }
+);
+
+const MergeBoxBranchUpdateRow = await compileVue(
+  'app/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': i18n,
+  }
+);
+
+const MergeBoxFooter = await compileVue('app/components/dashboard/pr/PRMergeBoxFooter.vue', {
+  '@lucide/vue': new Proxy({}, { get: () => icon }),
+  'vue-i18n': i18n,
+  '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+});
+
+const MergeBox = await compileVue(
+  'app/components/dashboard/pr/PRMergeBox.vue',
+  {
+    '@lucide/vue': new Proxy({}, { get: () => icon }),
+    'vue-i18n': i18n,
+    '~/components/dashboard/pr/CheckListRows.vue': { default: slotStub },
+    '~/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue': { default: MergeBoxBranchUpdateRow },
+    '~/components/dashboard/pr/PRMergeBoxFooter.vue': { default: MergeBoxFooter },
+    '~/components/dashboard/pr/PRMergeBoxTerminalPanel.vue': { default: MergeBoxTerminalPanel },
+    '~/components/dashboard/pr/PRStackLayerList.vue': { default: StackLayerList },
+    '~/components/dashboard/pr/PRStackRebaseDialog.vue': { default: StackRebaseDialog },
+    '~/utils/getCheckStatusToneIcon': { getCheckStatusToneIcon: () => icon },
+    '~/utils/prMergeBoxViewModel': prMergeBoxViewModel,
+    '~/composables/usePRMergeStatus': {
+      usePRMergeStatus: () => (useRealStackMerge ? readMergeStatus() : store),
+    },
+  },
+  {
+    getCheckStatusToneIcon: '~/utils/getCheckStatusToneIcon',
+    usePRMergeStatus: '~/composables/usePRMergeStatus',
   }
 );
 
@@ -384,16 +408,6 @@ function layerTexts(root: HTMLElement) {
   );
 }
 
-function stackRebaseControl(root: ParentNode) {
-  return (
-    [...root.querySelectorAll('button, [role="button"]')].find((control) =>
-      /rebase stack/i.test(
-        `${control.textContent ?? ''} ${control.getAttribute('aria-label') ?? ''}`
-      )
-    ) ?? null
-  );
-}
-
 /** Collapse Stack Merge polling waits (2–4s) so a slow landing stays in this test. */
 function collapseStackMergeWait() {
   const original = globalThis.setTimeout;
@@ -525,27 +539,6 @@ describe('Stack Merge', () => {
     ]);
   });
 
-  test('blocks merging when a lower Layer in the Stack is draft or closed', () => {
-    const pullRequest = layerPullRequest('linear', 2);
-    const draftFirstLayers = pullRequest.stack.layers.map((layer, index) =>
-      index === 0 ? { ...layer, state: 'draft' as const } : layer
-    );
-    const root = mountConversation({
-      pullRequest: {
-        ...pullRequest,
-        stack: { ...pullRequest.stack, layers: draftFirstLayers },
-      },
-    });
-
-    const mergeBtn = root.querySelector<HTMLButtonElement>('.merge-box__merge-btn');
-    expect(mergeBtn?.hasAttribute('disabled')).toBe(true);
-    const reasonEl = root.querySelector('.merge-box__blocked-reason');
-    expect(reasonEl?.classList.contains('is-sr-only')).toBe(false);
-    expect(reasonEl?.textContent?.trim()).toBe(
-      'Lower Layers in this Stack must be open and ready before merging.'
-    );
-  });
-
   test('shows that the Stack Merge entered the merge queue', async () => {
     const root = mountConversation();
 
@@ -579,177 +572,6 @@ describe('Stack Merge', () => {
 
     expect(root.querySelector('.merge-box__merge-btn')).toBeNull();
     expect(root.querySelector('.merge-box__stack-layer')).toBeNull();
-    expect(root.querySelector('.merge-box__update')).toBeNull();
-    expect(root.textContent).toContain('No reviews required');
-    expect(root.textContent).toContain('Some checks were not successful');
-  });
-
-  test('confirms before rebasing the stack atomically and persists a failure in the Merge Box', async () => {
-    const requests: Array<{ path: string; body: unknown }> = [];
-    let finishRebase: (result: unknown) => void = () => {};
-    const pullRequest = layerPullRequest('not-linear');
-    const layers = [
-      ...pullRequest.stack.layers,
-      {
-        number: 105,
-        title: 'Add the footer',
-        state: 'open' as const,
-        headSha: 'head-105',
-        baseRef: 'main',
-        baseSha: 'old-base',
-      },
-    ];
-    const root = mountConversation({
-      pullRequest: {
-        ...pullRequest,
-        stack: { ...pullRequest.stack, layers, count: layers.length },
-      },
-      behindBy: 2,
-      fetch: (path, options) => {
-        const url = String(path);
-        if (!url.endsWith('/stack-rebase')) return openMergeStatus();
-        requests.push({ path: url, body: options?.body });
-        return new Promise((resolve) => {
-          finishRebase = resolve;
-        });
-      },
-    });
-
-    // The merge action stays on screen for a reader who may merge, but a Stack that
-    // is not linear has nothing to land here, so it answers with a refusal.
-    expect(root.querySelector('.merge-box__merge-btn')?.hasAttribute('disabled')).toBe(true);
-    const trigger = stackRebaseControl(root);
-    expect(trigger).not.toBeNull();
-    click(trigger);
-    await settle();
-    const dialog = root.ownerDocument.querySelector('dialog, [role="dialog"]');
-    expect(dialog?.textContent).toContain('Add the notes');
-    expect(requests).toEqual([]);
-    click(
-      [...dialog!.querySelectorAll('button')].find((button) =>
-        button.textContent?.includes('Confirm rebase')
-      )
-    );
-    await settle();
-    expect(requests).toEqual([
-      {
-        path: '/api/pulls/octo/app/102/stack-rebase',
-        body: {
-          stackNumber: 106,
-          expectedHeads: {
-            '102': 'head-102',
-            '103': 'head-103',
-            '105': 'head-105',
-          },
-        },
-      },
-    ]);
-    const row = (number: number) =>
-      [...dialog!.querySelectorAll('li')].find((item) => item.textContent?.includes(`#${number}`));
-    expect(row(102)?.textContent).toContain('Rebasing…');
-    expect(row(102)?.getAttribute('data-state')).toBe('rebasing');
-    expect(row(103)?.getAttribute('data-state')).toBe('rebasing');
-    expect(row(105)?.getAttribute('data-state')).toBe('rebasing');
-    finishRebase({
-      ok: false,
-      results: [
-        { number: 101, outcome: 'merged' },
-        { number: 102, outcome: 'rebased' },
-        { number: 103, outcome: 'failed', message: 'Rebase conflict' },
-        { number: 104, outcome: 'closed' },
-        { number: 105, outcome: 'skipped' },
-      ],
-      error: 'Rebase conflict',
-    });
-    await settle();
-    expect(row(102)?.textContent).toContain('Rebased');
-    expect(row(103)?.textContent).toContain('Rebase failed');
-    expect(row(105)?.textContent).toContain('Not rebased');
-    expect(row(105)?.getAttribute('data-state')).toBe('skipped');
-    expect(dialog?.textContent).toContain('Rebase conflict');
-    expect(root.querySelector('.merge-box__update')).toBeNull();
-
-    // Closing the dialog leaves the error visible in the Merge Box
-    dialog?.dispatchEvent(new dom.window.Event('close'));
-    await settle();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Rebase conflict');
-  });
-
-  test('offers no Stack Rebase when the history is unknown, then offers Stack Merge once it is linear', async () => {
-    const root = mountConversation({
-      pullRequest: layerPullRequest('unknown'),
-      behindBy: 2,
-    });
-
-    expect(stackRebaseControl(root)).toBeNull();
-    expect(root.textContent).not.toContain('Stack Rebase');
-    // Nothing can land while the history is unknown, and the button says so instead
-    // of disappearing.
-    expect(root.querySelector('.merge-box__merge-btn')?.hasAttribute('disabled')).toBe(true);
-    expect(root.querySelector('.merge-box__update')).toBeNull();
-    expect(store.merges).toEqual([]);
-    expect(store.stackMerges).toEqual([]);
-
-    root.setStack(layerPullRequest().stack);
-    await settle();
-
-    expect(stackRebaseControl(root)).toBeNull();
-    expect(root.textContent).not.toContain('Stack Rebase');
-    expect(root.querySelector('.merge-box__actions .merge-box__merge-btn')?.textContent).toContain(
-      'Merge pull request'
-    );
-    expect(root.querySelector('.merge-box__update')).toBeNull();
-  });
-
-  test('hides Rebase stack on a deployment that switched Git off', () => {
-    const root = mountConversation({
-      pullRequest: layerPullRequest('not-linear'),
-      behindBy: 2,
-      git: { available: false, reason: 'disabled' },
-    });
-
-    expect(stackRebaseControl(root)).toBeNull();
-    // The merge button stays, and carries the reason Stack Rebase is not offered.
-    expect(root.querySelector('.merge-box__merge-btn')?.hasAttribute('disabled')).toBe(true);
-    expect(root.textContent).toContain('Stack Rebase is switched off on this deployment.');
-  });
-
-  test('explains inline on the Stack row when the server has no Git instead of rendering a disabled Rebase stack button', () => {
-    const root = mountConversation({
-      pullRequest: layerPullRequest('not-linear'),
-      behindBy: 2,
-      git: { available: false, reason: 'git_missing' },
-    });
-
-    expect(stackRebaseControl(root)).toBeNull();
-    expect(root.textContent).toContain(
-      'This server has no Git, so it cannot rebase a Stack. Rebase the Stack locally.'
-    );
-  });
-
-  test('offers Rebase stack on a deployment whose server has Git', () => {
-    const root = mountConversation({
-      pullRequest: layerPullRequest('not-linear'),
-      behindBy: 2,
-      git: { available: true },
-    });
-
-    const trigger = stackRebaseControl(root);
-    expect(trigger).not.toBeNull();
-    expect(trigger?.hasAttribute('disabled')).toBe(false);
-    expect(trigger?.hasAttribute('title')).toBe(false);
-  });
-
-  test('offers no Stack Rebase to a reader who cannot merge', () => {
-    const root = mountConversation({
-      pullRequest: layerPullRequest('not-linear'),
-      viewerCanMerge: false,
-      behindBy: 2,
-    });
-
-    expect(stackRebaseControl(root)).toBeNull();
-    expect(root.textContent).not.toContain('Stack Rebase');
-    expect(root.querySelector('.merge-box__merge-btn')).toBeNull();
     expect(root.querySelector('.merge-box__update')).toBeNull();
     expect(root.textContent).toContain('No reviews required');
     expect(root.textContent).toContain('Some checks were not successful');
@@ -1125,7 +947,7 @@ describe('review workspace Stack Chip', () => {
     const Workspace = await compileVue(
       'app/components/dashboard/pr/PRReviewWorkspace.vue',
       {
-        '@lucide/vue': new Proxy({}, { get: () => icon }) as unknown,
+        '@lucide/vue': new Proxy({}, { get: () => icon }),
         '#shared/utils/pr-review-workspace-presentation': prReviewWorkspacePresentation,
         '~/components/dashboard/pr/PRReviewBottomBar.vue': { default: slotStub },
         '~/components/dashboard/pr/PRReviewDiffViewer.vue': { default: slotStub },

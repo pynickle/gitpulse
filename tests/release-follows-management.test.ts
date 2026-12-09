@@ -1,28 +1,19 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { computed, defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 
+import { useFollowedRepositoryMetadata } from '../app/composables/useFollowedRepositoryMetadata';
+import {
+  createInitialUserSettingsRequestState,
+  createUserSettingsActions,
+} from '../app/composables/user-settings/store';
+import { useReleaseFollows } from '../app/composables/useReleaseFollows';
 import { formatCompactNumber } from '../app/utils/formatCompactNumber';
 import { getLanguageColor } from '../app/utils/languageColors';
 import english from '../i18n/locales/en.json';
 import type { FollowedRepositoryMetadataResult } from '../shared/types/release-follows';
-import * as tabGroups from '../shared/types/tab-groups';
 import type { UserSettings, UserSettingsPatch } from '../shared/types/user-settings';
-import * as bundledFonts from '../shared/utils/bundled-fonts';
-import * as followUtils from '../shared/utils/release-follows';
-import * as userSettingsUtils from '../shared/utils/user-settings';
-
-mock.module('#shared/types/tab-groups', () => tabGroups);
-mock.module('#shared/utils/bundled-fonts', () => bundledFonts);
-mock.module('#shared/utils/release-follows', () => followUtils);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-
-const { createDefaultUserSettings, mergeUserSettingsPatch } = userSettingsUtils;
-const { createInitialUserSettingsRequestState, createUserSettingsActions } =
-  await import('../app/composables/user-settings/store');
-const { useReleaseFollows } = await import('../app/composables/useReleaseFollows');
-const { useFollowedRepositoryMetadata } =
-  await import('../app/composables/useFollowedRepositoryMetadata');
+import { createDefaultUserSettings, mergeUserSettingsPatch } from '../shared/utils/user-settings';
 import { compileVue as compileSfc } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { interpolateTranslation } from './helpers/translation';
@@ -192,15 +183,14 @@ function harness(options?: {
     loginRevision: 1,
   };
 
-  if (!globalThis.ResizeObserver) {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-  }
-
   const dom = createVueDom({
+    ResizeObserver:
+      globalThis.ResizeObserver ??
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
     formatCompactNumber,
     useI18n: () => ({ locale: shallowRef('en'), t: translate }),
     useUserSession: () => ({ user }),
@@ -355,7 +345,7 @@ test('Compact View is the default and Detailed View switches the whole collectio
   expect(page.metadataRequests).toHaveLength(1);
 
   const description = `${'A dashboard for review. '.repeat(12)}UNIQUE-TAIL`;
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', description, 'TypeScript', 12, {
@@ -409,7 +399,7 @@ test('restores a saved Detailed View, keeps identities usable, and reuses metada
   await flush();
   expect(page.metadataRequests).toHaveLength(1);
 
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -441,7 +431,7 @@ test('restores a saved Detailed View, keeps identities usable, and reuses metada
   await flush();
   expect(again.metadataRequests).toHaveLength(1);
   expect(again.desktop().textContent).not.toContain('Alpha tools');
-  again.metadataRequests[0]!.resolve({
+  again.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Fresh alpha', 'Go', 9),
@@ -458,7 +448,7 @@ test('retries a failed repository without discarding successful metadata or foll
     unavailable: ['R_alpha'],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -475,7 +465,7 @@ test('retries a failed repository without discarding successful metadata or foll
   expect(pendingRetry?.disabled).toBe(true);
   expect(pendingRetry?.getAttribute('aria-busy')).toBe('true');
   expect(pendingRetry?.querySelector('.is-spinning')).not.toBeNull();
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_alpha: { status: 'transient' },
@@ -506,7 +496,7 @@ test('loads metadata for a repository added while its settings save is still in 
     follows: [repo('R_alpha', 'alpha', 'widgets')],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -524,9 +514,9 @@ test('loads metadata for a repository added while its settings save is still in 
 
   expect(page.saveRequests).toHaveLength(1);
   expect(page.metadataRequests).toHaveLength(2);
-  expect(page.metadataRequests[1]!.repositories).toEqual([repo('R_new', 'new', 'lib')]);
+  expect(page.metadataRequests[1].repositories).toEqual([repo('R_new', 'new', 'lib')]);
 
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_new: available('new', 'lib', 'Brand new', 'Rust', 1),
@@ -539,8 +529,8 @@ test('loads metadata for a repository added while its settings save is still in 
   expect(row?.querySelector('.followed-list__retry')).toBeNull();
   expect(page.desktop().textContent).toContain('Alpha tools');
 
-  page.saveRequests[0]!.deferred.resolve(
-    mergeUserSettingsPatch(page.settings.value, page.saveRequests[0]!.patch)
+  page.saveRequests[0].deferred.resolve(
+    mergeUserSettingsPatch(page.settings.value, page.saveRequests[0].patch)
   );
   await added;
   await flush();
@@ -555,7 +545,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   await flush();
   removed.buttonIn(removed.desktop(), 'Remove gamma/tools').click();
   await flush();
-  removed.metadataRequests[0]!.resolve({
+  removed.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Alpha tools', 'Go', 4),
@@ -575,7 +565,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   page.user.value = { login: 'hubot' };
   await flush();
   expect(page.metadataRequests).toHaveLength(2);
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'SECRET octocat', 'Go', 4),
@@ -583,7 +573,7 @@ test('drops late metadata after a follow is removed or the account changes', asy
   });
   await flush();
   expect(page.desktop().textContent).not.toContain('SECRET octocat');
-  page.metadataRequests[1]!.resolve({
+  page.metadataRequests[1].resolve({
     renamed: false,
     repositories: {
       R_alpha: available('alpha', 'widgets', 'Hubot copy', 'Rust', 8),
@@ -600,7 +590,7 @@ test('reloads renamed repository names and rolls back a failed view save', async
     follows: [repo('R_alpha', 'old-owner', 'widgets')],
   });
   await flush();
-  page.metadataRequests[0]!.resolve({
+  page.metadataRequests[0].resolve({
     renamed: true,
     repositories: {
       R_alpha: available('new-owner', 'widgets', 'Renamed project', 'Go', 2),
@@ -608,7 +598,7 @@ test('reloads renamed repository names and rolls back a failed view save', async
   });
   await flush();
   expect(page.loadRequests).toHaveLength(1);
-  page.loadRequests[0]!.resolve(
+  page.loadRequests[0].resolve(
     mergeUserSettingsPatch(page.settings.value, {
       followedRepositories: [repo('R_alpha', 'new-owner', 'widgets')],
     })
@@ -632,7 +622,9 @@ test('preserves source, search, sort, and page while switching the followed view
 
   page.buttonIn(page.dom.document.body, 'Updated').click();
   await flush();
-  page.dom.document.querySelector<HTMLButtonElement>('.pagination-link:not(.is-current)')!.click();
+  page.dom.document
+    .querySelector<HTMLButtonElement>('.dashboard-pagination__link:not(.is-current)')!
+    .click();
   await flush();
   expect(page.starredPagination.value.page).toBe(2);
   expect(page.sort.value).toBe('updated');
@@ -660,9 +652,9 @@ test('preserves source, search, sort, and page while switching the followed view
   expect(page.buttonIn(page.dom.document.body, 'Updated').getAttribute('aria-selected')).toBe(
     'true'
   );
-  expect(page.dom.document.querySelector('.pagination-link.is-current')?.textContent?.trim()).toBe(
-    '2'
-  );
+  expect(
+    page.dom.document.querySelector('.dashboard-pagination__link.is-current')?.textContent?.trim()
+  ).toBe('2');
 });
 
 test.each([
@@ -691,12 +683,16 @@ test.each([
       y: top,
       toJSON: () => ({}),
     });
+    const originalRect = Object.getOwnPropertyDescriptor(
+      page.dom.window.HTMLElement.prototype,
+      'getBoundingClientRect'
+    );
     Object.defineProperty(page.dom.window.HTMLElement.prototype, 'getBoundingClientRect', {
       configurable: true,
       value(this: HTMLElement) {
         if (this.classList.contains('simplebar-content-wrapper')) return rect(0, 160);
         if (this.classList.contains('followed-list__item')) {
-          const port = this.closest('.simplebar-content-wrapper') as HTMLElement | null;
+          const port = this.closest<HTMLElement>('.simplebar-content-wrapper');
           let top = -(port?.scrollTop ?? 0);
           for (const sibling of this.parentElement?.children ?? []) {
             if (sibling === this) break;
@@ -713,27 +709,39 @@ test.each([
         return rect(0, 0);
       },
     });
-    const initialScrollTop = (view === 'detailed' ? 120 : compactHeight) * 4 + offset;
-    scroller!.scrollTop = initialScrollTop;
-    const viewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
-      (item) => {
-        const box = item.getBoundingClientRect();
-        return box.bottom > 0 && box.top < 160;
-      }
-    );
-    expect(viewed?.dataset.followedId).toBe('R_4');
+    try {
+      const initialScrollTop = (view === 'detailed' ? 120 : compactHeight) * 4 + offset;
+      scroller!.scrollTop = initialScrollTop;
+      const viewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
+        (item) => {
+          const box = item.getBoundingClientRect();
+          return box.bottom > 0 && box.top < 160;
+        }
+      );
+      expect(viewed?.dataset.followedId).toBe('R_4');
 
-    page.buttonIn(page.desktop(), view === 'compact' ? 'Detailed' : 'Compact').click();
-    await flush();
+      page.buttonIn(page.desktop(), view === 'compact' ? 'Detailed' : 'Compact').click();
+      await flush();
 
-    const stillViewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
-      (item) => {
-        const box = item.getBoundingClientRect();
-        return box.bottom > 0 && box.top < 160;
+      const stillViewed = [...scroller!.querySelectorAll<HTMLElement>('[data-followed-id]')].find(
+        (item) => {
+          const box = item.getBoundingClientRect();
+          return box.bottom > 0 && box.top < 160;
+        }
+      );
+      expect(stillViewed?.dataset.followedId).toBe('R_4');
+      expect(scroller!.scrollTop).not.toBe(initialScrollTop);
+    } finally {
+      if (originalRect) {
+        Object.defineProperty(
+          page.dom.window.HTMLElement.prototype,
+          'getBoundingClientRect',
+          originalRect
+        );
+      } else {
+        Reflect.deleteProperty(page.dom.window.HTMLElement.prototype, 'getBoundingClientRect');
       }
-    );
-    expect(stillViewed?.dataset.followedId).toBe('R_4');
-    expect(scroller!.scrollTop).not.toBe(initialScrollTop);
+    }
   }
 );
 

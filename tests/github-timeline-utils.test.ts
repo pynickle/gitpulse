@@ -1,26 +1,23 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
-
-mock.module(
-  '#server/utils/github-graphql-utils',
-  () => import('../server/utils/github-graphql-utils')
-);
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-
-const {
-  assignCommitCheckRollups,
+import {
+  applyPRAutomaticBaseChanges,
   applyPRForcePushRefs,
-  enrichPRTimelineWithReviewData,
+  applyPRStackChanges,
   fetchPRReviewMetadata,
   fetchPRTimelineSupplement,
+} from '../server/utils/github-pr-timeline-supplement-utils';
+import {
   normalizeIssueTimelineEvent,
   normalizePRTimelineEvent,
+  omitSkippedTimelineEvents,
+} from '../server/utils/github-timeline-normalizers';
+import {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
   normalizeTimelineStateItems,
   sortTimelineItems,
-} = await import('../server/utils/github-timeline-utils');
+} from '../server/utils/github-timeline-post-processing-utils';
 
 const context = { owner: 'gitpulse', repo: 'gitpulse' };
 
@@ -39,6 +36,36 @@ const normalizeIssueTimeline = (rawEvents: Record<string, any>[]) =>
   normalizeTimelineStateItems(
     sortTimelineItems(rawEvents.map((rawEvent) => normalizeIssueTimelineEvent(rawEvent, context)))
   );
+
+describe('timeline events sent to the client', () => {
+  test('omits a user mention from an issue timeline and a pull timeline', () => {
+    const rawEvents = [
+      {
+        event: 'commented',
+        id: 1,
+        actor: user('sourcery-ai[bot]'),
+        body: 'Sorry @pynickle',
+        created_at: '2026-11-28T05:20:48Z',
+      },
+      {
+        event: 'mentioned',
+        id: 2,
+        actor: user('pynickle'),
+        created_at: '2026-11-28T05:20:50Z',
+      },
+      {
+        event: 'subscribed',
+        id: 3,
+        actor: user('pynickle'),
+        created_at: '2026-11-28T05:20:51Z',
+      },
+    ];
+    const visible = omitSkippedTimelineEvents(rawEvents);
+
+    expect(normalizeIssueTimeline(visible).map((item) => item.eventType)).toEqual(['commented']);
+    expect(normalizePullTimeline(visible).map((item) => item.eventType)).toEqual(['commented']);
+  });
+});
 
 describe('issue timeline REST event normalization', () => {
   test('maps a sub-issue target from repository metadata when REST omits its URL', () => {
@@ -194,6 +221,48 @@ describe('issue timeline REST event normalization', () => {
     });
     expect(item.subIssue).toBeUndefined();
   });
+
+  test('maps a connected pull request subject from its type when REST omits the web URL', () => {
+    const item = normalizeIssueTimelineEvent(
+      {
+        id: 37952393970,
+        node_id: 'COE_lADOLt7AZM8AAAABbi6n188AAAAI1iOS8g',
+        event: 'connected',
+        actor: user('CerikoSky'),
+        created_at: '2026-12-02T11:42:55Z',
+        subject: {
+          type: 'pull_request',
+          number: 3989,
+          title: 'chore(jij): 移除 JiJ',
+          state: 'open',
+          url: 'https://api.github.com/repos/PCL-Community/PCL-CE/pulls/3989',
+          repository: {
+            name: 'PCL-CE',
+            full_name: 'PCL-Community/PCL-CE',
+            owner: { login: 'PCL-Community' },
+          },
+        },
+      },
+      context
+    );
+
+    expect(item).toMatchObject({
+      kind: 'event',
+      eventType: 'connected',
+      subject: {
+        resourceType: 'pull-request',
+        number: 3989,
+        title: 'chore(jij): 移除 JiJ',
+        state: 'open',
+        repository: {
+          name: 'PCL-CE',
+          nameWithOwner: 'PCL-Community/PCL-CE',
+          owner: { login: 'PCL-Community' },
+        },
+      },
+    });
+    expect(item.source).toBeUndefined();
+  });
 });
 
 describe('PR timeline server normalization', () => {
@@ -230,6 +299,42 @@ describe('PR timeline server normalization', () => {
         actor: { login: 'moderator' },
       });
       expect(item.displayText).toBeUndefined();
+    }
+  });
+
+  test('maps a subject-only connected event to the existing reference renderer', () => {
+    for (const event of ['connected', 'disconnected']) {
+      const [item] = normalizePRTimelineEvent(
+        {
+          id: 123,
+          node_id: 'COE_linked_issue',
+          event,
+          actor: user('CerikoSky'),
+          created_at: '2026-12-02T11:42:55Z',
+          subject: {
+            number: 3757,
+            title: '[C#]: 无法删除模组：资源文件正在被占用',
+            state: 'open',
+            repository: {
+              name: 'PCL-CE',
+              full_name: 'PCL-Community/PCL-CE',
+              owner: { login: 'PCL-Community' },
+            },
+          },
+        },
+        context
+      );
+
+      expect(item).toMatchObject({
+        eventType: event,
+        source: {
+          resourceType: 'issue',
+          number: 3757,
+          title: '[C#]: 无法删除模组：资源文件正在被占用',
+          state: 'open',
+          repository: { nameWithOwner: 'PCL-Community/PCL-CE' },
+        },
+      });
     }
   });
 
@@ -810,6 +915,80 @@ describe('force-push events', () => {
   });
 });
 
+describe('automatic base changes and stack membership', () => {
+  const restEvent = (event: string, nodeId: string) => ({
+    event,
+    id: 37368257702,
+    node_id: nodeId,
+    created_at: '2026-11-26T12:44:29Z',
+    actor: user('Chiloven945'),
+    commit_id: null,
+    commit_url: null,
+  });
+
+  test('fills an automatic base change from the GraphQL bases', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('automatic_base_change_succeeded', 'ABCSE_one'),
+      restEvent('automatic_base_change_failed', 'ABCFE_two'),
+    ]);
+
+    applyPRAutomaticBaseChanges(timeline, [
+      { id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' },
+      { id: 'ABCFE_two', oldBase: 'feat/old', newBase: 'dev' },
+    ]);
+
+    const succeeded = timeline.find((item) => item.eventType === 'automatic_base_change_succeeded');
+    const failed = timeline.find((item) => item.eventType === 'automatic_base_change_failed');
+    expect(succeeded?.kind).toBe('event');
+    expect(succeeded?.oldBase).toBe('feat/video-background');
+    expect(succeeded?.newBase).toBe('dev');
+    expect(failed?.oldBase).toBe('feat/old');
+    expect(failed?.newBase).toBe('dev');
+  });
+
+  test('leaves an automatic base change without branches when GraphQL named no match', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('automatic_base_change_succeeded', 'ABCSE_unmatched'),
+    ]);
+
+    applyPRAutomaticBaseChanges(timeline, []);
+
+    const [item] = timeline;
+    expect(item?.oldBase).toBeUndefined();
+    expect(item?.newBase).toBeUndefined();
+    expect(item?.displayText).toBeUndefined();
+  });
+
+  test('fills a stack membership change and does not treat it as an unsupported stub', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('added_to_stack', 'ATSE_one'),
+      restEvent('removed_from_stack', 'RFSE_two'),
+    ]);
+
+    applyPRStackChanges(timeline, [
+      { id: 'ATSE_one', stackNumber: 3855 },
+      { id: 'RFSE_two', stackNumber: 3855 },
+    ]);
+
+    const added = timeline.find((item) => item.eventType === 'added_to_stack');
+    const removed = timeline.find((item) => item.eventType === 'removed_from_stack');
+    expect(added?.kind).toBe('event');
+    expect(added?.displayText).toBeUndefined();
+    expect(added?.stackNumber).toBe(3855);
+    expect(removed?.stackNumber).toBe(3855);
+  });
+
+  test('leaves a stack membership change without a number when GraphQL named no match', () => {
+    const timeline = normalizePullTimeline([restEvent('added_to_stack', 'ATSE_unmatched')]);
+
+    applyPRStackChanges(timeline, []);
+
+    expect(timeline[0]?.kind).toBe('event');
+    expect(timeline[0]?.stackNumber).toBeUndefined();
+    expect(timeline[0]?.displayText).toBeUndefined();
+  });
+});
+
 describe('timeline supplement', () => {
   const supplementNode = (overrides: Record<string, any> = {}) => ({
     repository: {
@@ -870,6 +1049,36 @@ describe('timeline supplement', () => {
         afterOid: '06e80370cd900edd211dc580a990e3a6b216b3ab',
       },
     ]);
+    expect(supplement.automaticBaseChanges).toEqual([]);
+    expect(supplement.stackChanges).toEqual([]);
+  });
+
+  test('reads automatic base changes and stack numbers from the same request', async () => {
+    const octokit = {
+      graphql: async () =>
+        supplementNode({
+          automaticBaseChanges: {
+            nodes: [{ id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' }],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+          stackChanges: {
+            nodes: [{ id: 'ATSE_one', stackNumber: 3855 }],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        }),
+    };
+
+    const supplement = await fetchPRTimelineSupplement(
+      octokit as never,
+      'PCL-Community',
+      'PCL-CE',
+      3853
+    );
+
+    expect(supplement.automaticBaseChanges).toEqual([
+      { id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' },
+    ]);
+    expect(supplement.stackChanges).toEqual([{ id: 'ATSE_one', stackNumber: 3855 }]);
   });
 
   test('finishes an overflowing connection from its endCursor instead of page 1', async () => {

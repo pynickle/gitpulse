@@ -2,24 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import type { Octokit } from '@octokit/core';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
-import * as prHeadBranchUtils from '../server/utils/pr-head-branch-utils';
-import * as prMergeSettingsUtils from '../server/utils/pr-merge-settings-utils';
-import * as zodValidationUtils from '../server/utils/zod-validation-utils';
-import * as prChecks from '../shared/utils/pr-checks';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
-
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-
-const prCheckRollupGraphql = await import('../server/utils/pr-check-rollup-graphql-utils');
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => prCheckRollupGraphql);
-mock.module('#server/utils/pr-head-branch-utils', () => prHeadBranchUtils);
-mock.module('#server/utils/pr-merge-settings-utils', () => prMergeSettingsUtils);
-
-const { fetchPRMergeStatus } = await import('../server/utils/pr-merge-status-utils');
+import { fetchPRMergeStatus } from '../server/utils/pr-merge-status-utils';
 
 interface StubScenario {
   pullRequest?: Record<string, unknown>;

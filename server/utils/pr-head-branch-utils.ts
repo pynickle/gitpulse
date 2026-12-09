@@ -303,7 +303,7 @@ async function fetchHeadRepository(
       owner: target.owner,
       repo: target.repo,
     });
-    return data as GitHubRepositorySummary;
+    return data;
   } catch (error: unknown) {
     if (getGitHubErrorStatusCode(error) === 404) {
       return null;
@@ -410,7 +410,7 @@ async function fetchPullRequestForBranchAction(
     pull_number: pullNumber,
   });
 
-  return data as GitHubPullRequestForHeadBranch;
+  return data;
 }
 
 const getBranchActionUnavailableMessage = (

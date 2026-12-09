@@ -1,10 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const authReturnRoute = await import('../shared/utils/auth-return-route');
-mock.module('#shared/utils/auth-return-route', () => authReturnRoute);
-const routeAdmission = await import('../shared/utils/route-admission');
-mock.module('#shared/utils/route-admission', () => routeAdmission);
-const { normalizeAuthReturnTo, withAppBase } = authReturnRoute;
+import { normalizeAuthReturnTo, withAppBase } from '../shared/utils/auth-return-route';
 
 describe('normalizeAuthReturnTo', () => {
   test('keeps an internal open target with its query and hash', () => {

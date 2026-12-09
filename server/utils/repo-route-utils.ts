@@ -75,6 +75,23 @@ export function extractDiscussionNumber(event: H3Event): number {
 }
 
 /**
+ * Extract and validate milestone number from route params.
+ */
+export function extractMilestoneNumber(event: H3Event): number {
+  const { milestone_number } = event.context.params as { milestone_number?: string };
+  const milestoneNumber = parsePaginationNumber(milestone_number, 0);
+
+  if (milestoneNumber < 1) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Invalid milestone number',
+    });
+  }
+
+  return milestoneNumber;
+}
+
+/**
  * Extract repo params + issue number together.
  */
 export function extractIssueRouteParams(event: H3Event) {
@@ -101,6 +118,16 @@ export function extractDiscussionRouteParams(event: H3Event) {
   return {
     ...extractRepoParams(event),
     discussionNumber: extractDiscussionNumber(event),
+  };
+}
+
+/**
+ * Extract repo params + milestone number together.
+ */
+export function extractMilestoneRouteParams(event: H3Event) {
+  return {
+    ...extractRepoParams(event),
+    milestoneNumber: extractMilestoneNumber(event),
   };
 }
 

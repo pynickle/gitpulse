@@ -1,5 +1,6 @@
 import type { IssueAssigneeUser } from './assignees';
 import type { RepositoryLabel } from './labels';
+import type { RepositoryMilestone } from './milestones';
 import type { PullRequestReviewersSummary } from './pr-reviewers';
 import type { ReactionSummaryItem } from './reactions';
 
@@ -158,6 +159,7 @@ export interface PullRequestDetailPayload {
 
   // Labels
   labels?: RepositoryLabel[];
+  milestone?: RepositoryMilestone | null;
   reactions?: ReactionSummaryItem[];
   canReact?: boolean;
 

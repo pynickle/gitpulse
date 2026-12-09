@@ -27,5 +27,5 @@ test.each([
   ['[x] Plain paragraph', '[x] plain paragraph'],
   ['![*strong* **alt** `code`](https://example.com/HIDDENSRC)', 'strong alt code'],
 ])('extracts readable search text from %j', (source, expected) => {
-  expect(releaseNoteSearchText(source!)).toBe(expected!);
+  expect(releaseNoteSearchText(source)).toBe(expected);
 });

@@ -411,7 +411,7 @@ export async function fetchFollowedRepositoryMetadataLookups(
     octokit,
     follows,
     FOLLOWED_REPOSITORY_METADATA_QUERY,
-    (node) => mapRepositoryMetadataLookup(node as GraphQLRepositoryMetadataNode | null),
+    (node) => mapRepositoryMetadataLookup(node),
     options.chunkSize ?? FOLLOWED_REPOSITORY_IDENTITY_CHUNK_SIZE
   );
 }

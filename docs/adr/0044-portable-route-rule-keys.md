@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Route-rule keys are portable across both matchers
 
 One `routeRules` object is read by two different matchers, and they agreed on nothing that mattered:
