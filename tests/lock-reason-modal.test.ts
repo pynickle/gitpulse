@@ -10,8 +10,8 @@ import { createVueDom } from './helpers/vue-dom';
 
 const icon = defineComponent({ setup: () => () => h('svg') });
 const modalStubs = { useModalLifecycle };
-const IssueOptionModal = await compileVue(
-  'app/components/dashboard/issue/IssueOptionModal.vue',
+const ConfirmModal = await compileVue(
+  'app/components/dashboard/ConfirmModal.vue',
   {
     '@lucide/vue': {
       CheckIcon: icon,
@@ -26,7 +26,7 @@ const IssueOptionModal = await compileVue(
 );
 const LockReasonModal = await compileVue('app/components/dashboard/issue/LockReasonModal.vue', {
   'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
-  './IssueOptionModal.vue': { default: IssueOptionModal },
+  '~/components/dashboard/ConfirmModal.vue': { default: ConfirmModal },
   '~/utils/issueTypeColor': { resolveIssueTypeColor },
 });
 
@@ -67,7 +67,7 @@ test('chooses a lock reason in a named dialog and submits it once while saving',
   ]);
   expect(confirm.disabled).toBe(true);
 
-  reasons[1]!.click();
+  reasons[1].click();
   await nextTick();
   expect(confirm.disabled).toBe(false);
   confirm.click();

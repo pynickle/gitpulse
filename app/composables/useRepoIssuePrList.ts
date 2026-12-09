@@ -1,11 +1,14 @@
-import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
 import { getFetchErrorMessage } from '~/utils/getFetchErrorMessage';
 import {
   buildRepoIssuePrSearchQuery,
+  DEFAULT_REPO_ISSUE_PR_SORT,
+  normalizeRepoIssuePrSort,
   normalizeRepoIssuePrState,
   type RepoIssuePrKind,
+  type RepoIssuePrSort,
   type RepoIssuePrState,
 } from '~/utils/repoIssuePrSearchQuery';
 import { createSessionLruCache } from '~/utils/sessionLruCache';
@@ -48,33 +51,43 @@ const buildListQueryKey = (
   owner: string,
   repo: string,
   kind: RepoIssuePrKind,
-  state: RepoIssuePrState
-) => `${owner}/${repo}:${kind}:${state}`;
+  state: RepoIssuePrState,
+  sort: RepoIssuePrSort,
+  query: string,
+  repoArchived: boolean
+) => `${owner}/${repo}:${kind}:${state}:${sort}:${repoArchived ? '1' : '0'}:${query}`;
 
 const buildPageCacheKey = (queryKey: string, page: number) => `${queryKey}:p${page}`;
 
 export interface UseRepoIssuePrListOptions {
   /**
    * Page to load when the list becomes active (owner/repo go from empty to
-   * set). Kind/state switches still start at page 1. Used to restore Back
-   * navigation into a paginated Issues/PRs panel.
+   * set). Kind/state/sort/query switches still start at page 1. Used to restore
+   * Back navigation into a paginated Issues/PRs panel.
    */
   getResumePage?: () => number;
+  sort?: MaybeRefOrGetter<RepoIssuePrSort>;
+  query?: MaybeRefOrGetter<string>;
+  repoArchived?: MaybeRefOrGetter<boolean>;
 }
 
 export function useRepoIssuePrList(
-  owner: Ref<string> | (() => string),
-  repo: Ref<string> | (() => string),
-  kind: Ref<RepoIssuePrKind> | (() => RepoIssuePrKind),
-  state: Ref<RepoIssuePrState> | (() => RepoIssuePrState) = () => 'open',
+  owner: MaybeRefOrGetter<string>,
+  repo: MaybeRefOrGetter<string>,
+  kind: MaybeRefOrGetter<RepoIssuePrKind>,
+  state: MaybeRefOrGetter<RepoIssuePrState> = () => 'open',
   options: UseRepoIssuePrListOptions = {}
 ) {
   const apiFetch = useGitPulseApiFetch();
 
-  const resolveOwner = () => (typeof owner === 'function' ? owner() : owner.value);
-  const resolveRepo = () => (typeof repo === 'function' ? repo() : repo.value);
-  const resolveKind = () => (typeof kind === 'function' ? kind() : kind.value);
-  const resolveState = () => (typeof state === 'function' ? state() : state.value);
+  const resolveOwner = () => toValue(owner);
+  const resolveRepo = () => toValue(repo);
+  const resolveKind = () => toValue(kind);
+  const resolveState = () => toValue(state);
+  const resolveSort = () =>
+    normalizeRepoIssuePrSort(toValue(options.sort) ?? DEFAULT_REPO_ISSUE_PR_SORT);
+  const resolveQuery = () => (toValue(options.query) ?? '').trim();
+  const resolveRepoArchived = () => Boolean(toValue(options.repoArchived));
   const resolveResumePage = () => {
     const page = options.getResumePage?.() ?? 1;
     return Number.isSafeInteger(page) && page >= 1 ? page : 1;
@@ -112,6 +125,9 @@ export function useRepoIssuePrList(
     const currentRepo = resolveRepo().trim();
     const currentKind = resolveKind();
     const currentState = normalizeRepoIssuePrState(currentKind, resolveState());
+    const currentSort = resolveSort();
+    const currentQuery = resolveQuery();
+    const currentArchived = resolveRepoArchived();
 
     if (!currentOwner || !currentRepo) {
       items.value = [];
@@ -121,7 +137,15 @@ export function useRepoIssuePrList(
       return;
     }
 
-    const queryKey = buildListQueryKey(currentOwner, currentRepo, currentKind, currentState);
+    const queryKey = buildListQueryKey(
+      currentOwner,
+      currentRepo,
+      currentKind,
+      currentState,
+      currentSort,
+      currentQuery,
+      currentArchived
+    );
     const cacheKey = buildPageCacheKey(queryKey, page);
 
     if (!options.force) {
@@ -141,7 +165,11 @@ export function useRepoIssuePrList(
     pagination.value = withPendingPaginationPage(pagination.value, page);
 
     const searchParams = new URLSearchParams({
-      q: buildRepoIssuePrSearchQuery(currentOwner, currentRepo, currentKind, currentState),
+      q: buildRepoIssuePrSearchQuery(currentOwner, currentRepo, currentKind, currentState, {
+        query: currentQuery,
+        sort: currentSort,
+        repoArchived: currentArchived,
+      }),
       page: String(page),
       per_page: String(DEFAULT_PER_PAGE),
     });
@@ -200,6 +228,9 @@ export function useRepoIssuePrList(
         resolveRepo(),
         resolveKind(),
         normalizeRepoIssuePrState(resolveKind(), resolveState()),
+        resolveSort(),
+        resolveQuery(),
+        resolveRepoArchived(),
       ] as const,
     ([nextOwner, nextRepo], previous) => {
       if (!nextOwner || !nextRepo) {

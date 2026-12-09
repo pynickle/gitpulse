@@ -3,19 +3,22 @@ import { LoaderCircleIcon } from '@lucide/vue';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import type { DiscussionDetailPayload } from '#shared/types/discussions';
 import type { IssueDetailPayload } from '#shared/types/issues';
-import type { DashboardNotification } from '#shared/types/notifications';
 import type { PullRequestDetailViewModel } from '#shared/types/pulls';
-import type { ReleaseDetailPayload } from '#shared/types/releases';
-import type { RepositoryDetailPayload } from '#shared/types/repos';
+import DetailBottomBar from '~/components/dashboard/detail/DetailBottomBar.vue';
 import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverlayFrame.vue';
+import PageErrorState from '~/components/ui/PageErrorState.vue';
 import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useCommentModeration } from '~/composables/useCommentModeration';
 import { COMPOSER_BLEED_LAYER_ID } from '~/composables/useComposerBleedPosition';
-import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
+import type { DetailOverlayHostModel } from '~/composables/useDashboardDetails';
+import {
+  DETAIL_SHEET_LAYER_ID,
+  provideDetailOverlayChrome,
+  type DetailOverlayPaneType,
+} from '~/composables/useDetailOverlayChrome';
 
-type DetailPaneType = 'issue' | 'pull-request' | 'discussion' | 'release' | 'repository';
+type DetailPaneType = DetailOverlayPaneType;
 type DetailSummaryTone = 'open' | 'closed' | 'merged' | 'draft' | 'answered' | 'unanswered';
 type DetailSubjectType = 'issue' | 'pull-request' | 'discussion';
 
@@ -35,6 +38,7 @@ interface ActiveDetailPane {
   hasData: boolean;
   error: string;
   loadingTitle: string;
+  errorTitle: string;
 }
 
 interface DetailSummary {
@@ -49,84 +53,21 @@ interface DetailSummary {
 
 type DetailSummaryContent = Omit<DetailSummary, 'visible'>;
 
-const {
-  issue,
-  pullRequest,
-  discussion,
-  release,
-  repository,
-  issueError,
-  pullRequestError,
-  discussionError,
-  releaseError,
-  repoError,
-  isIssueVisible,
-  isPullRequestVisible,
-  isDiscussionVisible,
-  isReleaseVisible,
-  isRepositoryVisible,
-  issueDetailKey,
-  pullRequestDetailKey,
-  discussionDetailKey,
-  releaseDetailKey,
-  repositoryDetailKey,
-  loadingIssue,
-  loadingPullRequest,
-  loadingDiscussion,
-  loadingRelease,
-  loadingRepository,
-} = defineProps<{
-  issue: IssueDetailPayload | null;
-  pullRequest: PullRequestDetailViewModel | null;
-  discussion: DiscussionDetailPayload | null;
-  release: ReleaseDetailPayload | null;
-  repository: RepositoryDetailPayload | null;
-  issueError: string;
-  pullRequestError: string;
-  discussionError: string;
-  releaseError: string;
-  repoError: string;
-  isIssueVisible: boolean;
-  isPullRequestVisible: boolean;
-  isDiscussionVisible: boolean;
-  isReleaseVisible: boolean;
-  isRepositoryVisible: boolean;
-  isPullRequestReviewRoute: boolean;
-  issueDetailKey: string;
-  pullRequestDetailKey: string;
-  discussionDetailKey: string;
-  releaseDetailKey: string;
-  repositoryDetailKey: string;
-  loadingIssue: boolean;
-  loadingPullRequest: boolean;
-  loadingDiscussion: boolean;
-  loadingRelease: boolean;
-  loadingRepository: boolean;
-  sourceNotification: DashboardNotification | null;
+const { model } = defineProps<{
+  model: DetailOverlayHostModel;
 }>();
 
-const emit = defineEmits<{
-  (e: 'back'): void;
-  (e: 'home'): void;
-  (
-    e: 'switch-issue',
-    owner: string,
-    repo: string,
-    issueNumber: number,
-    openInOverlay?: boolean
-  ): void;
-  (e: 'switch-pull-request', owner: string, repo: string, pullNumber: number): void;
-  (e: 'switch-discussion', owner: string, repo: string, discussionNumber: number): void;
-  (e: 'open-issue', item: DashboardIssuePrEntity): void;
-  (e: 'open-pull-request', item: DashboardIssuePrEntity): void;
-  (e: 'open-pull-request-review'): void;
-  (e: 'close-pull-request-review'): void;
-  (e: 'retry'): void;
-}>();
+const issue = computed(() => model.panes.issue.data.value);
+const pullRequest = computed(() => model.panes.pullRequest.data.value);
+const discussion = computed(() => model.panes.discussion.data.value);
+const release = computed(() => model.panes.release.data.value);
+const repository = computed(() => model.panes.repository.data.value);
+const isPullRequestReviewRoute = computed(() => model.isPullRequestReviewRoute.value);
+const sourceNotification = computed(() => model.sourceNotification.value);
 
 const { t } = useI18n();
 const { shouldShowHomeButton } = useNavigationHistory();
-const { isDetailSidebarHidden, syncDetailSidebarPane, toggleDetailSidebar } =
+const { isDetailSidebarHidden, syncDetailSidebarPane, toggleDetailSidebar, closeDetailSidebar } =
   useDetailSidebarState();
 const { isDetailSidebarSheetViewport } = useDetailSidebarViewport();
 const { loadDiscussionDetail, loadIssueDetail, loadPrDetail, loadReleaseDetail, loadRepoDetail } =
@@ -144,58 +85,65 @@ const ReleaseDetail = defineAsyncComponent(loadReleaseDetail);
 const RepoDetail = defineAsyncComponent(loadRepoDetail);
 
 const activeDetailPane = computed<ActiveDetailPane | null>(() => {
-  if (isIssueVisible) {
+  const { panes } = model;
+
+  if (panes.issue.visible.value) {
     return {
       type: 'issue',
-      key: issueDetailKey,
-      loading: loadingIssue,
-      hasData: Boolean(issue),
-      error: issueError,
+      key: panes.issue.key.value,
+      loading: panes.issue.loading.value,
+      hasData: Boolean(panes.issue.data.value),
+      error: panes.issue.error.value,
       loadingTitle: t('detailOverlay.loading.issue'),
+      errorTitle: t('detailOverlay.loadError.issue'),
     };
   }
 
-  if (isPullRequestVisible) {
+  if (panes.pullRequest.visible.value) {
     return {
       type: 'pull-request',
-      key: pullRequestDetailKey,
-      loading: loadingPullRequest,
-      hasData: Boolean(pullRequest),
-      error: pullRequestError,
+      key: panes.pullRequest.key.value,
+      loading: panes.pullRequest.loading.value,
+      hasData: Boolean(panes.pullRequest.data.value),
+      error: panes.pullRequest.error.value,
       loadingTitle: t('detailOverlay.loading.pullRequest'),
+      errorTitle: t('detailOverlay.loadError.pullRequest'),
     };
   }
 
-  if (isDiscussionVisible) {
+  if (panes.discussion.visible.value) {
     return {
       type: 'discussion',
-      key: discussionDetailKey,
-      loading: loadingDiscussion,
-      hasData: Boolean(discussion),
-      error: discussionError,
+      key: panes.discussion.key.value,
+      loading: panes.discussion.loading.value,
+      hasData: Boolean(panes.discussion.data.value),
+      error: panes.discussion.error.value,
       loadingTitle: t('discussionDetail.loading'),
+      errorTitle: t('detailOverlay.loadError.discussion'),
     };
   }
 
-  if (isReleaseVisible) {
+  if (panes.release.visible.value) {
     return {
       type: 'release',
-      key: releaseDetailKey,
-      loading: loadingRelease,
-      hasData: Boolean(release),
-      error: releaseError,
+      key: panes.release.key.value,
+      loading: panes.release.loading.value,
+      hasData: Boolean(panes.release.data.value),
+      error: panes.release.error.value,
       loadingTitle: t('releaseDetail.loading'),
+      errorTitle: t('detailOverlay.loadError.release'),
     };
   }
 
-  if (isRepositoryVisible) {
+  if (panes.repository.visible.value) {
     return {
       type: 'repository',
-      key: repositoryDetailKey,
-      loading: loadingRepository,
-      hasData: Boolean(repository),
-      error: repoError,
+      key: panes.repository.key.value,
+      loading: panes.repository.loading.value,
+      hasData: Boolean(panes.repository.data.value),
+      error: panes.repository.error.value,
       loadingTitle: t('detailOverlay.loading.repository'),
+      errorTitle: t('detailOverlay.loadError.repository'),
     };
   }
 
@@ -203,6 +151,7 @@ const activeDetailPane = computed<ActiveDetailPane | null>(() => {
 });
 
 const activeDetailKey = computed(() => activeDetailPane.value?.key ?? 'empty');
+const activeDetailType = computed(() => activeDetailPane.value?.type ?? null);
 const { reset: resetCommentModeration } = useCommentModeration();
 watch(activeDetailKey, resetCommentModeration, { immediate: true });
 const isPanePending = shallowRef(false);
@@ -238,8 +187,7 @@ const isDetailSidebarToggleVisible = computed(() => {
  * The mobile bottom sheet mirrors the shared hidden flag: a hidden sidebar is
  * a closed sheet, the expanded default an open one. Only panes that actually
  * have a Detail Sidebar can open it, so a subject without a toggle never
- * reports an open sheet. The sheet is a non-modal panel, so this state drives
- * focus handoff only.
+ * reports an open sheet.
  */
 const isDetailSidebarSheetOpen = computed(() => {
   return resolveDetailSidebarSheetOpen(
@@ -265,12 +213,12 @@ const detailSidebarPaneIdentity = computed(() => {
 });
 
 const repositoryOwner = computed(() => {
-  const owner = repository?.owner;
+  const owner = repository.value?.owner;
   return owner && typeof owner === 'object' && 'login' in owner ? String(owner.login || '') : '';
 });
 
 const repositoryName = computed(() => {
-  return typeof repository?.name === 'string' ? repository.name : '';
+  return typeof repository.value?.name === 'string' ? repository.value.name : '';
 });
 
 const isContentLoading = computed(() => {
@@ -284,6 +232,25 @@ const isFeedbackVisible = computed(
 const isRepositoryContentVisible = computed(
   () => activeDetailPane.value?.type === 'repository' && !isFeedbackVisible.value
 );
+
+const overlayChrome = provideDetailOverlayChrome({
+  activePaneType: activeDetailType,
+  activeDetailKey,
+  isFeedbackVisible,
+  isPullRequestReviewActive,
+  isNarrowViewport: isDetailSidebarSheetViewport,
+  isSidebarHidden: isDetailSidebarHidden,
+  onToggleSidebar: toggleDetailSidebar,
+  onCloseSidebar: closeDetailSidebar,
+});
+
+const keyboardInsetStyle = computed(() => ({
+  '--detail-keyboard-inset': `${overlayChrome.keyboardInsetPx.value}px`,
+  '--detail-keyboard-visible-height':
+    overlayChrome.keyboardVisibleHeightPx.value == null
+      ? '100%'
+      : `${overlayChrome.keyboardVisibleHeightPx.value}px`,
+}));
 
 const getPullRequestState = (pullRequest: PullRequestDetailViewModel | null) => {
   if (pullRequest?.merged || pullRequest?.merged_at) return 'merged';
@@ -301,12 +268,12 @@ const detailSummary = computed<DetailSummary | null>(() => {
   const pane = activeDetailPane.value;
   if (!pane) return null;
 
-  if (pane.type === 'issue' && issue) {
-    const issueState = issueCompactState.value ?? issue;
+  if (pane.type === 'issue' && issue.value) {
+    const issueState = issueCompactState.value ?? issue.value;
     const state = issueState.state || 'closed';
     return {
-      title: issue.title,
-      number: issue.number,
+      title: issue.value.title,
+      number: issue.value.number,
       state,
       stateReason: issueState.state_reason,
       stateTone: getStateTone(state),
@@ -315,11 +282,11 @@ const detailSummary = computed<DetailSummary | null>(() => {
     };
   }
 
-  if (pane.type === 'pull-request' && pullRequest) {
-    const fallbackState = getPullRequestState(pullRequest);
+  if (pane.type === 'pull-request' && pullRequest.value) {
+    const fallbackState = getPullRequestState(pullRequest.value);
     const summary = pullRequestCompactSummary.value ?? {
-      title: pullRequest.title,
-      number: pullRequest.number,
+      title: pullRequest.value.title,
+      number: pullRequest.value.number,
       state: fallbackState,
       stateTone: getStateTone(fallbackState),
     };
@@ -331,11 +298,11 @@ const detailSummary = computed<DetailSummary | null>(() => {
     };
   }
 
-  if (pane.type === 'discussion' && discussion) {
-    const isAnswered = discussion.isAnswered;
+  if (pane.type === 'discussion' && discussion.value) {
+    const isAnswered = discussion.value.isAnswered;
     return {
-      title: discussion.title || t('discussionDetail.titleFallback'),
-      number: discussion.number,
+      title: discussion.value.title || t('discussionDetail.titleFallback'),
+      number: discussion.value.number,
       state: isAnswered ? 'answered' : 'unanswered',
       stateTone: isAnswered ? 'answered' : 'unanswered',
       subjectType: 'discussion',
@@ -352,16 +319,18 @@ const handleSwitchIssue = (
   issueNumber: number,
   openInOverlay?: boolean
 ) => {
-  if (openInOverlay) emit('switch-issue', owner, repo, issueNumber, true);
-  else emit('switch-issue', owner, repo, issueNumber);
+  if (openInOverlay) model.actions.switchIssue(owner, repo, issueNumber, true);
+  else model.actions.switchIssue(owner, repo, issueNumber);
 };
 
-const handleSwitchPullRequest = (owner: string, repo: string, pullNumber: number) => {
-  emit('switch-pull-request', owner, repo, pullNumber);
-};
-
-const handleSwitchDiscussion = (owner: string, repo: string, discussionNumber: number) => {
-  emit('switch-discussion', owner, repo, discussionNumber);
+const handleSwitchPullRequest = (
+  owner: string,
+  repo: string,
+  pullNumber: number,
+  openReview?: boolean
+) => {
+  if (openReview) model.actions.switchPullRequest(owner, repo, pullNumber, true);
+  else model.actions.switchPullRequest(owner, repo, pullNumber);
 };
 
 watch(activeDetailKey, () => {
@@ -371,22 +340,19 @@ watch(activeDetailKey, () => {
   pullRequestCompactSummary.value = null;
 });
 
-watch(
-  () => issue,
-  () => {
-    issueCompactState.value = null;
-  }
-);
+watch(issue, () => {
+  issueCompactState.value = null;
+});
 
 watch(detailSidebarPaneIdentity, (paneIdentity) => syncDetailSidebarPane(paneIdentity), {
   immediate: true,
 });
 
 /*
- * Closing the sheet restores focus to the header toggle that owns it, but only
- * when focus was inside the sheet: a click on the pane behind it must keep the
- * focus the user just gave that element. The sheet also closes when the pane
- * identity changes, so the toggle takes focus back on that path too.
+ * Closing the sheet restores focus to the bottom bar toggle that owns it
+ * (falling back to the desktop header toggle), but only when focus was inside
+ * the sheet: a click elsewhere must keep the focus the user just gave that
+ * element.
  */
 watch(isDetailSidebarSheetOpen, (isOpen, wasOpen) => {
   if (isOpen || !wasOpen) return;
@@ -396,34 +362,38 @@ watch(isDetailSidebarSheetOpen, (isOpen, wasOpen) => {
     const active = document.activeElement;
     if (!sheet || !active || !sheet.contains(active)) return;
 
-    document
-      .querySelector<HTMLElement>('.dashboard-top-header__detail-sidebar-toggle')
-      ?.focus({ preventScroll: true });
+    (
+      document.querySelector<HTMLElement>('.detail-bottom-bar__sidebar-toggle') ??
+      document.querySelector<HTMLElement>('.dashboard-top-header__detail-sidebar-toggle')
+    )?.focus({ preventScroll: true });
   });
 });
 
-/*
- * Light dismiss for the non-modal sheet: a click on the pane outside it closes
- * it. The listener sits on the pane stage rather than the document, so a dialog
- * opened from the sheet (teleported out of the stage) never dismisses the sheet
- * behind it, and the header toggle keeps its own toggle instead of closing and
- * reopening in one click.
- *
- * A sheet that is not on screen is skipped: the PR review workspace and the
- * loading/error panes keep the open flag but render no sheet column, so their
- * clicks must not flip the shared state the user cannot see.
- */
-const handlePaneStageClick = (event: MouseEvent) => {
-  if (!isDetailSidebarSheetOpen.value) return;
+let restoreComposerFocus = false;
 
-  const sheet = document.querySelector<HTMLElement>('.detail-sidebar-column');
-  if (!sheet) return;
+watch(
+  () => overlayChrome.openSheet.value === 'composer',
+  (isOpen, wasOpen) => {
+    if (isOpen || !wasOpen) {
+      restoreComposerFocus = false;
+      return;
+    }
 
-  const target = event.target;
-  if (target instanceof Element && sheet.contains(target)) return;
+    const sheet = document.querySelector<HTMLElement>('.detail-composer-sheet');
+    const active = document.activeElement;
+    restoreComposerFocus = Boolean(sheet && active && sheet.contains(active));
 
-  toggleDetailSidebar();
-};
+    nextTick(() => {
+      if (!restoreComposerFocus) return;
+      restoreComposerFocus = false;
+
+      document
+        .querySelector<HTMLElement>('.detail-bottom-bar__composer-toggle')
+        ?.focus({ preventScroll: true });
+    });
+  },
+  { flush: 'sync' }
+);
 
 /*
  * The volatile Detail Sidebar state outlives this host (app-scoped), so an
@@ -448,156 +418,160 @@ onUnmounted(() => syncDetailSidebarPane(null));
       :show-detail-sidebar-toggle="isDetailSidebarToggleVisible"
       :detail-sidebar-hidden="isDetailSidebarHidden"
       @toggle-detail-sidebar="toggleDetailSidebar"
-      content-class="detail-host-content p-0 is-clipped"
-      @back="emit('back')"
-      @home="emit('home')"
+      content-class="detail-host-content"
+      content-unpadded
+      content-clipped
+      @back="model.actions.back()"
+      @home="model.actions.home()"
     >
-      <div
-        class="detail-pane-stage is-clipped"
-        @click="handlePaneStageClick"
-        :class="{
-          'detail-pane-stage--page-scroll': activeDetailPane?.type === 'repository',
-          'detail-pane-stage--sidebar-sheet':
-            isDetailSidebarSheetViewport && isDetailSidebarToggleVisible,
-        }"
-      >
-        <Transition name="detail-pane-slide">
-          <ScrollArea
-            :key="activeDetailKey"
-            class="detail-pane"
-            :class="{
-              'detail-pane--page-scroll': isRepositoryContentVisible,
-              'detail-pane--feedback': isFeedbackVisible,
-            }"
-            :disabled="!isRepositoryContentVisible"
-          >
-            <div
-              v-if="isContentLoading"
-              class="detail-loading-pane is-flex is-flex-direction-column is-justify-content-center is-align-items-center"
+      <div class="detail-host-body" :style="keyboardInsetStyle">
+        <div
+          class="detail-pane-stage"
+          :class="{
+            'detail-pane-stage--page-scroll': activeDetailPane?.type === 'repository',
+          }"
+        >
+          <Transition name="detail-pane-slide">
+            <ScrollArea
+              :key="activeDetailKey"
+              class="detail-pane"
+              :class="{
+                'detail-pane--page-scroll': isRepositoryContentVisible,
+                'detail-pane--feedback': isFeedbackVisible,
+              }"
+              :disabled="!isRepositoryContentVisible"
             >
-              <div class="box has-text-centered py-5 px-6 shadow-md detail-loading-box">
-                <LoaderCircleIcon
-                  class="spin-animation has-text-link mb-3"
-                  :size="40"
-                  :stroke-width="2.5"
+              <div v-if="isContentLoading" class="detail-loading-pane">
+                <div class="detail-loading-box shadow-md">
+                  <LoaderCircleIcon
+                    class="spin-animation detail-loading-box__spinner"
+                    :size="40"
+                    :stroke-width="2.5"
+                  />
+
+                  <p class="detail-loading-box__title">
+                    {{ activeDetailPane?.loadingTitle || t('detailOverlay.loading.issue') }}
+                  </p>
+                  <p class="detail-loading-box__subtitle">{{ t('detailOverlay.syncing') }}</p>
+                </div>
+              </div>
+
+              <div v-else-if="activeDetailPane?.error" class="detail-feedback-pane">
+                <PageErrorState
+                  :title="activeDetailPane.errorTitle"
+                  :description="activeDetailPane.error"
+                  @retry="model.actions.retry()"
+                />
+              </div>
+
+              <Suspense v-else @pending="isPanePending = true" @resolve="isPanePending = false">
+                <IssueDetail
+                  v-if="activeDetailPane?.type === 'issue' && issue"
+                  :issue="issue"
+                  :detail-sidebar-hidden="isDetailSidebarHidden"
+                  :source-notification="sourceNotification"
+                  @update:compact-header-visible="isCompactHeaderVisible = $event"
+                  @update:compact-header-state="issueCompactState = $event"
+                  @switch-issue="handleSwitchIssue"
+                  @switch-pull-request="handleSwitchPullRequest"
                 />
 
-                <p class="is-size-6 has-text-weight-semibold has-text-grey-dark">
-                  {{ activeDetailPane?.loadingTitle || t('detailOverlay.loading.issue') }}
-                </p>
-                <p class="is-size-7 has-text-grey-light mt-1">{{ t('detailOverlay.syncing') }}</p>
-              </div>
-            </div>
+                <PrDetail
+                  v-else-if="activeDetailPane?.type === 'pull-request' && pullRequest"
+                  :pull-request="pullRequest"
+                  :review-active="isPullRequestReviewRoute"
+                  :detail-sidebar-hidden="isDetailSidebarHidden"
+                  :source-notification="sourceNotification"
+                  @update:review-active="isPullRequestReviewActive = $event"
+                  @update:compact-header-visible="isCompactHeaderVisible = $event"
+                  @update:compact-header-summary="pullRequestCompactSummary = $event"
+                  @open-review="model.actions.openPullRequestReview()"
+                  @close-review="model.actions.closePullRequestReview()"
+                  @switch-issue="handleSwitchIssue"
+                  @switch-pull-request="handleSwitchPullRequest"
+                />
 
-            <div v-else-if="activeDetailPane?.error" class="detail-feedback-pane">
-              <div class="notification is-danger is-light mb-0 detail-feedback-box">
-                <p class="is-size-6 has-text-weight-semibold mb-2">
-                  {{ activeDetailPane.loadingTitle }}
-                </p>
-                <p class="is-size-7 mb-3">{{ activeDetailPane.error }}</p>
-                <button
-                  class="button is-small is-danger is-outlined"
-                  type="button"
-                  @click="emit('retry')"
-                >
-                  {{ t('detailOverlay.retry') }}
-                </button>
-              </div>
-            </div>
+                <DiscussionDetail
+                  v-else-if="activeDetailPane?.type === 'discussion' && discussion"
+                  :discussion="discussion"
+                  :detail-sidebar-hidden="isDetailSidebarHidden"
+                  :source-notification="sourceNotification"
+                  @update:compact-header-visible="isCompactHeaderVisible = $event"
+                  @switch-issue="handleSwitchIssue"
+                  @switch-pull-request="handleSwitchPullRequest"
+                  @switch-discussion="model.actions.switchDiscussion"
+                />
 
-            <Suspense v-else @pending="isPanePending = true" @resolve="isPanePending = false">
-              <IssueDetail
-                v-if="activeDetailPane?.type === 'issue' && issue"
-                :issue="issue"
-                :detail-sidebar-hidden="isDetailSidebarHidden"
-                :source-notification="sourceNotification"
-                @update:compact-header-visible="isCompactHeaderVisible = $event"
-                @update:compact-header-state="issueCompactState = $event"
-                @switch-issue="handleSwitchIssue"
-                @switch-pull-request="handleSwitchPullRequest"
-              />
+                <ReleaseDetail
+                  v-else-if="activeDetailPane?.type === 'release' && release"
+                  :release="release"
+                  :detail-sidebar-hidden="isDetailSidebarHidden"
+                />
 
-              <PrDetail
-                v-else-if="activeDetailPane?.type === 'pull-request' && pullRequest"
-                :pull-request="pullRequest"
-                :review-active="isPullRequestReviewRoute"
-                :detail-sidebar-hidden="isDetailSidebarHidden"
-                :source-notification="sourceNotification"
-                @update:review-active="isPullRequestReviewActive = $event"
-                @update:compact-header-visible="isCompactHeaderVisible = $event"
-                @update:compact-header-summary="pullRequestCompactSummary = $event"
-                @open-review="emit('open-pull-request-review')"
-                @close-review="emit('close-pull-request-review')"
-                @switch-issue="handleSwitchIssue"
-                @switch-pull-request="handleSwitchPullRequest"
-              />
+                <RepoDetail
+                  v-else-if="activeDetailPane?.type === 'repository' && repository"
+                  :repository="repository"
+                  :owner="repositoryOwner"
+                  :repo="repositoryName"
+                  :detail-sidebar-hidden="isDetailSidebarHidden"
+                  @open-issue="model.actions.openIssue($event)"
+                  @open-pull-request="model.actions.openPullRequest($event)"
+                  @switch-issue="handleSwitchIssue"
+                  @switch-pull-request="handleSwitchPullRequest"
+                />
+                <template #fallback>
+                  <div
+                    class="detail-loading-pane"
+                    role="status"
+                    :aria-label="activeDetailPane?.loadingTitle"
+                    aria-busy="true"
+                  >
+                    <LoaderCircleIcon class="spin-animation" :size="40" aria-hidden="true" />
+                  </div>
+                </template>
+              </Suspense>
+            </ScrollArea>
+          </Transition>
+          <div :id="COMPOSER_BLEED_LAYER_ID" class="composer-bleed-layer" />
+          <div :id="DETAIL_SHEET_LAYER_ID" class="detail-sheet-layer" />
+        </div>
 
-              <DiscussionDetail
-                v-else-if="activeDetailPane?.type === 'discussion' && discussion"
-                :discussion="discussion"
-                :detail-sidebar-hidden="isDetailSidebarHidden"
-                :source-notification="sourceNotification"
-                @update:compact-header-visible="isCompactHeaderVisible = $event"
-                @switch-issue="handleSwitchIssue"
-                @switch-pull-request="handleSwitchPullRequest"
-                @switch-discussion="handleSwitchDiscussion"
-              />
-
-              <ReleaseDetail
-                v-else-if="activeDetailPane?.type === 'release' && release"
-                :release="release"
-                :detail-sidebar-hidden="isDetailSidebarHidden"
-              />
-
-              <RepoDetail
-                v-else-if="activeDetailPane?.type === 'repository' && repository"
-                :repository="repository"
-                :owner="repositoryOwner"
-                :repo="repositoryName"
-                :detail-sidebar-hidden="isDetailSidebarHidden"
-                @open-issue="emit('open-issue', $event)"
-                @open-pull-request="emit('open-pull-request', $event)"
-                @switch-issue="handleSwitchIssue"
-                @switch-pull-request="handleSwitchPullRequest"
-              />
-              <template #fallback>
-                <div
-                  class="detail-loading-pane is-flex is-justify-content-center is-align-items-center"
-                  role="status"
-                  :aria-label="activeDetailPane?.loadingTitle"
-                  aria-busy="true"
-                >
-                  <LoaderCircleIcon class="spin-animation" :size="40" aria-hidden="true" />
-                </div>
-              </template>
-            </Suspense>
-          </ScrollArea>
-        </Transition>
-        <div :id="COMPOSER_BLEED_LAYER_ID" class="composer-bleed-layer" />
+        <DetailBottomBar />
       </div>
     </DashboardOverlayFrame>
   </Transition>
 </template>
 
 <style scoped lang="scss">
-@use '~/assets/scss/detail-sidebar-columns' as *;
+.detail-host-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
 
 .detail-pane-stage {
   position: relative;
-  height: 100%;
+  flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--gitpulse-surface);
 }
-
-/* Mobile Detail Sidebar bottom sheet: the host owns one ruleset covering every
-   detail component, so their templates stay untouched. */
-@include detail-sidebar-sheet('.detail-pane-stage');
 
 .composer-bleed-layer {
   position: absolute;
   inset: 0;
   z-index: 8;
   pointer-events: none;
+}
+
+.detail-sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .detail-pane {
@@ -609,10 +583,10 @@ onUnmounted(() => syncDetailSidebarPane(null));
   overflow: hidden;
   background: var(--gitpulse-surface);
 
-  /* Same breakpoint as the mobile filter modal; the fixed 4rem side padding
-     would otherwise eat ~128px of width on phones. */
-  @media (max-width: 860px) {
-    padding: 1.25rem 1.25rem 1.5rem;
+  /* Below 1024px, panes with their own ScrollArea own the symmetric Gutter so
+     the right scrollbar track sits flush on the viewport edge. */
+  @media (max-width: 1024px) {
+    padding: 0;
   }
 }
 
@@ -622,30 +596,56 @@ onUnmounted(() => syncDetailSidebarPane(null));
   padding-top: 0.75rem;
   overflow-x: hidden;
   scrollbar-gutter: stable;
+
+  @media (max-width: 1024px) {
+    padding: 0.75rem 1.25rem 1.5rem;
+  }
 }
 
 /* Feedback fills the pane directly, without a scrolling content box or
    negative margins tied to the loaded content's responsive padding. */
 .detail-pane--feedback {
   padding: 0;
+
+  @media (max-width: 1024px) {
+    padding: 0;
+  }
 }
 
 .detail-loading-pane,
 .detail-feedback-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   height: 100%;
   background: var(--gitpulse-surface-muted);
 }
 
-.detail-feedback-pane {
-  padding: 2rem;
-}
-
 .detail-loading-box {
   min-width: 200px;
+  padding: 1.5rem 3rem;
+  text-align: center;
+  border-radius: var(--gitpulse-radius-xl);
+  background-color: var(--gitpulse-surface);
+  color: var(--gitpulse-text);
 }
 
-.detail-feedback-box {
-  max-width: 420px;
+.detail-loading-box__spinner {
+  color: var(--gitpulse-link);
+  margin-bottom: 0.75rem;
+}
+
+.detail-loading-box__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gitpulse-text-strong);
+}
+
+.detail-loading-box__subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--gitpulse-text-muted);
 }
 
 .detail-overlay-fade-enter-active,

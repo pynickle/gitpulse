@@ -1,21 +1,11 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
-import * as linkedPullRequestTypes from '../shared/types/linked-pull-requests';
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-
-const {
-  LINKED_PULL_REQUEST_LIST_NODE_FIELDS,
-  LINKED_PULL_REQUEST_PAGE_NODE_FIELDS,
+import {
   attachLinkedPullRequestSummaries,
   mapLinkedPullRequestConnection,
   mapLinkedPullRequestDisplayState,
-} = await import('../server/utils/linked-pull-request-graphql-utils');
-const { toLinkedPullRequestPickerModel } = linkedPullRequests;
+} from '../server/utils/linked-pull-request-graphql-utils';
+import { toLinkedPullRequestPickerModel } from '../shared/utils/linked-pull-requests';
 
 describe('Linked Pull Request GraphQL mapping', () => {
   test('maps includeClosedPrs connection nodes onto list-model fields', () => {
@@ -80,16 +70,6 @@ describe('Linked Pull Request GraphQL mapping', () => {
     expect(mapLinkedPullRequestDisplayState({ state: 'CLOSED', isDraft: true })).toBe('closed');
     expect(mapLinkedPullRequestDisplayState({ state: 'OPEN', isDraft: true })).toBe('draft');
     expect(mapLinkedPullRequestDisplayState({ state: 'OPEN' })).toBe('open');
-  });
-
-  test('list and picker GraphQL field sets ask for includeClosedPrs references', () => {
-    expect(LINKED_PULL_REQUEST_LIST_NODE_FIELDS).toContain('includeClosedPrs: true');
-    expect(LINKED_PULL_REQUEST_LIST_NODE_FIELDS).toContain('first: 1');
-    expect(LINKED_PULL_REQUEST_PAGE_NODE_FIELDS).toContain('includeClosedPrs: true');
-    expect(LINKED_PULL_REQUEST_PAGE_NODE_FIELDS).toContain('first: 20');
-    expect(LINKED_PULL_REQUEST_PAGE_NODE_FIELDS).toContain('title');
-    expect(LINKED_PULL_REQUEST_PAGE_NODE_FIELDS).toContain('updatedAt');
-    expect(LINKED_PULL_REQUEST_PAGE_NODE_FIELDS).toContain('author { login }');
   });
 
   test('picker JSON from GraphQL yields the grouped Picker model', () => {

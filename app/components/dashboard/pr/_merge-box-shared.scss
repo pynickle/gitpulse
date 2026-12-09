@@ -1,0 +1,373 @@
+@use '~/assets/scss/pointer' as *;
+
+@mixin merge-box-note {
+  .merge-box__note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    font-size: 12px;
+    border-radius: 8px;
+
+    svg {
+      flex-shrink: 0;
+    }
+
+    span {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &--danger {
+      color: var(--gitpulse-danger-solid);
+      background: var(--gitpulse-danger-soft);
+    }
+  }
+}
+
+@mixin merge-box-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--gitpulse-text-strong);
+  background: var(--gitpulse-surface);
+  border: 1px solid var(--gitpulse-border);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  @include hover-only {
+    &:hover:not(:disabled) {
+      background: var(--gitpulse-surface-hover);
+      border-color: var(--gitpulse-border-strong);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+@mixin merge-box-row-base {
+  .merge-box__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--gitpulse-border);
+    background: transparent;
+    text-align: left;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  .merge-box__row-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    flex-shrink: 0;
+
+    .merge-box__row--success & {
+      background: var(--gitpulse-success-soft);
+      color: var(--gitpulse-success);
+    }
+
+    .merge-box__row--danger & {
+      background: var(--gitpulse-danger-soft);
+      color: var(--gitpulse-danger);
+    }
+
+    .merge-box__row--warning & {
+      background: var(--gitpulse-warning-soft);
+      color: var(--gitpulse-warning);
+    }
+
+    .merge-box__row--muted & {
+      background: var(--gitpulse-surface-hover);
+      color: var(--gitpulse-text-muted);
+    }
+  }
+
+  .merge-box__row-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--gitpulse-text-strong);
+  }
+}
+
+@mixin merge-box-split-controls {
+  .merge-box__merge-controls {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    flex-shrink: 0;
+  }
+
+  .merge-box__merge-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    color: #ffffff;
+    background: var(--gitpulse-success-solid);
+    border: 1px solid var(--gitpulse-success-solid);
+    border-radius: 6px 0 0 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+
+    @include hover-only {
+      &:hover:not(:disabled) {
+        background: var(--gitpulse-success-solid-hover);
+        border-color: var(--gitpulse-success-solid-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+      outline-offset: 2px;
+    }
+
+    &:active:not(:disabled) {
+      background: var(--gitpulse-success-solid-hover);
+      border-color: var(--gitpulse-success-solid-hover);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Secondary inline remediation style used by Branch Update on its owning row. */
+    &--secondary {
+      height: 28px;
+      color: var(--gitpulse-text-strong);
+      background: var(--gitpulse-surface);
+      border-color: var(--gitpulse-border);
+
+      @include hover-only {
+        &:hover:not(:disabled) {
+          background: var(--gitpulse-surface-hover);
+          border-color: var(--gitpulse-border-strong);
+        }
+      }
+
+      &:active:not(:disabled) {
+        background: var(--gitpulse-surface);
+        border-color: var(--gitpulse-border);
+      }
+    }
+  }
+
+  /* A busy control keeps its own fill: the spinner is the progress, not a refusal. */
+  .merge-box__merge-btn--busy:disabled {
+    opacity: 1;
+    cursor: progress;
+  }
+
+  .merge-box__merge-btn--confirm,
+  .merge-box__merge-btn--standalone {
+    border-radius: 6px;
+  }
+
+  .merge-box__method-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 7px;
+    color: #ffffff;
+    background: var(--gitpulse-success-solid);
+    border: 1px solid var(--gitpulse-success-solid);
+    border-left-color: color-mix(in srgb, #ffffff 28%, transparent);
+    border-radius: 0 6px 6px 0;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+
+    @include hover-only {
+      &:hover:not(:disabled) {
+        background: var(--gitpulse-success-solid-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+      outline-offset: 2px;
+    }
+
+    &:active:not(:disabled) {
+      background: var(--gitpulse-success-solid-hover);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    svg {
+      display: block;
+    }
+
+    &--secondary {
+      height: 28px;
+      color: var(--gitpulse-text-muted);
+      background: var(--gitpulse-surface);
+      border-color: var(--gitpulse-border);
+      border-left-width: 0;
+
+      @include hover-only {
+        &:hover:not(:disabled) {
+          color: var(--gitpulse-text-strong);
+          background: var(--gitpulse-surface-hover);
+          border-color: var(--gitpulse-border-strong);
+        }
+      }
+
+      &:active:not(:disabled) {
+        background: var(--gitpulse-surface);
+        border-color: var(--gitpulse-border);
+      }
+    }
+  }
+
+  .merge-box__cancel-btn {
+    margin-left: 8px;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gitpulse-text-muted);
+    background: var(--gitpulse-surface);
+    border: 1px solid var(--gitpulse-border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease;
+
+    @include hover-only {
+      &:hover:not(:disabled) {
+        color: var(--gitpulse-text-strong);
+        border-color: var(--gitpulse-border-strong);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  .merge-box__method-menu {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 4px;
+    background: var(--gitpulse-surface-raised);
+    border: 1px solid var(--gitpulse-border);
+    border-radius: 10px;
+    box-shadow: var(--gitpulse-shadow-card);
+  }
+
+  .merge-box__method-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gitpulse-text-strong);
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    @include hover-only {
+      &:hover {
+        background: var(--gitpulse-surface-hover);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+      outline-offset: -2px;
+    }
+  }
+
+  .merge-box__method-check {
+    flex-shrink: 0;
+    color: var(--gitpulse-success);
+
+    &--hidden {
+      visibility: hidden;
+    }
+  }
+}
+
+@mixin merge-box-spinner {
+  .merge-box__spinner {
+    width: 13px;
+    height: 13px;
+    border: 2px solid color-mix(in srgb, #ffffff 35%, transparent);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: merge-box-spin 0.7s linear infinite;
+
+    &--branch {
+      border-color: color-mix(in srgb, currentColor 25%, transparent);
+      border-top-color: currentColor;
+    }
+  }
+
+  @keyframes merge-box-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

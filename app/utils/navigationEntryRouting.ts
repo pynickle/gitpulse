@@ -6,14 +6,19 @@ import {
   clearDashboardDetailQuery,
   parseDashboardDetailTarget,
   parseDashboardReleaseQuery,
+  type DashboardNavigationEntry,
+} from './dashboardNavigationEntry';
+import { getQueryParamValue } from './getQueryParamValue';
+import { parseMilestoneRouteState, parsePositiveMilestoneNumber } from './milestoneRouteQuery';
+import { parseGitHubRepoPath } from './parseGitHubRepoPath';
+import { parsePackageType } from './parsePackageType';
+import {
+  parseRepoDetailListQuery,
+  parseRepoDetailListSort,
   parseRepoDetailListState,
   parseRepoDetailPage,
   parseRepoDetailSection,
-  type DashboardNavigationEntry,
-} from './dashboardUrlNavigationUtils';
-import { getQueryParamValue } from './getQueryParamValue';
-import { parseGitHubRepoPath } from './parseGitHubRepoPath';
-import { parsePackageType } from './parsePackageType';
+} from './repoDetailPanelQuery';
 
 /**
  * Logical Navigation: route <-> entry derivation plus the sequential event
@@ -113,6 +118,37 @@ function childRouteToNavigationEntry(
       };
     }
     return dashboardEntry();
+  }
+
+  if (segment === 'milestones') {
+    const repoPath = parseGitHubRepoPath(getQueryParamValue(query.repo));
+    if (!repoPath) return dashboardEntry();
+
+    const state = parseMilestoneRouteState(query.state);
+    if (Object.hasOwn(query, 'milestone') && query.milestone !== undefined) {
+      const number = parsePositiveMilestoneNumber(query.milestone);
+      if (number === null) {
+        return dashboardEntry();
+      }
+      return {
+        type: 'milestone-detail',
+        data: {
+          owner: repoPath.owner,
+          repo: repoPath.repo,
+          number,
+          ...(state ? { state } : {}),
+        },
+      };
+    }
+
+    return {
+      type: 'milestones-list',
+      data: {
+        owner: repoPath.owner,
+        repo: repoPath.repo,
+        ...(state ? { state } : {}),
+      },
+    };
   }
 
   if (segment === 'wiki') {
@@ -225,11 +261,11 @@ export function routeToNavigationEntry(
 
     const section = parseRepoDetailSection(query.section);
     const repoPage = parseRepoDetailPage(query.repoPage);
-    // State only applies to issue/PR lists; ignore for files/commits.
-    const repoState =
-      section === 'issues' || section === 'pulls'
-        ? parseRepoDetailListState(query.repoState)
-        : undefined;
+    const isListSection = section === 'issues' || section === 'pulls';
+    // List state/sort/query only apply to issue/PR lists; ignore for files/commits.
+    const repoState = isListSection ? parseRepoDetailListState(query.repoState) : undefined;
+    const repoSort = isListSection ? parseRepoDetailListSort(query.repoSort) : undefined;
+    const repoQuery = isListSection ? parseRepoDetailListQuery(query.repoQuery) : undefined;
 
     return {
       type: 'repository',
@@ -241,6 +277,8 @@ export function routeToNavigationEntry(
         section,
         repoPage,
         repoState,
+        repoSort,
+        repoQuery,
       },
     };
   }
@@ -290,6 +328,9 @@ export function isSameNavigationEntry(
     left.data?.section === right.data?.section &&
     left.data?.repoPage === right.data?.repoPage &&
     left.data?.repoState === right.data?.repoState &&
+    left.data?.repoSort === right.data?.repoSort &&
+    left.data?.repoQuery === right.data?.repoQuery &&
+    left.data?.state === right.data?.state &&
     left.data?.releaseRef?.kind === right.data?.releaseRef?.kind &&
     getReleaseRefValue(left) === getReleaseRefValue(right) &&
     left.data?.user === right.data?.user &&
@@ -339,6 +380,21 @@ function shouldReplaceNavigationEntry(
 
   if (next.type === 'wiki') {
     return previous.type === 'wiki' && isSameRepo(previous, next);
+  }
+
+  if (next.type === 'milestones-list') {
+    return (
+      (previous.type === 'milestones-list' || previous.type === 'milestone-detail') &&
+      isSameRepo(previous, next)
+    );
+  }
+
+  if (next.type === 'milestone-detail') {
+    return (
+      previous.type === 'milestone-detail' &&
+      isSameRepo(previous, next) &&
+      previous.data?.number === next.data?.number
+    );
   }
 
   if (next.type === 'file') {
@@ -403,6 +459,37 @@ export function resolveNavigationEntryRoute(
     path: '/dashboard',
     query: { ...options.dashboardQuery, ...(tab ? { tab } : {}) },
   };
+}
+
+/**
+ * Resolves an in-app Milestone Detail route when a timeline `milestoned` or
+ * `demilestoned` event matches the item's currently assigned milestone.
+ */
+export function resolveActiveMilestoneRoute(
+  repoOwner: string,
+  repoName: string,
+  milestoneTitle: string | undefined,
+  activeMilestone: { number: number; title: string } | null | undefined
+): ResolvedNavigationEntryRoute | null {
+  if (
+    !activeMilestone ||
+    !milestoneTitle ||
+    milestoneTitle !== activeMilestone.title ||
+    !repoOwner ||
+    !repoName ||
+    activeMilestone.number < 1
+  ) {
+    return null;
+  }
+
+  return resolveNavigationEntryRoute({
+    type: 'milestone-detail',
+    data: {
+      owner: repoOwner,
+      repo: repoName,
+      number: activeMilestone.number,
+    },
+  });
 }
 
 interface NavigationHistoryState {
@@ -530,7 +617,18 @@ function resolveEmptyStackBackEntry(
 
   const { owner, repo, branch, tab } = entry.data ?? {};
   if (!owner || !repo) return null;
-  if (entry.type !== 'file' && entry.type !== 'contributors-list') return null;
+
+  if (entry.type === 'milestone-detail') {
+    return { type: 'milestones-list', data: { owner, repo } };
+  }
+
+  if (
+    entry.type !== 'file' &&
+    entry.type !== 'contributors-list' &&
+    entry.type !== 'milestones-list'
+  ) {
+    return null;
+  }
 
   return { type: 'repository', data: { owner, repo, branch, tab } };
 }

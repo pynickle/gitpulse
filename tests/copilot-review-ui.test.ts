@@ -1,20 +1,14 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
+import * as timeline from '../app/composables/usePRTimelineEvents';
 import en from '../i18n/locales/en.json';
 import * as copilot from '../shared/utils/copilot-review';
 import type { CopilotReviewEffort } from '../shared/utils/copilot-review';
 import { compileVue } from './helpers/compile-vue';
 import { githubProfileLinkModules } from './helpers/github-profile-link';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module(
-  '~/utils/parseGitHubMarkdownTarget',
-  () => import('../app/utils/parseGitHubMarkdownTarget')
-);
-mock.module('~/utils/parseGitHubRepoPath', () => import('../app/utils/parseGitHubRepoPath'));
-const timeline = await import('../app/composables/usePRTimelineEvents');
 const messages: Record<string, string> = Object.fromEntries(
   Object.entries(en.prReview.copilot).map(([key, value]) => [`prReview.copilot.${key}`, value])
 );
@@ -137,12 +131,11 @@ test('the menu fits a clipped label and uses the trigger font across its portal'
   const trigger = root.querySelector<HTMLButtonElement>('[role="combobox"]')!;
   trigger.style.fontSize = '11px';
   root.querySelector<HTMLElement>('.filter-dropdown')!.getBoundingClientRect = () =>
-    new dom!.window.DOMRect(300, 100, 60, 20) as unknown as DOMRect;
+    new dom!.window.DOMRect(300, 100, 60, 20);
   trigger.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
   await nextTick();
   const panel = dom.document.querySelector<HTMLElement>('.filter-dropdown-panel')!;
-  panel.getBoundingClientRect = () =>
-    new dom!.window.DOMRect(300, 124, 80, 180) as unknown as DOMRect;
+  panel.getBoundingClientRect = () => new dom!.window.DOMRect(300, 124, 80, 180);
   const label = panel.querySelector<HTMLElement>('.filter-dropdown-option-label')!;
   Object.defineProperty(label, 'scrollWidth', { value: 140 });
   Object.defineProperty(label, 'clientWidth', { value: 24 });
@@ -180,6 +173,41 @@ test('the request modal displays the chosen effort without an editor', () => {
   ).root;
   expect(root.textContent).toContain('Copilot Max');
   expect(root.querySelector('select')).toBeNull();
+});
+
+test('the request list omits Copilot while the unrequested offer is hidden', () => {
+  dom = createVueDom();
+  const root = dom.mount(
+    defineComponent({
+      setup: () => () =>
+        h(RequestModal, {
+          isVisible: true,
+          hideCopilot: true,
+          candidates: [
+            {
+              key: 'user:copilot',
+              kind: 'user',
+              name: 'Copilot',
+              login: 'Copilot',
+              requested: false,
+            },
+            {
+              key: 'user:octocat',
+              kind: 'user',
+              name: 'octocat',
+              login: 'octocat',
+              requested: false,
+            },
+          ],
+          warnings: [],
+          loading: false,
+          submitting: false,
+          error: '',
+        }),
+    })
+  ).root;
+  expect(root.textContent).not.toContain('Copilot');
+  expect(root.textContent).toContain('octocat');
 });
 
 test('an ordinary timeline request includes from before the reviewer', () => {

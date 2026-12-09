@@ -11,7 +11,7 @@
             {{ reviewerItems.length }}
           </span>
           <button
-            v-if="canRequestReviewers || canRequestCopilot"
+            v-if="canRequestReviewers || (canRequestCopilot && !hidesCopilotOffer)"
             class="reviewers-action-btn"
             type="button"
             :aria-label="t('prReview.reviewerPicker.requestReviewers')"
@@ -106,7 +106,7 @@
         </div>
         <p v-else class="sidebar-section__empty">{{ t('prReview.noReviewers') }}</p>
         <div
-          v-if="canRequestCopilot && !reviewerItems.some(isCopilotReviewer)"
+          v-if="canRequestCopilot && !reviewerItems.some(isCopilotReviewer) && !hidesCopilotOffer"
           class="copilot-review-choice"
         >
           <span class="reviewer-item__name">Copilot</span>
@@ -188,7 +188,7 @@
         <h3 class="sidebar-section__title">{{ t('detailActions.manage') }}</h3>
       </header>
       <div class="sidebar-section__body">
-        <div v-if="stateError" class="sidebar-alert sidebar-alert--error">
+        <div v-if="stateError && !showCloseModal" class="sidebar-alert sidebar-alert--error">
           <CircleExclamationPointIcon :size="14" />
           <span>{{ stateError }}</span>
           <button type="button" class="sidebar-alert__dismiss" @click="clearStateError">
@@ -209,12 +209,30 @@
             <ChevronRightIcon :size="14" class="sidebar-action-btn__chevron" aria-hidden="true" />
           </button>
           <button
+            v-if="showQuickApprove"
+            type="button"
+            class="sidebar-action-btn sidebar-action-btn--approve"
+            :disabled="isQuickApproveDisabled"
+            :title="
+              draft && !isAlreadyApproved ? t('prReview.quickApproveDraftDisabled') : undefined
+            "
+            @click="openApproveModal"
+          >
+            <span class="sidebar-action-btn__icon" aria-hidden="true">
+              <LoaderCircleIcon v-if="approving" class="spin-animation" :size="14" />
+              <CheckIcon v-else :size="14" />
+            </span>
+            <span class="sidebar-action-btn__label">{{
+              isAlreadyApproved ? t('prReview.quickApproveApproved') : t('prReview.quickApprove')
+            }}</span>
+          </button>
+          <button
             v-if="showManageActions"
             type="button"
             class="sidebar-action-btn"
             :class="isClosed ? 'sidebar-action-btn--reopen' : 'sidebar-action-btn--close'"
-            :disabled="loadingState"
-            @click="isClosed ? updatePullRequestState('open') : updatePullRequestState('closed')"
+            :disabled="loadingState || archived"
+            @click="isClosed ? updatePullRequestState('open') : openCloseModal()"
           >
             <span class="sidebar-action-btn__icon" aria-hidden="true">
               <LoaderCircleIcon v-if="loadingState" class="spin-animation" :size="14" />
@@ -223,6 +241,23 @@
             </span>
             <span>{{
               isClosed ? t('prReview.reopenPullRequest') : t('prReview.closePullRequest')
+            }}</span>
+          </button>
+          <button
+            v-if="(showManageActions || archived) && canManageItemState"
+            type="button"
+            class="sidebar-action-btn"
+            :class="archived ? 'sidebar-action-btn--reopen' : 'sidebar-action-btn--archive'"
+            :disabled="archiving"
+            @click="openArchiveModal"
+          >
+            <span class="sidebar-action-btn__icon" aria-hidden="true">
+              <LoaderCircleIcon v-if="archiving" class="spin-animation" :size="14" />
+              <ArchiveRestoreIcon v-else-if="archived" :size="14" />
+              <ArchiveIcon v-else :size="14" />
+            </span>
+            <span>{{
+              archived ? t('prReview.unarchivePullRequest') : t('prReview.archivePullRequest')
             }}</span>
           </button>
         </div>
@@ -263,11 +298,63 @@
       <span>{{ t('detailActions.viewOnGithub') }}</span>
       <ExternalLinkIcon :size="12" aria-hidden="true" />
     </a>
+
+    <ConfirmModal
+      v-if="repoInfo && prNumber"
+      :is-visible="showApproveModal"
+      :title="t('prReview.quickApproveConfirm')"
+      :cancel-label="t('prReview.cancelQuickApprove')"
+      :confirm-label="approving ? t('prReview.quickApproving') : t('prReview.quickApprove')"
+      :saving="approving"
+      :error="approveError"
+      @close="closeApproveModal"
+      @confirm="confirmQuickApprove"
+      @dismiss-error="clearApproveError"
+    />
+
+    <ConfirmModal
+      v-if="repoInfo && prNumber"
+      :is-visible="showCloseModal"
+      :title="t('prReview.closePullRequestConfirm')"
+      :cancel-label="t('prReview.cancelClosePullRequest')"
+      :confirm-label="
+        loadingState ? t('prReview.closingPullRequest') : t('prReview.closePullRequest')
+      "
+      :saving="loadingState"
+      :error="stateError"
+      @close="closeCloseModal"
+      @confirm="confirmClosePullRequest"
+      @dismiss-error="clearStateError"
+    />
+    <ConfirmModal
+      v-if="repoInfo && prNumber"
+      :is-visible="showArchiveModal"
+      :title="
+        archived
+          ? t('prReview.unarchivePullRequestConfirm')
+          : t('prReview.archivePullRequestConfirm')
+      "
+      :cancel-label="t('prReview.cancelArchivePullRequest')"
+      :confirm-label="
+        archiving
+          ? t('prReview.archivingPullRequest')
+          : archived
+            ? t('prReview.unarchivePullRequest')
+            : t('prReview.archivePullRequest')
+      "
+      :saving="archiving"
+      :error="archiveError"
+      @close="closeArchiveModal"
+      @confirm="confirmArchiveChange"
+      @dismiss-error="clearArchiveError"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   CircleExclamationPointIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -289,11 +376,16 @@ import {
   UsersIcon,
   XIcon,
 } from '@lucide/vue';
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import type { DashboardNotification } from '#shared/types/notifications';
-import { isCopilotReviewer, type CopilotReviewEffort } from '#shared/utils/copilot-review';
+import {
+  hidesUnrequestedCopilot,
+  isCopilotReviewer,
+  type CopilotReviewEffort,
+} from '#shared/utils/copilot-review';
+import ConfirmModal from '~/components/dashboard/ConfirmModal.vue';
 import CopilotReviewEffortPicker from '~/components/dashboard/pr/CopilotReviewEffortPicker.vue';
 import GitHubAvatar from '~/components/ui/GitHubAvatar.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
@@ -331,8 +423,14 @@ const {
   prState,
   merged,
   canManageState,
+  canManageItemState,
   repoInfo,
   prNumber,
+  hideUnrequestedCopilot = true,
+  draft = false,
+  headSha = '',
+  authorLogin = '',
+  viewerLogin = '',
 } = defineProps<{
   requestedReviewers: PullRequestUserSummary[];
   requestedTeams: PullRequestTeamSummary[];
@@ -340,6 +438,7 @@ const {
   reviewerError?: string;
   canRequestReviewers: boolean;
   canRequestCopilot?: boolean;
+  hideUnrequestedCopilot?: boolean;
   copilotReviewEfforts?: CopilotReviewEffort[];
   requestingReviewers?: boolean;
   canOpenReview?: boolean;
@@ -355,8 +454,14 @@ const {
   prState: string | undefined;
   merged: boolean;
   canManageState: boolean;
+  /** Repository triage+ rights, which is what archiving requires. */
+  canManageItemState?: boolean;
   repoInfo: { owner: string; repo: string } | null;
   prNumber: number | undefined;
+  draft?: boolean;
+  headSha?: string;
+  authorLogin?: string;
+  viewerLogin?: string;
 }>();
 
 const copilotReviewEffort = defineModel<CopilotReviewEffort>('copilotReviewEffort');
@@ -368,17 +473,161 @@ const emit = defineEmits<{
   requestReviewer: [reviewer: PRReviewerSummaryItem];
   removeReviewer: [reviewer: PRReviewerSummaryItem];
   stateUpdated: [state: 'open' | 'closed'];
+  archiveUpdated: [];
+  reviewSubmitted: [];
 }>();
 
 const apiFetch = useGitPulseApiFetch();
+
+const archiveController = usePullRequestArchive({
+  owner: () => repoInfo?.owner ?? '',
+  repo: () => repoInfo?.repo ?? '',
+  pullNumber: () => prNumber ?? 0,
+});
 
 const isClosed = computed(() => prState === 'closed');
 
 // Merged pull requests can never be reopened or closed again.
 const showManageActions = computed(() => canManageState && !merged);
 
+const normalizedViewerLogin = computed(() => viewerLogin?.trim().toLowerCase() || '');
+const normalizedAuthorLogin = computed(() => authorLogin?.trim().toLowerCase() || '');
+const isSelfAuthored = computed(() =>
+  Boolean(
+    normalizedViewerLogin.value && normalizedViewerLogin.value === normalizedAuthorLogin.value
+  )
+);
+const showQuickApprove = computed(
+  () =>
+    Boolean(normalizedViewerLogin.value) && !isSelfAuthored.value && prState === 'open' && !merged
+);
+const isAlreadyApproved = computed(() => {
+  const login = normalizedViewerLogin.value;
+  if (!login) return false;
+  return Boolean(
+    reviewers?.items?.some(
+      (item) =>
+        item.kind === 'user' &&
+        item.login?.trim().toLowerCase() === login &&
+        item.status === 'approved'
+    )
+  );
+});
+const approving = shallowRef(false);
+const isQuickApproveDisabled = computed(
+  () =>
+    isAlreadyApproved.value ||
+    Boolean(draft) ||
+    !headSha?.trim() ||
+    !repoInfo ||
+    !prNumber ||
+    approving.value
+);
+
+const approveError = shallowRef('');
+let approveErrorTimer: ReturnType<typeof setTimeout> | null = null;
+const showApproveModal = shallowRef(false);
+const confirmedHeadSha = shallowRef('');
+
+const clearApproveError = () => {
+  if (approveErrorTimer) {
+    clearTimeout(approveErrorTimer);
+    approveErrorTimer = null;
+  }
+  approveError.value = '';
+};
+
+const scheduleApproveErrorClear = () => {
+  if (approveErrorTimer) {
+    clearTimeout(approveErrorTimer);
+  }
+  approveErrorTimer = setTimeout(() => {
+    approveError.value = '';
+    approveErrorTimer = null;
+  }, 5000);
+};
+
+const openApproveModal = () => {
+  if (!showQuickApprove.value || isQuickApproveDisabled.value) return;
+  clearApproveError();
+  confirmedHeadSha.value = headSha.trim();
+  showApproveModal.value = true;
+};
+
+const closeApproveModal = () => {
+  if (approving.value) return;
+  clearApproveError();
+  confirmedHeadSha.value = '';
+  showApproveModal.value = false;
+};
+
+watch(
+  () =>
+    [
+      repoInfo?.owner,
+      repoInfo?.repo,
+      prNumber,
+      headSha,
+      showQuickApprove.value,
+      isAlreadyApproved.value,
+      Boolean(draft),
+    ] as const,
+  () => {
+    if (!approving.value && showApproveModal.value) {
+      clearApproveError();
+      confirmedHeadSha.value = '';
+      showApproveModal.value = false;
+    }
+  }
+);
+
+const confirmQuickApprove = async () => {
+  const commitId = confirmedHeadSha.value || headSha?.trim();
+  if (
+    !showQuickApprove.value ||
+    isQuickApproveDisabled.value ||
+    !repoInfo ||
+    !prNumber ||
+    !commitId
+  ) {
+    return;
+  }
+
+  approving.value = true;
+  clearApproveError();
+
+  try {
+    const { owner, repo } = repoInfo;
+    await apiFetch(`/api/repos/${owner}/${repo}/pulls/${prNumber}/reviews`, {
+      method: 'POST',
+      body: {
+        commitId,
+        event: 'APPROVE',
+      },
+    });
+    confirmedHeadSha.value = '';
+    showApproveModal.value = false;
+    emit('reviewSubmitted');
+  } catch (err: unknown) {
+    console.error('Error quick-approving pull request:', err);
+    approveError.value = getFetchErrorMessage(err, t('prReview.submitFailed'));
+    scheduleApproveErrorClear();
+  } finally {
+    approving.value = false;
+    if (
+      showApproveModal.value &&
+      (!showQuickApprove.value || isQuickApproveDisabled.value || headSha?.trim() !== commitId)
+    ) {
+      clearApproveError();
+      confirmedHeadSha.value = '';
+      showApproveModal.value = false;
+    }
+  }
+};
+
 const loadingState = ref(false);
 const stateError = ref('');
+const showCloseModal = shallowRef(false);
 let stateErrorTimer: ReturnType<typeof setTimeout> | null = null;
 
 const clearStateError = () => {
@@ -389,10 +638,26 @@ const clearStateError = () => {
   stateError.value = '';
 };
 
+const openCloseModal = () => {
+  if (!showManageActions.value || isClosed.value) return;
+  clearStateError();
+  showCloseModal.value = true;
+};
+
+const closeCloseModal = () => {
+  if (loadingState.value) return;
+  clearStateError();
+  showCloseModal.value = false;
+};
+
 onUnmounted(() => {
   if (stateErrorTimer) {
     clearTimeout(stateErrorTimer);
     stateErrorTimer = null;
+  }
+  if (approveErrorTimer) {
+    clearTimeout(approveErrorTimer);
+    approveErrorTimer = null;
   }
 });
 
@@ -410,6 +675,7 @@ const updatePullRequestState = async (state: 'open' | 'closed') => {
     });
 
     emit('stateUpdated', state);
+    if (state === 'closed') showCloseModal.value = false;
   } catch (err: unknown) {
     console.error('Error updating pull request state:', err);
     stateError.value = getFetchErrorMessage(
@@ -426,6 +692,54 @@ const updatePullRequestState = async (state: 'open' | 'closed') => {
     loadingState.value = false;
   }
 };
+
+const confirmClosePullRequest = () => updatePullRequestState('closed');
+
+// Archiving requires repository triage or higher, which is the same right that
+// lets a repository show archived pull requests at all.
+const {
+  isArchived: archived,
+  submitting: archiving,
+  error: archiveError,
+  load: loadArchiveState,
+  setArchived,
+} = archiveController;
+
+const showArchiveModal = shallowRef(false);
+
+const clearArchiveError = () => {
+  archiveError.value = '';
+};
+
+const openArchiveModal = () => {
+  clearArchiveError();
+  showArchiveModal.value = true;
+};
+
+const closeArchiveModal = () => {
+  if (archiving.value) return;
+  clearArchiveError();
+  showArchiveModal.value = false;
+};
+
+const confirmArchiveChange = async () => {
+  const archivingNow = archived.value;
+  const succeeded = await setArchived(
+    archivingNow ? 'unarchive' : 'archive',
+    archivingNow
+      ? t('prReview.failedToUnarchivePullRequest')
+      : t('prReview.failedToArchivePullRequest')
+  );
+
+  if (succeeded) {
+    showArchiveModal.value = false;
+    emit('archiveUpdated');
+  }
+};
+
+// Only a repository that grants triage can see an archived pull request at all,
+// so the read is skipped for every other viewer instead of spending a search.
+void (canManageItemState ? loadArchiveState() : undefined);
 
 const { isNotificationTodo, toggleNotificationTodo } = useNotificationTodos();
 
@@ -495,6 +809,14 @@ const reviewerItems = computed<PRReviewerSummaryItem[]>(() => {
   return [...requestedUsers, ...requestedTeamItems];
 });
 
+const hidesCopilotOffer = computed(() =>
+  hidesUnrequestedCopilot({
+    hiding: hideUnrequestedCopilot,
+    reviewerItems: reviewers?.items,
+    requestedReviewers,
+  })
+);
+
 const reviewerWarnings = computed(() => reviewers?.warnings ?? []);
 const reviewerErrorText = computed(() => reviewerError?.trim() || '');
 
@@ -547,8 +869,8 @@ const formatRelativeTime = (dateString: string | undefined) => {
 </script>
 
 <style scoped lang="scss">
-@use '~/assets/scss/_variables' as *;
 @use '~/assets/scss/pointer' as *;
+@use '~/assets/scss/sidebar-github-link' as *;
 
 .detail-sidebar-panel {
   display: flex;
@@ -605,7 +927,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 
 .sidebar-section__icon {
   flex-shrink: 0;
-  color: $brand-primary;
+  color: var(--gitpulse-accent);
 }
 
 .sidebar-section__title {
@@ -621,7 +943,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
   text-transform: none;
   letter-spacing: 0;
   font-size: 13px;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
 }
 
 .sidebar-section__body {
@@ -646,7 +968,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 .sidebar-section__error {
   margin: 0;
   font-size: 11px;
-  color: var(--bulma-danger, #cc0f35);
+  color: var(--gitpulse-danger);
 }
 
 .reviewer-warning-list {
@@ -685,7 +1007,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 
   @include hover-only {
     &:hover {
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+      color: var(--gitpulse-text-strong);
       border-color: var(--gitpulse-border-strong);
       background: var(--gitpulse-surface-hover);
     }
@@ -815,7 +1137,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 .reviewer-item__name {
   font-size: 12px;
   font-weight: 500;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -869,7 +1191,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 
   @include hover-only {
     &:hover {
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+      color: var(--gitpulse-text-strong);
       background: var(--gitpulse-surface-hover);
       opacity: 1;
     }
@@ -897,7 +1219,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 
 .info-item__value {
   font-size: 12px;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -948,7 +1270,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
 .info-stat__value {
   font-size: 16px;
   font-weight: 700;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
 }
 
 .info-stat__label {
@@ -996,7 +1318,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
     &:hover:not(:disabled) {
       background: var(--gitpulse-surface-hover);
       border-color: var(--gitpulse-border-strong);
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+      color: var(--gitpulse-text-strong);
     }
   }
 
@@ -1082,7 +1404,8 @@ const formatRelativeTime = (dateString: string | undefined) => {
 }
 
 // Reopen: positive recovery when the PR is currently closed.
-.sidebar-action-btn--reopen {
+.sidebar-action-btn--reopen,
+.sidebar-action-btn--approve {
   color: var(--gitpulse-success);
   border-color: color-mix(in srgb, var(--gitpulse-success) 28%, var(--gitpulse-border));
   background: color-mix(in srgb, var(--gitpulse-success-soft) 70%, var(--gitpulse-surface));
@@ -1101,6 +1424,8 @@ const formatRelativeTime = (dateString: string | undefined) => {
   }
 }
 
+// Archive: a moderation door, quieter than closing the pull request itself.
+.sidebar-action-btn--archive,
 .sidebar-action-btn--todo {
   color: var(--gitpulse-text-strong);
   border-color: var(--gitpulse-border);
@@ -1131,34 +1456,7 @@ const formatRelativeTime = (dateString: string | undefined) => {
   }
 }
 
-// Profile-style escape hatch: quiet footer link, not another full-width button.
-.sidebar-github-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: fit-content;
-  margin-top: 0.15rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--gitpulse-border);
-  color: var(--gitpulse-text-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.3;
-  text-decoration: none;
-  transition: color 0.12s ease;
-
-  @include hover-only {
-    &:hover {
-      color: var(--gitpulse-accent);
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gitpulse-focus-ring);
-    outline-offset: 2px;
-    border-radius: var(--gitpulse-radius-sm, 6px);
-  }
-}
+@include sidebar-github-link;
 
 .sidebar-alert {
   display: flex;

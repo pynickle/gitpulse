@@ -1,19 +1,10 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 
-import * as githubPagination from '../server/utils/github-pagination';
-import * as customSearchTypes from '../shared/types/custom-search';
-import * as githubSearchQuery from '../shared/utils/github-search-query';
-import * as githubSearchSyntax from '../shared/utils/github-search-syntax';
-
-mock.module('#shared/types/custom-search', () => customSearchTypes);
-mock.module('#shared/utils/github-search-query', () => githubSearchQuery);
-mock.module('#shared/utils/github-search-syntax', () => githubSearchSyntax);
-mock.module('./github-issue-search-route-utils', () => ({
-  getGitHubErrorHeader: () => null,
-  normalizeSearchTotalCount: (totalCount: number | null | undefined) =>
-    Math.min(totalCount ?? 0, 1000),
-}));
-mock.module('./github-pagination', () => githubPagination);
+import {
+  buildGitHubSearchRequestParams,
+  getGitHubSearchEndpointFromEvent,
+} from '../server/utils/github-search-route-utils';
+import { patchGlobals } from './helpers/globals';
 
 type CreateErrorInput = {
   statusCode: number;
@@ -25,28 +16,16 @@ type MockEvent = {
   query?: Record<string, unknown>;
 };
 
-(
-  globalThis as typeof globalThis & {
-    createError: (input: CreateErrorInput) => Error & CreateErrorInput;
-    getRouterParam: (event: MockEvent, name: string) => string | undefined;
-    getQuery: (event: MockEvent) => Record<string, unknown>;
-  }
-).createError = (input) => Object.assign(new Error(input.statusMessage), input);
+const restoreGlobals = patchGlobals({
+  createError: (input: CreateErrorInput) => Object.assign(new Error(input.statusMessage), input),
+  getRouterParam: (event: MockEvent, name: string) =>
+    name === 'endpoint' ? event.endpoint : undefined,
+  getQuery: (event: MockEvent) => event.query ?? {},
+});
 
-(
-  globalThis as typeof globalThis & {
-    getRouterParam: (event: MockEvent, name: string) => string | undefined;
-  }
-).getRouterParam = (event, name) => (name === 'endpoint' ? event.endpoint : undefined);
-
-(
-  globalThis as typeof globalThis & {
-    getQuery: (event: MockEvent) => Record<string, unknown>;
-  }
-).getQuery = (event) => event.query ?? {};
-
-const { buildGitHubSearchRequestParams, getGitHubSearchEndpointFromEvent } =
-  await import('../server/utils/github-search-route-utils');
+afterAll(() => {
+  restoreGlobals();
+});
 
 describe('GitHub search route utils', () => {
   test('rejects unknown dynamic search endpoints instead of falling back to issues', () => {

@@ -1,11 +1,21 @@
 import { expect, test } from 'bun:test';
 
-import { defineComponent, h, nextTick, reactive, shallowRef, type Component } from 'vue';
+import { defineComponent, h, nextTick, shallowRef, type Component } from 'vue';
 
 import { commentModerationComposable } from './helpers/comment-moderation';
 import { compileVue } from './helpers/compile-vue';
+import { createDetailOverlayHostModel } from './helpers/detail-overlay-host';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
+
+const detailOverlayChromeStub = {
+  DETAIL_SHEET_LAYER_ID: 'gitpulse-detail-sheet-layer',
+  provideDetailOverlayChrome: () => ({
+    keyboardInsetPx: shallowRef(0),
+    keyboardVisibleHeightPx: shallowRef(null),
+    openSheet: shallowRef(null),
+  }),
+};
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const frame = defineComponent({
@@ -24,13 +34,22 @@ const defaultLoaders = () => ({
   loadRepoDetail: async () => repository,
 });
 type PaneLoaders = Record<keyof ReturnType<typeof defaultLoaders>, () => Promise<Component>>;
+const PageErrorState = await compileVue('app/components/ui/PageErrorState.vue', {
+  '@lucide/vue': {
+    RefreshCwIcon: empty,
+    TriangleExclamationPointIcon: empty,
+  },
+  'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
+});
 const Host = await compileVue('app/components/dashboard/detail/DetailOverlayHost.vue', {
   '~/composables/useCommentModeration': commentModerationComposable,
   '@lucide/vue': { LoaderCircleIcon: empty },
   'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
   '~/components/dashboard/overlay/DashboardOverlayFrame.vue': { default: frame },
+  '~/components/ui/PageErrorState.vue': { default: PageErrorState },
   '~/components/ui/ScrollArea.vue': { default: ScrollArea },
   '~/composables/useComposerBleedPosition': { COMPOSER_BLEED_LAYER_ID: 'test-bleed' },
+  '~/composables/useDetailOverlayChrome': detailOverlayChromeStub,
 });
 
 const createDom = (loaders: () => PaneLoaders = defaultLoaders) =>
@@ -41,46 +60,24 @@ const createDom = (loaders: () => PaneLoaders = defaultLoaders) =>
       isDetailSidebarHidden: shallowRef(false),
       syncDetailSidebarPane: () => {},
       toggleDetailSidebar: () => {},
+      closeDetailSidebar: () => {},
     }),
     useDetailSidebarViewport: () => ({ isDetailSidebarSheetViewport: shallowRef(false) }),
     resolveDetailSidebarSheetOpen: () => false,
   });
-const createProps = () =>
-  reactive({
-    issue: null,
-    pullRequest: null,
-    discussion: null,
-    release: null as { id: number; tag_name: string } | null,
-    repository: null as { id: number; name: string; owner: { login: string } } | null,
-    issueError: '',
-    pullRequestError: '',
-    discussionError: '',
-    releaseError: '',
-    repoError: '',
-    isIssueVisible: false,
-    isPullRequestVisible: false,
-    isDiscussionVisible: false,
-    isReleaseVisible: false,
-    isRepositoryVisible: true,
-    isPullRequestReviewRoute: false,
-    issueDetailKey: '',
-    pullRequestDetailKey: '',
-    discussionDetailKey: '',
-    releaseDetailKey: '',
-    repositoryDetailKey: 'repo-octo-app',
-    loadingIssue: false,
-    loadingPullRequest: false,
-    loadingDiscussion: false,
-    loadingRelease: false,
-    loadingRepository: true,
-    sourceNotification: null,
-  });
+const createModel = () => {
+  const model = createDetailOverlayHostModel();
+  model.panes.repository.visible.value = true;
+  model.panes.repository.key.value = 'repo-octo-app';
+  model.panes.repository.loading.value = true;
+  return model;
+};
 
 test('repository loading and errors fill the pane without a nested scrolling content box', async () => {
   const dom = createDom();
-  const props = createProps();
+  const model = createModel();
   try {
-    const view = dom.mount(defineComponent({ setup: () => () => h(Host, props) }));
+    const view = dom.mount(defineComponent({ setup: () => () => h(Host, { model }) }));
     await nextTick();
     const pane = view.root.querySelector<HTMLElement>('.detail-pane')!;
     expect(view.root.querySelector('.detail-loading-pane')).not.toBeNull();
@@ -88,17 +85,28 @@ test('repository loading and errors fill the pane without a nested scrolling con
     expect(pane.classList.contains('detail-pane--page-scroll')).toBe(false);
     expect(pane.classList.contains('detail-pane--feedback')).toBe(true);
 
-    props.loadingRepository = false;
-    props.repoError = 'Repository request failed';
+    model.panes.repository.loading.value = false;
+    model.panes.repository.error.value = 'Repository request failed';
     await nextTick();
-    expect(view.root.querySelector('.detail-feedback-pane')?.textContent).toContain(
-      props.repoError
+    // The pane names what failed, and the server's own message is the detail
+    // under it — not the headline.
+    const feedback = view.root.querySelector('.detail-feedback-pane');
+    expect(feedback?.querySelector('.page-error-state__message[role="alert"]')).not.toBeNull();
+    expect(feedback?.querySelector('.page-error-state__title')?.textContent).toBe(
+      'detailOverlay.loadError.repository'
+    );
+    expect(feedback?.querySelector('.page-error-state__description')?.textContent).toBe(
+      model.panes.repository.error.value
     );
     expect(pane.classList.contains('scroll-area--disabled')).toBe(true);
     expect(pane.classList.contains('detail-pane--feedback')).toBe(true);
 
-    props.repoError = '';
-    props.repository = { id: 1, name: 'app', owner: { login: 'octo' } };
+    model.panes.repository.error.value = '';
+    model.panes.repository.data.value = {
+      id: 1,
+      name: 'app',
+      owner: { login: 'octo' },
+    };
     await Bun.sleep(0);
     await nextTick();
     expect(pane.classList.contains('scroll-area--disabled')).toBe(false);
@@ -127,15 +135,19 @@ test('prepares only the selected detail while data is pending and keeps feedback
     loadReleaseDetail: () => request('release'),
     loadRepoDetail: () => request('repository'),
   }));
-  const props = createProps();
+  const model = createModel();
   try {
-    const view = dom.mount(defineComponent({ setup: () => () => h(Host, props) }));
+    const view = dom.mount(defineComponent({ setup: () => () => h(Host, { model }) }));
     await nextTick();
     expect(requested).toEqual(['repository']);
     expect(view.root.querySelector('.detail-loading-pane')).not.toBeNull();
 
-    props.repository = { id: 1, name: 'app', owner: { login: 'octo' } };
-    props.loadingRepository = false;
+    model.panes.repository.data.value = {
+      id: 1,
+      name: 'app',
+      owner: { login: 'octo' },
+    };
+    model.panes.repository.loading.value = false;
     await nextTick();
     expect(view.root.querySelector('[role="status"]')).not.toBeNull();
     expect(view.root.textContent).not.toContain('Repository content');
@@ -153,15 +165,19 @@ test('prepares only the selected detail while data is pending and keeps feedback
 
 test('a ready detail module still waits for data before replacing the loading view', async () => {
   const dom = createDom();
-  const props = createProps();
+  const model = createModel();
   try {
-    const view = dom.mount(defineComponent({ setup: () => () => h(Host, props) }));
+    const view = dom.mount(defineComponent({ setup: () => () => h(Host, { model }) }));
     await Bun.sleep(0);
     expect(view.root.querySelector('.detail-loading-pane')).not.toBeNull();
     expect(view.root.textContent).not.toContain('Repository content');
 
-    props.repository = { id: 1, name: 'app', owner: { login: 'octo' } };
-    props.loadingRepository = false;
+    model.panes.repository.data.value = {
+      id: 1,
+      name: 'app',
+      owner: { login: 'octo' },
+    };
+    model.panes.repository.loading.value = false;
     await Bun.sleep(0);
     await nextTick();
     expect(view.root.querySelector('.detail-loading-pane')).toBeNull();
@@ -185,16 +201,20 @@ test('a late module cannot replace the newly selected detail or clear its loadin
     loadRepoDetail: () => repoModule,
     loadReleaseDetail: () => releaseModule,
   }));
-  const props = createProps();
-  props.repository = { id: 1, name: 'app', owner: { login: 'octo' } };
-  props.loadingRepository = false;
+  const model = createModel();
+  model.panes.repository.data.value = {
+    id: 1,
+    name: 'app',
+    owner: { login: 'octo' },
+  };
+  model.panes.repository.loading.value = false;
   try {
-    const view = dom.mount(defineComponent({ setup: () => () => h(Host, props) }));
+    const view = dom.mount(defineComponent({ setup: () => () => h(Host, { model }) }));
     await nextTick();
-    props.isRepositoryVisible = false;
-    props.isReleaseVisible = true;
-    props.releaseDetailKey = 'release-octo-app-1';
-    props.release = { id: 1, tag_name: 'v1' };
+    model.panes.repository.visible.value = false;
+    model.panes.release.visible.value = true;
+    model.panes.release.key.value = 'release-octo-app-1';
+    model.panes.release.data.value = { id: 1, tag_name: 'v1' };
     await nextTick();
     resolveRepo(repository);
     await Bun.sleep(0);

@@ -1,4 +1,24 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
+
+import {
+  parsePersonalUnlockBody,
+  parseTokenAuthBody,
+} from '../server/utils/auth-request-validation-utils';
+import { normalizeReactionMutationBody } from '../server/utils/github-reaction-utils';
+import { parseNotificationSubjectTargetsBody } from '../server/utils/notification-subject-state-validation-utils';
+import { normalizeMergePullRequestBody } from '../server/utils/pr-merge-status-utils';
+import { normalizeReviewerRequestBody } from '../server/utils/pr-reviewers-utils';
+import {
+  parseIssueAssigneesBody,
+  parseIssueLabelsBody,
+  parseIssueLockBody,
+  parseIssueTypeBody,
+  parseRepoSubscriptionBody,
+  parseRequiredBodyText,
+  parseReviewThreadResolveBody,
+} from '../server/utils/repo-request-validation-utils';
+import { parseUserSettingsPatchBody } from '../server/utils/user-settings-validation-utils';
+import { patchGlobals } from './helpers/globals';
 
 type CreateErrorInput = {
   statusCode: number;
@@ -6,56 +26,13 @@ type CreateErrorInput = {
   data?: unknown;
 };
 
-(
-  globalThis as typeof globalThis & {
-    createError: (input: CreateErrorInput) => Error & CreateErrorInput;
-  }
-).createError = (input) => Object.assign(new Error(input.statusMessage), input);
+const restoreGlobals = patchGlobals({
+  createError: (input: CreateErrorInput) => Object.assign(new Error(input.statusMessage), input),
+});
 
-const reactions = await import('../shared/utils/reactions');
-const customSearchTypes = await import('../shared/types/custom-search');
-const tabGroupTypes = await import('../shared/types/tab-groups');
-const releaseFollowsTypes = await import('../shared/types/release-follows');
-const userSettingsTypes = await import('../shared/types/user-settings');
-const userSettingsUtils = await import('../shared/utils/user-settings');
-const githubPagination = await import('../server/utils/github-pagination');
-const zodValidationUtils = await import('../server/utils/zod-validation-utils');
-
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/custom-search', () => customSearchTypes);
-mock.module('#shared/types/tab-groups', () => tabGroupTypes);
-mock.module('#shared/types/release-follows', () => releaseFollowsTypes);
-mock.module('#shared/types/user-settings', () => userSettingsTypes);
-mock.module('#shared/utils/user-settings', () => userSettingsUtils);
-mock.module('#server/utils/github-pagination', () => githubPagination);
-mock.module('#server/utils/github-timeline-utils', () => ({
-  fetchPaginatedArray: async () => [],
-  fetchPRReviewMetadata: async () => new Map(),
-}));
-mock.module('#server/utils/zod-validation-utils', () => zodValidationUtils);
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => ({
-  fetchPullRequestCheckRollup: async () => null,
-}));
-
-const { normalizeReactionMutationBody } = await import('../server/utils/github-reaction-utils');
-const { normalizeMergePullRequestBody } = await import('../server/utils/pr-merge-status-utils');
-const { normalizeReviewerRequestBody } = await import('../server/utils/pr-reviewers-utils');
-const { parsePersonalUnlockBody, parseTokenAuthBody } =
-  await import('../server/utils/auth-request-validation-utils');
-const { parseNotificationSubjectTargetsBody } =
-  await import('../server/utils/notification-subject-state-validation-utils');
-const {
-  parseIssueAssigneesBody,
-  parseIssueLabelsBody,
-  parseIssueLockBody,
-  parseIssueTypeBody,
-  parseRequiredBodyText,
-  parseRepoSubscriptionBody,
-  parseReviewThreadResolveBody,
-} = await import('../server/utils/repo-request-validation-utils');
-const { parseUserSettingsPatchBody } =
-  await import('../server/utils/user-settings-validation-utils');
+afterAll(() => {
+  restoreGlobals();
+});
 
 describe('server Zod request validation', () => {
   test('normalizes reaction mutation bodies with target-specific content rules', () => {
@@ -360,6 +337,18 @@ describe('server Zod request validation', () => {
     expect(() =>
       parseUserSettingsPatchBody({
         navigation: { previewSingleLinkedPullRequest: 'yes' },
+      })
+    ).toThrow('Invalid settings request body');
+    expect(
+      parseUserSettingsPatchBody({
+        navigation: { hideUnrequestedCopilot: false },
+      })
+    ).toEqual({
+      navigation: { hideUnrequestedCopilot: false },
+    });
+    expect(() =>
+      parseUserSettingsPatchBody({
+        navigation: { hideUnrequestedCopilot: 'yes' },
       })
     ).toThrow('Invalid settings request body');
     expect(() =>

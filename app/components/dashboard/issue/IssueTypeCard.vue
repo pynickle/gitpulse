@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-card mb-4">
+  <div class="sidebar-card">
     <div class="sidebar-card__header">
       <div class="sidebar-card__header-left">
         <TagsIcon :size="14" class="sidebar-card__icon" />
@@ -24,7 +24,7 @@
       <p v-else class="sidebar-card__empty">{{ t('detailIssueType.empty') }}</p>
     </div>
 
-    <IssueOptionModal
+    <ConfirmModal
       v-model="selectedTypeName"
       :is-visible="isIssueTypeEditorVisible"
       :title="t('detailIssueType.edit')"
@@ -49,11 +49,10 @@ import { PencilIcon, TagsIcon } from '@lucide/vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 
 import type { GitHubIssueType } from '#shared/types/issues';
+import ConfirmModal from '~/components/dashboard/ConfirmModal.vue';
 import IssueTypeBadge from '~/components/dashboard/issue/IssueTypeBadge.vue';
 import { getFetchErrorMessage } from '~/utils/getFetchErrorMessage';
 import { resolveIssueTypeColor } from '~/utils/issueTypeColor';
-
-import IssueOptionModal from './IssueOptionModal.vue';
 
 const { issueType, canEditIssueType, repoInfo, issueNumber } = defineProps<{
   issueType?: GitHubIssueType | null;
@@ -187,4 +186,8 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 @use '~/assets/scss/detail-metadata-editor';
+
+.sidebar-card {
+  margin-bottom: 1rem;
+}
 </style>

@@ -1,0 +1,490 @@
+import type { LocationQueryRaw } from 'vue-router';
+
+import { serializeReleaseQuery, type ReleaseDashboardRef } from './dashboardNavigationEntry';
+import { decodePathSegments, parsePositiveInteger } from './githubPathParsing';
+import { isGitHubApiHost, isGitHubWebHost, parseUrl } from './githubUrlUtils';
+import {
+  buildRepoFileDashboardQuery,
+  parseMarkdownRepoResource,
+  type MarkdownRepoContext,
+  type MarkdownRepoResource,
+} from './markdownRepoPathUtils';
+import { parseGitHubMarkdownTarget } from './parseGitHubMarkdownTarget';
+import { parseGitHubRepoPath } from './parseGitHubRepoPath';
+
+type PullRequestDashboardView = 'diff';
+export type GitHubFileDashboardView = 'blob' | 'tree';
+
+const PULL_REQUEST_DIFF_VIEW_SEGMENTS = new Set(['changes', 'files']);
+const GITHUB_WEB_ORIGIN = 'https://github.com';
+
+export type DashboardUrlTarget =
+  | {
+      type: 'issue';
+      owner: string;
+      repo: string;
+      number: number;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'pull-request';
+      owner: string;
+      repo: string;
+      number: number;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'pull-request-review';
+      owner: string;
+      repo: string;
+      number: number;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'discussion';
+      owner: string;
+      repo: string;
+      number: number;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'release';
+      owner: string;
+      repo: string;
+      releaseRef: ReleaseDashboardRef;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'repository';
+      owner: string;
+      repo: string;
+      branch?: string;
+      query: LocationQueryRaw;
+      hash?: string;
+    }
+  | {
+      type: 'file';
+      owner: string;
+      repo: string;
+      path: string;
+      branch?: string;
+      view?: GitHubFileDashboardView;
+      query: LocationQueryRaw;
+      hash?: string;
+    };
+
+interface PullRequestUrlTarget {
+  owner: string;
+  repo: string;
+  number: number;
+  view?: PullRequestDashboardView;
+  hash?: string;
+}
+
+export interface DashboardFileTargetOptions {
+  branch?: string;
+  hash?: string;
+  view?: GitHubFileDashboardView;
+}
+
+function encodePathSegments(value: string) {
+  return value.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+}
+
+function appendHash(value: string, hash: string | undefined) {
+  return hash ? `${value}${hash}` : value;
+}
+
+function createPullRequestTarget(target: PullRequestUrlTarget): DashboardUrlTarget {
+  const isReview = target.view === 'diff';
+  const type = isReview ? 'pull-request-review' : 'pull-request';
+  const queryKey = isReview ? 'prReview' : 'pr';
+
+  return {
+    type,
+    owner: target.owner,
+    repo: target.repo,
+    number: target.number,
+    query: {
+      [queryKey]: `${target.owner}/${target.repo}/${target.number}`,
+    },
+    hash: target.hash,
+  };
+}
+
+function parseGitHubPullRequestUrl(value: string): PullRequestUrlTarget | null {
+  const url = parseUrl(value);
+  if (!url) return null;
+
+  if (isGitHubWebHost(url.hostname)) {
+    const [owner, repo, kind, numberSegment, viewSegment] = decodePathSegments(url.pathname);
+    const number = parsePositiveInteger(numberSegment);
+
+    if (!owner || !repo || kind !== 'pull' || !number) {
+      return null;
+    }
+
+    return {
+      owner,
+      repo,
+      number,
+      view:
+        PULL_REQUEST_DIFF_VIEW_SEGMENTS.has(viewSegment ?? '') || url.hash.startsWith('#diff-')
+          ? 'diff'
+          : undefined,
+      hash: url.hash || undefined,
+    };
+  }
+
+  if (isGitHubApiHost(url.hostname)) {
+    const [reposSegment, owner, repo, kind, numberSegment] = decodePathSegments(url.pathname);
+    const number = parsePositiveInteger(numberSegment);
+
+    if (reposSegment !== 'repos' || !owner || !repo || kind !== 'pulls' || !number) {
+      return null;
+    }
+
+    return {
+      owner,
+      repo,
+      number,
+      hash: url.hash || undefined,
+    };
+  }
+
+  return null;
+}
+
+function createIssueTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+): DashboardUrlTarget {
+  return {
+    type: 'issue',
+    owner,
+    repo,
+    number,
+    query: {
+      issue: `${owner}/${repo}/${number}`,
+    },
+    hash,
+  };
+}
+
+function createDiscussionTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+): DashboardUrlTarget {
+  return {
+    type: 'discussion',
+    owner,
+    repo,
+    number,
+    query: {
+      discussion: `${owner}/${repo}/${number}`,
+    },
+    hash,
+  };
+}
+
+function createReleaseTarget(
+  owner: string,
+  repo: string,
+  releaseRef: ReleaseDashboardRef,
+  hash?: string
+): DashboardUrlTarget {
+  return {
+    type: 'release',
+    owner,
+    repo,
+    releaseRef,
+    query: serializeReleaseQuery(owner, repo, releaseRef),
+    hash,
+  };
+}
+
+function parseGitHubReleaseUrl(value: string): DashboardUrlTarget | null {
+  const url = parseUrl(value);
+  if (!url) return null;
+
+  if (isGitHubWebHost(url.hostname)) {
+    const [owner, repo, releasesSegment, tagSegment, ...tagParts] = decodePathSegments(
+      url.pathname
+    );
+
+    if (
+      !owner ||
+      !repo ||
+      releasesSegment !== 'releases' ||
+      tagSegment !== 'tag' ||
+      tagParts.length === 0
+    ) {
+      return null;
+    }
+
+    return createReleaseTarget(
+      owner,
+      repo,
+      {
+        kind: 'tag',
+        tag: tagParts.join('/'),
+      },
+      url.hash || undefined
+    );
+  }
+
+  if (!isGitHubApiHost(url.hostname)) return null;
+
+  const [reposSegment, owner, repo, releasesSegment, releaseIdSegment, ...tagParts] =
+    decodePathSegments(url.pathname);
+  const number = parsePositiveInteger(releaseIdSegment);
+
+  if (reposSegment !== 'repos' || !owner || !repo || releasesSegment !== 'releases') {
+    return null;
+  }
+
+  if (number) {
+    return createReleaseTarget(owner, repo, { kind: 'id', id: number }, url.hash || undefined);
+  }
+
+  if (releaseIdSegment === 'tags' && tagParts.length > 0) {
+    return createReleaseTarget(
+      owner,
+      repo,
+      {
+        kind: 'tag',
+        tag: tagParts.join('/'),
+      },
+      url.hash || undefined
+    );
+  }
+
+  return null;
+}
+
+function createRepoTarget(
+  owner: string,
+  repo: string,
+  branch?: string,
+  hash?: string
+): DashboardUrlTarget {
+  return {
+    type: 'repository',
+    owner,
+    repo,
+    branch,
+    query: {
+      repo: `${owner}/${repo}`,
+      branch,
+    },
+    hash,
+  };
+}
+
+function createFileTarget(resource: MarkdownRepoResource): DashboardUrlTarget {
+  const target: DashboardUrlTarget = {
+    type: 'file',
+    owner: resource.owner,
+    repo: resource.repo,
+    path: resource.path,
+    branch: resource.branch,
+    query: buildRepoFileDashboardQuery(resource),
+    hash: resource.hash,
+  };
+
+  if (resource.view) {
+    target.view = resource.view;
+  }
+
+  return target;
+}
+
+export function createDashboardIssueTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+) {
+  return createIssueTarget(owner, repo, number, hash);
+}
+
+export function createDashboardPullRequestTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+) {
+  return createPullRequestTarget({ owner, repo, number, hash });
+}
+
+export function createDashboardPullRequestReviewTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+) {
+  return createPullRequestTarget({ owner, repo, number, view: 'diff', hash });
+}
+
+export function createDashboardDiscussionTarget(
+  owner: string,
+  repo: string,
+  number: number,
+  hash?: string
+) {
+  return createDiscussionTarget(owner, repo, number, hash);
+}
+
+export function createDashboardReleaseTarget(
+  owner: string,
+  repo: string,
+  releaseRef: ReleaseDashboardRef,
+  hash?: string
+) {
+  return createReleaseTarget(owner, repo, releaseRef, hash);
+}
+
+export function createDashboardRepositoryTarget(
+  owner: string,
+  repo: string,
+  branch?: string,
+  hash?: string
+) {
+  return createRepoTarget(owner, repo, branch, hash);
+}
+
+export function createDashboardFileTarget(
+  owner: string,
+  repo: string,
+  path: string,
+  options: DashboardFileTargetOptions = {}
+) {
+  return createFileTarget({ owner, repo, path, ...options });
+}
+
+export function parseDashboardUrlTarget(
+  value: string | null | undefined,
+  context: MarkdownRepoContext = {}
+): DashboardUrlTarget | null {
+  const rawValue = value?.trim();
+  if (!rawValue) return null;
+
+  const pullRequestUrl = parseGitHubPullRequestUrl(rawValue);
+  if (pullRequestUrl) {
+    return createPullRequestTarget(pullRequestUrl);
+  }
+
+  const releaseUrl = parseGitHubReleaseUrl(rawValue);
+  if (releaseUrl) {
+    return releaseUrl;
+  }
+
+  const detailTarget = parseGitHubMarkdownTarget(rawValue);
+  if (detailTarget) {
+    if (detailTarget.type === 'issue') {
+      return createIssueTarget(
+        detailTarget.owner,
+        detailTarget.repo,
+        detailTarget.number,
+        detailTarget.hash
+      );
+    }
+
+    if (detailTarget.type === 'discussion') {
+      return createDiscussionTarget(
+        detailTarget.owner,
+        detailTarget.repo,
+        detailTarget.number,
+        detailTarget.hash
+      );
+    }
+
+    return createPullRequestTarget({
+      owner: detailTarget.owner,
+      repo: detailTarget.repo,
+      number: detailTarget.number,
+      hash: detailTarget.hash,
+    });
+  }
+
+  const resource = parseMarkdownRepoResource(rawValue, context);
+  if (resource) {
+    return createFileTarget(resource);
+  }
+
+  const repoTarget = parseUrl(rawValue) ? parseGitHubRepoPath(rawValue) : null;
+  if (repoTarget) {
+    const branch =
+      context.branch &&
+      context.owner?.toLowerCase() === repoTarget.owner.toLowerCase() &&
+      context.repo?.toLowerCase() === repoTarget.repo.toLowerCase()
+        ? context.branch
+        : undefined;
+
+    return createRepoTarget(repoTarget.owner, repoTarget.repo, branch);
+  }
+
+  return null;
+}
+
+export function buildGitHubUrlFromDashboardTarget(target: DashboardUrlTarget) {
+  const repoUrl = `${GITHUB_WEB_ORIGIN}/${encodeURIComponent(target.owner)}/${encodeURIComponent(
+    target.repo
+  )}`;
+
+  if (target.type === 'issue') {
+    return appendHash(`${repoUrl}/issues/${target.number}`, target.hash);
+  }
+
+  if (target.type === 'pull-request') {
+    return appendHash(`${repoUrl}/pull/${target.number}`, target.hash);
+  }
+
+  if (target.type === 'pull-request-review') {
+    return appendHash(`${repoUrl}/pull/${target.number}/files`, target.hash);
+  }
+
+  if (target.type === 'discussion') {
+    return appendHash(`${repoUrl}/discussions/${target.number}`, target.hash);
+  }
+
+  if (target.type === 'release') {
+    if (target.releaseRef.kind === 'tag') {
+      return appendHash(
+        `${repoUrl}/releases/tag/${encodePathSegments(target.releaseRef.tag)}`,
+        target.hash
+      );
+    }
+
+    return appendHash(`${repoUrl}/releases`, target.hash);
+  }
+
+  if (target.type === 'file') {
+    if (target.branch && target.path) {
+      const fileView = target.view ?? 'blob';
+      return appendHash(
+        `${repoUrl}/${fileView}/${encodePathSegments(target.branch)}/${encodePathSegments(
+          target.path
+        )}`,
+        target.hash
+      );
+    }
+
+    return appendHash(repoUrl, target.hash);
+  }
+
+  if (target.branch) {
+    return appendHash(`${repoUrl}/tree/${encodePathSegments(target.branch)}`, target.hash);
+  }
+
+  return appendHash(repoUrl, target.hash);
+}

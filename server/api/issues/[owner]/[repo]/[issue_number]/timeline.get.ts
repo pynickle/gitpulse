@@ -1,14 +1,18 @@
 import { enrichCommentModeration } from '#server/utils/comment-moderation-utils';
+import { fetchTimelinePage } from '#server/utils/github-pagination';
+import {
+  normalizeIssueTimelineEvent,
+  omitSkippedTimelineEvents,
+} from '#server/utils/github-timeline-normalizers';
+import {
+  normalizeTimelineStateItems,
+  sortTimelineItems,
+} from '#server/utils/github-timeline-post-processing-utils';
 import {
   buildIssueTimelineCapabilities,
   createUnsupportedWarnings,
-  fetchTimelinePage,
-  normalizeIssueTimelineEvent,
-  normalizeTimelineStateItems,
-  SKIPPED_TIMELINE_EVENTS,
-  sortTimelineItems,
   throwTimelineFatalError,
-} from '#server/utils/github-timeline-utils';
+} from '#server/utils/github-timeline-response-utils';
 import { attachClosedEventDuplicateTargets } from '#server/utils/issue-duplicate-target-utils';
 
 export default definePrivateApiCoalescedEventHandler(async (event) => {
@@ -47,13 +51,9 @@ export default definePrivateApiCoalescedEventHandler(async (event) => {
 
     const timeline = normalizeTimelineStateItems(
       sortTimelineItems(
-        items
-          .filter(
-            (rawEvent: Record<string, any>) => !SKIPPED_TIMELINE_EVENTS.has(String(rawEvent.event))
-          )
-          .map((rawEvent: Record<string, any>) =>
-            normalizeIssueTimelineEvent(rawEvent, { owner, repo })
-          )
+        omitSkippedTimelineEvents(items).map((rawEvent: Record<string, any>) =>
+          normalizeIssueTimelineEvent(rawEvent, { owner, repo })
+        )
       )
     );
 

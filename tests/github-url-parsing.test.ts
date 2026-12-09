@@ -4,13 +4,15 @@ import {
   buildChildPageRouteFromNavigationEntry,
   buildDashboardQueryFromNavigationEntry,
   buildDashboardTabSwitchQuery,
+} from '../app/utils/dashboardNavigationEntry';
+import {
   buildGitHubUrlFromDashboardTarget,
   createDashboardFileTarget,
   createDashboardPullRequestReviewTarget,
   createDashboardReleaseTarget,
   createDashboardRepositoryTarget,
   parseDashboardUrlTarget,
-} from '../app/utils/dashboardUrlNavigationUtils';
+} from '../app/utils/dashboardUrlTarget';
 import { buildRepoRawFileUrl, parseMarkdownRepoResource } from '../app/utils/markdownRepoPathUtils';
 import { parseGitHubMarkdownTarget } from '../app/utils/parseGitHubMarkdownTarget';
 import { parseGitHubNotificationSubjectTarget } from '../app/utils/parseGitHubNotificationSubjectTarget';
@@ -70,6 +72,16 @@ describe('parseGitHubMarkdownTarget', () => {
       repo: 'repo',
       number: 9,
       type: 'discussion',
+    });
+
+    expect(
+      parseGitHubMarkdownTarget('https://redirect.github.com/owner/repo/issues/42#event-1')
+    ).toEqual({
+      owner: 'owner',
+      repo: 'repo',
+      number: 42,
+      type: 'issue',
+      hash: '#event-1',
     });
   });
 
@@ -155,6 +167,14 @@ describe('markdown repository resources', () => {
       path: 'assets/logo.png',
       hash: undefined,
     });
+
+    expect(
+      parseMarkdownRepoResource(
+        'https://redirect.github.com/owner/repo/blob/main/docs/readme.md#intro'
+      )
+    ).toEqual(
+      parseMarkdownRepoResource('https://github.com/owner/repo/blob/main/docs/readme.md#intro')
+    );
 
     expect(parseMarkdownRepoResource('https://github.com/owner/repo/tree/main/docs')).toEqual({
       owner: 'owner',
@@ -329,6 +349,20 @@ describe('parseDashboardUrlTarget', () => {
 
   test('does not rewrite site-relative repo-shaped links without repo context', () => {
     expect(parseDashboardUrlTarget('/owner/repo')).toBeNull();
+  });
+
+  test('treats redirect.github.com as the same GitHub page and still links out to github.com', () => {
+    const redirectTarget = parseDashboardUrlTarget(
+      'https://redirect.github.com/owner/repo/pull/7/files?diff=split#diff-abc'
+    );
+    const githubTarget = parseDashboardUrlTarget(
+      'https://github.com/owner/repo/pull/7/files?diff=split#diff-abc'
+    );
+
+    expect(redirectTarget).toEqual(githubTarget);
+    expect(redirectTarget && buildGitHubUrlFromDashboardTarget(redirectTarget)).toBe(
+      'https://github.com/owner/repo/pull/7/files#diff-abc'
+    );
   });
 });
 

@@ -4,6 +4,7 @@ import { createRenderer, nextTick, shallowRef, type Component } from 'vue';
 import { useModalState } from '../../app/composables/useModalState';
 import { createFocusTrapController } from '../../app/utils/createFocusTrapController';
 import { resolveReleaseDrawerSheetGesture } from '../../app/utils/resolveReleaseDrawerSheetGesture';
+import { patchGlobals } from './globals';
 
 function isValueHost(element: Element): element is HTMLInputElement & { value: string } {
   return (
@@ -19,6 +20,9 @@ export function createVueDom(extraGlobals: Record<string, unknown> = {}) {
     window,
     document,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    SVGElement: window.SVGElement,
+    SVGSVGElement: window.SVGSVGElement,
     Element: window.Element,
     // Vue's v-model update hook instanceof-checks these against the element's root
     // node, so a test that writes a bound field programmatically needs them present.
@@ -35,10 +39,7 @@ export function createVueDom(extraGlobals: Record<string, unknown> = {}) {
     },
     ...extraGlobals,
   };
-  const originals = new Map(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
-  );
-  Object.assign(globalThis, globals);
+  const restoreGlobals = patchGlobals(globals);
 
   // Use Vue's real renderer/scheduler with this test's document. runtime-dom caches the
   // global document at import time, which depends on unrelated Bun test import order.
@@ -116,10 +117,7 @@ export function createVueDom(extraGlobals: Record<string, unknown> = {}) {
     cleanup: async () => {
       for (const app of apps.splice(0)) app.unmount();
       await nextTick();
-      for (const [key, descriptor] of originals) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreGlobals();
       await window.happyDOM.close();
     },
   };

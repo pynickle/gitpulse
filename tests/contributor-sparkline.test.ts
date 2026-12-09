@@ -25,13 +25,13 @@ describe('buildContributorSparkline', () => {
     expect(paths.linePath).toContain('M');
     expect(paths.linePath).toContain('L');
     expect(paths.areaPath.endsWith('Z')).toBe(true);
-    expect(paths.points[1]!.y).toBeLessThan(paths.points[0]!.y);
+    expect(paths.points[1].y).toBeLessThan(paths.points[0].y);
   });
 
   test('handles a single sample without dividing by zero', () => {
     const paths = buildContributorSparkline([3], { width: 100, height: 40, padding: 0 });
     expect(paths.points).toHaveLength(1);
-    expect(paths.points[0]!.x).toBe(50);
+    expect(paths.points[0].x).toBe(50);
     expect(paths.linePath).toMatch(/^M/);
   });
 });

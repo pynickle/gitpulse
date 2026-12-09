@@ -1,34 +1,39 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 
 import { shallowRef } from 'vue';
 
 import type { LinkedPullRequestCountClickPayload } from '#shared/types/linked-pull-requests';
 import type { UserNavigationSettings } from '#shared/types/user-settings';
 
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
+import { useLinkedPullRequestListNavigation } from '../app/composables/useLinkedPullRequestListNavigation';
+import { patchGlobals } from './helpers/globals';
 
 const settings = shallowRef({
   navigation: {
     linkTarget: 'gitpulse',
     previewSingleLinkedPullRequest: true,
+    hideUnrequestedCopilot: true,
   } satisfies UserNavigationSettings,
 });
 
-Object.assign(globalThis, {
+const restoreGlobals = patchGlobals({
   useUserSettings: () => ({ settings }),
 });
 
-const { useLinkedPullRequestListNavigation } =
-  await import('../app/composables/useLinkedPullRequestListNavigation');
+afterAll(() => {
+  restoreGlobals();
+});
 
 const issue = { owner: 'acme', repo: 'widgets', number: 4 };
 const pullRequest = { owner: 'acme', repo: 'widgets', number: 12 };
 
 const click = (preview: boolean, payload: LinkedPullRequestCountClickPayload) => {
   settings.value = {
-    navigation: { linkTarget: 'gitpulse', previewSingleLinkedPullRequest: preview },
+    navigation: {
+      linkTarget: 'gitpulse',
+      previewSingleLinkedPullRequest: preview,
+      hideUnrequestedCopilot: true,
+    },
   };
   const opened: Array<typeof pullRequest> = [];
   const list = useLinkedPullRequestListNavigation((identity) => {

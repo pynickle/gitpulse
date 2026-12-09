@@ -1,20 +1,23 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-const reactions = await import('../shared/utils/reactions');
-
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/copilot-review', () => import('../shared/utils/copilot-review'));
-mock.module('#shared/types/comment-moderation', () => import('../shared/types/comment-moderation'));
-
-const {
-  assignCommitCheckRollups,
-  enrichPRTimelineWithReviewData,
+import {
+  applyPRAutomaticBaseChanges,
+  applyPRForcePushRefs,
+  applyPRStackChanges,
   fetchPRReviewMetadata,
+  fetchPRTimelineSupplement,
+} from '../server/utils/github-pr-timeline-supplement-utils';
+import {
   normalizeIssueTimelineEvent,
   normalizePRTimelineEvent,
+  omitSkippedTimelineEvents,
+} from '../server/utils/github-timeline-normalizers';
+import {
+  assignCommitCheckRollups,
+  enrichPRTimelineWithReviewData,
   normalizeTimelineStateItems,
   sortTimelineItems,
-} = await import('../server/utils/github-timeline-utils');
+} from '../server/utils/github-timeline-post-processing-utils';
 
 const context = { owner: 'gitpulse', repo: 'gitpulse' };
 
@@ -33,6 +36,36 @@ const normalizeIssueTimeline = (rawEvents: Record<string, any>[]) =>
   normalizeTimelineStateItems(
     sortTimelineItems(rawEvents.map((rawEvent) => normalizeIssueTimelineEvent(rawEvent, context)))
   );
+
+describe('timeline events sent to the client', () => {
+  test('omits a user mention from an issue timeline and a pull timeline', () => {
+    const rawEvents = [
+      {
+        event: 'commented',
+        id: 1,
+        actor: user('sourcery-ai[bot]'),
+        body: 'Sorry @pynickle',
+        created_at: '2026-11-28T05:20:48Z',
+      },
+      {
+        event: 'mentioned',
+        id: 2,
+        actor: user('pynickle'),
+        created_at: '2026-11-28T05:20:50Z',
+      },
+      {
+        event: 'subscribed',
+        id: 3,
+        actor: user('pynickle'),
+        created_at: '2026-11-28T05:20:51Z',
+      },
+    ];
+    const visible = omitSkippedTimelineEvents(rawEvents);
+
+    expect(normalizeIssueTimeline(visible).map((item) => item.eventType)).toEqual(['commented']);
+    expect(normalizePullTimeline(visible).map((item) => item.eventType)).toEqual(['commented']);
+  });
+});
 
 describe('issue timeline REST event normalization', () => {
   test('maps a sub-issue target from repository metadata when REST omits its URL', () => {
@@ -188,6 +221,48 @@ describe('issue timeline REST event normalization', () => {
     });
     expect(item.subIssue).toBeUndefined();
   });
+
+  test('maps a connected pull request subject from its type when REST omits the web URL', () => {
+    const item = normalizeIssueTimelineEvent(
+      {
+        id: 37952393970,
+        node_id: 'COE_lADOLt7AZM8AAAABbi6n188AAAAI1iOS8g',
+        event: 'connected',
+        actor: user('CerikoSky'),
+        created_at: '2026-12-02T11:42:55Z',
+        subject: {
+          type: 'pull_request',
+          number: 3989,
+          title: 'chore(jij): 移除 JiJ',
+          state: 'open',
+          url: 'https://api.github.com/repos/PCL-Community/PCL-CE/pulls/3989',
+          repository: {
+            name: 'PCL-CE',
+            full_name: 'PCL-Community/PCL-CE',
+            owner: { login: 'PCL-Community' },
+          },
+        },
+      },
+      context
+    );
+
+    expect(item).toMatchObject({
+      kind: 'event',
+      eventType: 'connected',
+      subject: {
+        resourceType: 'pull-request',
+        number: 3989,
+        title: 'chore(jij): 移除 JiJ',
+        state: 'open',
+        repository: {
+          name: 'PCL-CE',
+          nameWithOwner: 'PCL-Community/PCL-CE',
+          owner: { login: 'PCL-Community' },
+        },
+      },
+    });
+    expect(item.source).toBeUndefined();
+  });
 });
 
 describe('PR timeline server normalization', () => {
@@ -209,6 +284,58 @@ describe('PR timeline server normalization', () => {
       actor: { login: 'viadanna' },
       copilotWorkType: 'review',
     });
+  });
+
+  test('keeps archived and unarchived as real events instead of degrading them', () => {
+    for (const event of ['archived', 'unarchived']) {
+      const [item] = normalizePRTimelineEvent(
+        { id: 9, event, actor: user('moderator'), created_at: '2026-11-24T13:21:46Z' },
+        context
+      );
+
+      expect(item).toMatchObject({
+        kind: 'event',
+        eventType: event,
+        actor: { login: 'moderator' },
+      });
+      expect(item.displayText).toBeUndefined();
+    }
+  });
+
+  test('maps a subject-only connected event to the existing reference renderer', () => {
+    for (const event of ['connected', 'disconnected']) {
+      const [item] = normalizePRTimelineEvent(
+        {
+          id: 123,
+          node_id: 'COE_linked_issue',
+          event,
+          actor: user('CerikoSky'),
+          created_at: '2026-12-02T11:42:55Z',
+          subject: {
+            number: 3757,
+            title: '[C#]: 无法删除模组：资源文件正在被占用',
+            state: 'open',
+            repository: {
+              name: 'PCL-CE',
+              full_name: 'PCL-Community/PCL-CE',
+              owner: { login: 'PCL-Community' },
+            },
+          },
+        },
+        context
+      );
+
+      expect(item).toMatchObject({
+        eventType: event,
+        source: {
+          resourceType: 'issue',
+          number: 3757,
+          title: '[C#]: 无法删除模组：资源文件正在被占用',
+          state: 'open',
+          repository: { nameWithOwner: 'PCL-Community/PCL-CE' },
+        },
+      });
+    }
   });
 
   test('attaches the actual Copilot effort to its submitted review', () => {
@@ -725,5 +852,401 @@ describe('timeline commit verification and check rollups', () => {
     expect(items[0]?.commit?.checkRollup).toEqual(rollup);
     expect(items[1]?.commit?.checkRollup).toBeNull();
     expect(items[2]?.commit?.checkRollup).toBeUndefined();
+  });
+});
+
+describe('force-push events', () => {
+  // REST reports a force push with no ref and no commits; GraphQL knows both. The
+  // event's own node id is the same in both APIs, which is how they are joined.
+  // REST carries both a numeric event id and a node id; the numeric one must not be
+  // mistaken for the node id GraphQL keys on.
+  const restForcePush = (event: string, nodeId: string, createdAt: string, id = 36907013486) => ({
+    event,
+    id,
+    node_id: nodeId,
+    created_at: createdAt,
+    actor: user('pynickle'),
+    commit_id: null,
+    commit_url: null,
+  });
+
+  test('fills a force-pushed branch and its commits from the GraphQL refs', () => {
+    const timeline = normalizePullTimeline([
+      restForcePush('head_ref_force_pushed', 'HRFPE_one', '2026-11-22T05:50:35Z'),
+      restForcePush('base_ref_force_pushed', 'BRFPE_two', '2026-11-22T05:49:58Z'),
+    ]);
+
+    applyPRForcePushRefs(timeline, [
+      {
+        id: 'HRFPE_one',
+        refName: 'stack/reb-03',
+        beforeOid: 'd116a1d33bc23e3ac3556ea782b714eea075babd',
+        afterOid: '06e80370cd900edd211dc580a990e3a6b216b3ab',
+      },
+      {
+        id: 'BRFPE_two',
+        refName: 'stack/reb-02',
+        beforeOid: '11263214ca7ba2be31f06e02a47a40f9cfecec0c',
+        afterOid: 'f7076f1615b7308d9680cca8df8b46361c0b22d9',
+      },
+    ]);
+
+    const head = timeline.find((item) => item.eventType === 'head_ref_force_pushed');
+    const base = timeline.find((item) => item.eventType === 'base_ref_force_pushed');
+    expect(head?.ref?.name).toBe('stack/reb-03');
+    expect(head?.beforeCommit?.oid).toBe('d116a1d33bc23e3ac3556ea782b714eea075babd');
+    expect(head?.afterCommit?.oid).toBe('06e80370cd900edd211dc580a990e3a6b216b3ab');
+    expect(base?.ref?.name).toBe('stack/reb-02');
+    expect(base?.beforeCommit?.oid).toBe('11263214ca7ba2be31f06e02a47a40f9cfecec0c');
+  });
+
+  test('leaves a force push alone when GraphQL named no other event', () => {
+    const timeline = normalizePullTimeline([
+      restForcePush('head_ref_force_pushed', 'HRFPE_unmatched', '2026-11-22T05:50:35Z'),
+    ]);
+
+    applyPRForcePushRefs(timeline, []);
+
+    const [item] = timeline;
+    // REST named neither, and GraphQL had nothing to add.
+    expect(item.ref?.name).toBeUndefined();
+    expect(item.beforeCommit).toBeUndefined();
+    expect(item.afterCommit).toBeUndefined();
+  });
+});
+
+describe('automatic base changes and stack membership', () => {
+  const restEvent = (event: string, nodeId: string) => ({
+    event,
+    id: 37368257702,
+    node_id: nodeId,
+    created_at: '2026-11-26T12:44:29Z',
+    actor: user('Chiloven945'),
+    commit_id: null,
+    commit_url: null,
+  });
+
+  test('fills an automatic base change from the GraphQL bases', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('automatic_base_change_succeeded', 'ABCSE_one'),
+      restEvent('automatic_base_change_failed', 'ABCFE_two'),
+    ]);
+
+    applyPRAutomaticBaseChanges(timeline, [
+      { id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' },
+      { id: 'ABCFE_two', oldBase: 'feat/old', newBase: 'dev' },
+    ]);
+
+    const succeeded = timeline.find((item) => item.eventType === 'automatic_base_change_succeeded');
+    const failed = timeline.find((item) => item.eventType === 'automatic_base_change_failed');
+    expect(succeeded?.kind).toBe('event');
+    expect(succeeded?.oldBase).toBe('feat/video-background');
+    expect(succeeded?.newBase).toBe('dev');
+    expect(failed?.oldBase).toBe('feat/old');
+    expect(failed?.newBase).toBe('dev');
+  });
+
+  test('leaves an automatic base change without branches when GraphQL named no match', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('automatic_base_change_succeeded', 'ABCSE_unmatched'),
+    ]);
+
+    applyPRAutomaticBaseChanges(timeline, []);
+
+    const [item] = timeline;
+    expect(item?.oldBase).toBeUndefined();
+    expect(item?.newBase).toBeUndefined();
+    expect(item?.displayText).toBeUndefined();
+  });
+
+  test('fills a stack membership change and does not treat it as an unsupported stub', () => {
+    const timeline = normalizePullTimeline([
+      restEvent('added_to_stack', 'ATSE_one'),
+      restEvent('removed_from_stack', 'RFSE_two'),
+    ]);
+
+    applyPRStackChanges(timeline, [
+      { id: 'ATSE_one', stackNumber: 3855 },
+      { id: 'RFSE_two', stackNumber: 3855 },
+    ]);
+
+    const added = timeline.find((item) => item.eventType === 'added_to_stack');
+    const removed = timeline.find((item) => item.eventType === 'removed_from_stack');
+    expect(added?.kind).toBe('event');
+    expect(added?.displayText).toBeUndefined();
+    expect(added?.stackNumber).toBe(3855);
+    expect(removed?.stackNumber).toBe(3855);
+  });
+
+  test('leaves a stack membership change without a number when GraphQL named no match', () => {
+    const timeline = normalizePullTimeline([restEvent('added_to_stack', 'ATSE_unmatched')]);
+
+    applyPRStackChanges(timeline, []);
+
+    expect(timeline[0]?.kind).toBe('event');
+    expect(timeline[0]?.stackNumber).toBeUndefined();
+    expect(timeline[0]?.displayText).toBeUndefined();
+  });
+});
+
+describe('timeline supplement', () => {
+  const supplementNode = (overrides: Record<string, any> = {}) => ({
+    repository: {
+      pullRequest: {
+        reviewThreads: {
+          nodes: [
+            { id: 'thread-1', isResolved: false, isOutdated: false, comments: { nodes: [] } },
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+        reviews: {
+          nodes: [{ databaseId: 7, isCopilotCodeReview: true, copilotCodeReviewEffort: 'lite' }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+        timelineItems: {
+          nodes: [
+            {
+              id: 'HRFPE_one',
+              ref: { name: 'stack/reb-03' },
+              beforeCommit: { oid: 'd116a1d33bc23e3ac3556ea782b714eea075babd' },
+              afterCommit: { oid: '06e80370cd900edd211dc580a990e3a6b216b3ab' },
+            },
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+        ...overrides,
+      },
+    },
+  });
+
+  test('reads threads, review provenance and force pushes in one request', async () => {
+    const requests: unknown[] = [];
+    const octokit = {
+      graphql: async (query: string, variables: unknown) => {
+        requests.push({ query, variables });
+        return supplementNode();
+      },
+    };
+
+    const supplement = await fetchPRTimelineSupplement(
+      octokit as never,
+      'pynickle',
+      'pynickle',
+      16
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(supplement.reviewThreads.map((thread) => thread.id)).toEqual(['thread-1']);
+    expect(supplement.reviewMetadata.get('7')).toEqual({
+      isCopilotCodeReview: true,
+      copilotReviewEffort: 'lite',
+    });
+    expect(supplement.forcePushRefs).toEqual([
+      {
+        id: 'HRFPE_one',
+        refName: 'stack/reb-03',
+        beforeOid: 'd116a1d33bc23e3ac3556ea782b714eea075babd',
+        afterOid: '06e80370cd900edd211dc580a990e3a6b216b3ab',
+      },
+    ]);
+    expect(supplement.automaticBaseChanges).toEqual([]);
+    expect(supplement.stackChanges).toEqual([]);
+  });
+
+  test('reads automatic base changes and stack numbers from the same request', async () => {
+    const octokit = {
+      graphql: async () =>
+        supplementNode({
+          automaticBaseChanges: {
+            nodes: [{ id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' }],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+          stackChanges: {
+            nodes: [{ id: 'ATSE_one', stackNumber: 3855 }],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        }),
+    };
+
+    const supplement = await fetchPRTimelineSupplement(
+      octokit as never,
+      'PCL-Community',
+      'PCL-CE',
+      3853
+    );
+
+    expect(supplement.automaticBaseChanges).toEqual([
+      { id: 'ABCSE_one', oldBase: 'feat/video-background', newBase: 'dev' },
+    ]);
+    expect(supplement.stackChanges).toEqual([{ id: 'ATSE_one', stackNumber: 3855 }]);
+  });
+
+  test('finishes an overflowing connection from its endCursor instead of page 1', async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const octokit = {
+      graphql: async (_query: string, variables: Record<string, unknown>) => {
+        calls.push(variables);
+        if (calls.length === 1) {
+          return supplementNode({
+            reviewThreads: {
+              nodes: [
+                { id: 'thread-1', isResolved: false, isOutdated: false, comments: { nodes: [] } },
+              ],
+              pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+            },
+          });
+        }
+        return {
+          repository: {
+            pullRequest: {
+              reviewThreads: {
+                nodes: [
+                  { id: 'thread-2', isResolved: false, isOutdated: false, comments: { nodes: [] } },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        };
+      },
+    };
+
+    const supplement = await fetchPRTimelineSupplement(
+      octokit as never,
+      'pynickle',
+      'pynickle',
+      16
+    );
+
+    expect(calls).toEqual([
+      { owner: 'pynickle', repo: 'pynickle', pullNumber: 16 },
+      { owner: 'pynickle', repo: 'pynickle', pullNumber: 16, cursor: 'cursor-1' },
+    ]);
+    expect(supplement.reviewThreads.map((thread) => thread.id)).toEqual(['thread-1', 'thread-2']);
+  });
+
+  test('salvages partial GraphQL data when one supplement field errors', async () => {
+    const octokit = {
+      graphql: async () => {
+        throw Object.assign(new Error('GraphQL partial failure'), {
+          data: supplementNode({
+            reviews: null,
+          }),
+        });
+      },
+    };
+
+    const supplement = await fetchPRTimelineSupplement(
+      octokit as never,
+      'pynickle',
+      'pynickle',
+      16
+    );
+
+    expect(supplement.reviewThreads.map((thread) => thread.id)).toEqual(['thread-1']);
+    expect(supplement.reviewMetadata.size).toBe(0);
+    expect(supplement.forcePushRefs).toEqual([
+      {
+        id: 'HRFPE_one',
+        refName: 'stack/reb-03',
+        beforeOid: 'd116a1d33bc23e3ac3556ea782b714eea075babd',
+        afterOid: '06e80370cd900edd211dc580a990e3a6b216b3ab',
+      },
+    ]);
+  });
+
+  test('keeps page 1 data across all connections when an overflow continuation fails', async () => {
+    let calls = 0;
+    const octokit = {
+      graphql: async (_query: string, variables: Record<string, unknown>) => {
+        calls += 1;
+        if (calls === 1) {
+          return supplementNode({
+            reviewThreads: {
+              nodes: [
+                { id: 'thread-1', isResolved: false, isOutdated: false, comments: { nodes: [] } },
+              ],
+              pageInfo: { hasNextPage: true, endCursor: 'threads-cursor-1' },
+            },
+            reviews: {
+              nodes: [
+                { databaseId: 7, isCopilotCodeReview: true, copilotCodeReviewEffort: 'lite' },
+              ],
+              pageInfo: { hasNextPage: true, endCursor: 'reviews-cursor-1' },
+            },
+            timelineItems: {
+              nodes: [
+                {
+                  id: 'HRFPE_one',
+                  ref: { name: 'stack/reb-03' },
+                  beforeCommit: { oid: 'd116a1d33bc23e3ac3556ea782b714eea075babd' },
+                  afterCommit: { oid: '06e80370cd900edd211dc580a990e3a6b216b3ab' },
+                },
+              ],
+              pageInfo: { hasNextPage: true, endCursor: 'force-cursor-1' },
+            },
+          });
+        }
+        if (variables.cursor === 'reviews-cursor-1') {
+          throw new Error('reviews page 2 failed');
+        }
+        if (variables.cursor === 'threads-cursor-1') {
+          return {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  nodes: [
+                    {
+                      id: 'thread-2',
+                      isResolved: false,
+                      isOutdated: false,
+                      comments: { nodes: [] },
+                    },
+                  ],
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                },
+              },
+            },
+          };
+        }
+        return {
+          repository: {
+            pullRequest: {
+              timelineItems: {
+                nodes: [
+                  {
+                    id: 'BRFPE_two',
+                    ref: { name: 'stack/reb-02' },
+                    beforeCommit: { oid: '11263214ca7ba2be31f06e02a47a40f9cfecec0c' },
+                    afterCommit: { oid: 'f7076f1615b7308d9680cca8df8b46361c0b22d9' },
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        };
+      },
+    };
+
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      const supplement = await fetchPRTimelineSupplement(
+        octokit as never,
+        'pynickle',
+        'pynickle',
+        16
+      );
+
+      expect(supplement.reviewThreads.map((thread) => thread.id)).toEqual(['thread-1', 'thread-2']);
+      expect(supplement.reviewMetadata.get('7')).toEqual({
+        isCopilotCodeReview: true,
+        copilotReviewEffort: 'lite',
+      });
+      expect(supplement.forcePushRefs.map((ref) => ref.id)).toEqual(['HRFPE_one', 'BRFPE_two']);
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 });

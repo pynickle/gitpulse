@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import {
   defineComponent,
@@ -18,16 +18,10 @@ import type {
 } from '#shared/types/release-follows';
 
 import { getFollowedRepositoryQueries } from '../app/composables/followed-repositories/queries';
-import * as searchText from '../shared/utils/release-note-search-text';
+import { createReleaseTimelineSession } from '../app/composables/release-timeline/session';
+import { filterReleaseTimelineGroups } from '../app/utils/filterReleaseTimelineGroups';
 import * as timelineUtils from '../shared/utils/release-timeline';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module('#shared/utils/release-timeline', () => timelineUtils);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
-const { filterReleaseTimelineGroups } = await import('../app/utils/filterReleaseTimelineGroups');
-
-const { createReleaseTimelineSession } =
-  await import('../app/composables/release-timeline/session');
 
 const scopes: EffectScope[] = [];
 const cleanups: (() => Promise<void>)[] = [];
@@ -129,7 +123,7 @@ describe('Release Timeline lifecycle', () => {
   test("a new user cannot restore another user's successful cache after returning", async () => {
     const harness = createHarness();
     const first = harness.open();
-    harness.requests[0]!.resolve(timeline('2026-10-01'));
+    harness.requests[0].resolve(timeline('2026-10-01'));
     await settle();
     first.close();
     harness.login.value = 'hubot';
@@ -147,7 +141,7 @@ describe('Release Timeline lifecycle', () => {
     expect(first.view.loading.value).toBe(false);
     harness.loaded.value = true;
     await nextTick();
-    harness.requests[0]!.resolve(timeline());
+    harness.requests[0].resolve(timeline());
     await settle();
     first.close();
 
@@ -162,26 +156,46 @@ describe('Release Timeline lifecycle', () => {
   test('a failed refresh keeps successful cards, reports lookup failure, and allows a retry', async () => {
     const harness = createHarness();
     const first = harness.open();
-    harness.requests[0]!.resolve(timeline('2026-10-01'));
+    harness.requests[0].resolve(timeline('2026-10-01'));
     await settle();
     const refresh = first.view.fetchTimeline();
-    harness.requests[1]!.reject(new Error('Temporarily unavailable'));
+    harness.requests[1].reject(new Error('Temporarily unavailable'));
     await refresh;
     expect(first.view.groups.value).toEqual(timeline('2026-10-01').groups);
     expect(first.view.error.value).toBe('Temporarily unavailable');
     expect(first.view.loading.value).toBe(false);
-    expect(first.view.transientRepos.value).toEqual([repository]);
+    expect(first.view.transientRepos.value).toEqual([]);
+    expect(first.view.canRetry.value).toBe(true);
 
     first.close();
     const second = harness.open();
     expect(second.view.groups.value).toEqual(timeline('2026-10-01').groups);
-    expect(second.view.hasLookupFailures.value).toBe(true);
+    expect(second.view.hasLookupFailures.value).toBe(false);
+    expect(second.view.canRetry.value).toBe(true);
     expect(harness.requests).toHaveLength(2);
     const retry = second.view.fetchTimeline();
-    harness.requests[2]!.resolve(timeline());
+    harness.requests[2].resolve(timeline());
     await retry;
     expect(second.view.groups.value).toEqual(timeline().groups);
     expect(second.view.error.value).toBeNull();
+  });
+
+  test('a round where every repository is unavailable is not a load failure', async () => {
+    const harness = createHarness();
+    const { view } = harness.open();
+    harness.requests[0].resolve({
+      groups: [],
+      unavailableIds: [repository.id],
+      transientIds: [],
+    });
+    await settle();
+    expect(view.error.value).toBeNull();
+    expect(view.groups.value).toEqual([]);
+    expect(view.unavailableRepos.value).toEqual([repository]);
+    expect(view.transientRepos.value).toEqual([]);
+    expect(view.canRetry.value).toBe(false);
+    expect(view.partial.value).toBe(false);
+    expect(view.hasLookupFailures.value).toBe(true);
   });
 
   test.each(['success', 'failure'] as const)(
@@ -191,12 +205,12 @@ describe('Release Timeline lifecycle', () => {
       const { view } = harness.open();
       const refresh = view.fetchTimeline();
       if (outcome === 'success') {
-        harness.requests[0]!.resolve({
+        harness.requests[0].resolve({
           ...timeline('2026-09-30'),
           unavailableIds: [repository.id],
         });
       } else {
-        harness.requests[0]!.reject(new Error('Old request failed'));
+        harness.requests[0].reject(new Error('Old request failed'));
       }
       await settle();
       expect(view.loading.value).toBe(true);
@@ -204,7 +218,7 @@ describe('Release Timeline lifecycle', () => {
       expect(view.hasLookupFailures.value).toBe(false);
       expect(view.groups.value).toEqual([]);
 
-      harness.requests[1]!.resolve(timeline());
+      harness.requests[1].resolve(timeline());
       await refresh;
       expect(view.loading.value).toBe(false);
       expect(view.groups.value).toEqual(timeline().groups);
@@ -214,7 +228,7 @@ describe('Release Timeline lifecycle', () => {
   test('changing follows keeps successful cards, and returning to cached follows invalidates the intervening request', async () => {
     const harness = createHarness();
     const { view } = harness.open();
-    harness.requests[0]!.resolve(timeline('2026-10-01'));
+    harness.requests[0].resolve(timeline('2026-10-01'));
     await settle();
 
     harness.repositories.value = [repository, { id: 'R_tools', owner: 'octo', name: 'tools' }];
@@ -225,7 +239,7 @@ describe('Release Timeline lifecycle', () => {
     harness.repositories.value = [repository];
     await nextTick();
     expect(view.loading.value).toBe(false);
-    harness.requests[1]!.resolve({ ...timeline(), transientIds: [repository.id] });
+    harness.requests[1].resolve({ ...timeline(), transientIds: [repository.id] });
     await settle();
     expect(view.groups.value).toEqual(timeline('2026-10-01').groups);
     expect(view.hasLookupFailures.value).toBe(false);
@@ -235,7 +249,7 @@ describe('Release Timeline lifecycle', () => {
   test('a context change invalidates a response already queued before Vue updates the view', async () => {
     const harness = createHarness();
     const { view } = harness.open();
-    harness.requests[0]!.resolve(timeline());
+    harness.requests[0].resolve(timeline());
     harness.repositories.value = [];
     await settle();
 
@@ -249,7 +263,7 @@ describe('Release Timeline lifecycle', () => {
   test('switching users clears the old Timeline and rejects the old refresh even with identical follows', async () => {
     const harness = createHarness();
     const { view } = harness.open();
-    harness.requests[0]!.resolve(timeline('2026-10-01'));
+    harness.requests[0].resolve(timeline('2026-10-01'));
     await settle();
     const oldRefresh = view.fetchTimeline();
 
@@ -262,13 +276,13 @@ describe('Release Timeline lifecycle', () => {
     harness.loaded.value = true;
     await nextTick();
     expect(harness.requests).toHaveLength(3);
-    harness.requests[1]!.resolve({ ...timeline('2026-09-30'), unavailableIds: [repository.id] });
+    harness.requests[1].resolve({ ...timeline('2026-09-30'), unavailableIds: [repository.id] });
     await oldRefresh;
     expect(view.groups.value).toEqual([]);
     expect(view.hasLookupFailures.value).toBe(false);
     expect(view.loading.value).toBe(true);
 
-    harness.requests[2]!.resolve(timeline());
+    harness.requests[2].resolve(timeline());
     await settle();
     expect(view.groups.value).toEqual(timeline().groups);
   });
@@ -276,7 +290,7 @@ describe('Release Timeline lifecycle', () => {
   test('leaving discards a pending refresh and returning reuses the last successful Timeline', async () => {
     const harness = createHarness();
     const first = harness.open();
-    harness.requests[0]!.resolve(timeline('2026-10-01'));
+    harness.requests[0].resolve(timeline('2026-10-01'));
     await settle();
 
     const refresh = first.view.fetchTimeline();
@@ -286,9 +300,9 @@ describe('Release Timeline lifecycle', () => {
     expect(second.view.loading.value).toBe(false);
     expect(harness.requests).toHaveLength(2);
 
-    harness.requests[1]!.resolve({ ...timeline(), unavailableIds: [repository.id] });
+    harness.requests[1].resolve({ ...timeline(), unavailableIds: [repository.id] });
     await refresh;
-    expect(second.view.hasLookupFailures.value).toBe(true);
+    expect(second.view.hasLookupFailures.value).toBe(false);
     second.close();
     const third = harness.open();
     expect(third.view.groups.value).toEqual(timeline('2026-10-01').groups);
@@ -302,7 +316,7 @@ describe('Release Timeline lifecycle', () => {
 
     harness.repositories.value = [];
     await nextTick();
-    harness.requests[0]!.resolve(timeline());
+    harness.requests[0].resolve(timeline());
     await settle();
 
     expect(view.groups.value).toEqual([]);
@@ -374,7 +388,7 @@ test('search requires every term on one release across repository, title and tag
   const filter = shallowRef({ ...searchFilter(), query: 'OCTO/widgets 3.12' });
   const app = createHarness(undefined, filter);
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       R_widgets: {
         ...searchPage('R_widgets', [
@@ -396,7 +410,7 @@ test('search handles literal terms, phrases and numeric version boundaries in th
   const filter = shallowRef(searchFilter());
   const app = createHarness(undefined, filter);
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       R_widgets: {
         ...searchPage('R_widgets', [
@@ -445,7 +459,7 @@ test('optional note search uses full readable Markdown and code while excluding 
   const filter = shallowRef(searchFilter());
   const app = createHarness(undefined, filter);
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         {
@@ -499,7 +513,7 @@ test('notes search ANDs repository, local date and prerelease filters while pres
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve({
+  app.requests[0].resolve({
     ...round({
       A: searchPage('A', [
         { id: 10, publishedAt: '2026-10-15T12:00:00Z', description: 'feature', isPrerelease: true },
@@ -541,7 +555,7 @@ test('coordinated rounds expose the shared timestamp, retain buffers and resume 
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const first = harness.open();
-  harness.requests[0]!.resolve(
+  harness.requests[0].resolve(
     round({
       A: releasePage('A', ['2026-10-15', '2026-10-10'], 'A1'),
       B: releasePage('B', ['2026-10-12', '2026-09-01'], 'B1'),
@@ -553,8 +567,8 @@ test('coordinated rounds expose the shared timestamp, retain buffers and resume 
   first.close();
   const { view } = harness.open();
   const loading = view.loadOlder();
-  expect(harness.requests[1]!.input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
-  harness.requests[1]!.resolve(
+  expect(harness.requests[1].input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
+  harness.requests[1].resolve(
     round({ A: releasePage('A', ['2026-08-01'], null), B: releasePage('B', [], null) })
   );
   await loading;
@@ -583,7 +597,7 @@ test('later pages recover unknown publications, keep cumulative coverage and dis
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = harness.open();
-  harness.requests[0]!.resolve({
+  harness.requests[0].resolve({
     ...round({
       A: releasePage('A', ['2026-10-10'], 'A1'),
       B: releasePage('B', ['2026-09-01'], 'B1'),
@@ -593,7 +607,7 @@ test('later pages recover unknown publications, keep cumulative coverage and dis
   await settle();
   expect(view.loadedNewCount.value).toBe(0);
   const loading = view.loadOlder();
-  harness.requests[1]!.resolve(
+  harness.requests[1].resolve(
     round({ A: releasePage('A', ['2026-10-12'], 'A2'), B: releasePage('B', ['2026-08-01'], 'B2') })
   );
   await loading;
@@ -601,7 +615,7 @@ test('later pages recover unknown publications, keep cumulative coverage and dis
   expect(view.loadedNewCount.value).toBe(1);
   expect(saved.map((item) => item.tagName)).toEqual(['2026-10-12']);
   const rest = view.loadOlder();
-  harness.requests[2]!.resolve(
+  harness.requests[2].resolve(
     round({ A: releasePage('A', ['2026-07-01'], null), B: releasePage('B', [], null) })
   );
   await rest;
@@ -617,25 +631,27 @@ test('partial windows do not retract when a missing repository returns and retry
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = harness.open();
-  harness.requests[0]!.resolve(
+  harness.requests[0].resolve(
     round({ A: releasePage('A', ['2026-10-01'], 'A1'), B: { status: 'transient' } })
   );
   await settle();
   expect(view.partial.value).toBe(true);
+  expect(view.transientRepos.value.map((item) => item.id)).toEqual(['B']);
+  expect(view.unavailableRepos.value).toEqual([]);
   const retry = view.retryFailed();
-  expect(harness.requests[1]!.input).toEqual({ cursors: { B: null } });
-  harness.requests[1]!.resolve(round({ B: releasePage('B', ['2026-10-12'], 'B1') }));
+  expect(harness.requests[1].input).toEqual({ cursors: { B: null } });
+  harness.requests[1].resolve(round({ B: releasePage('B', ['2026-10-12'], 'B1') }));
   await retry;
   expect(dates(view)).toEqual(['2026-10-12', '2026-10-01']);
   expect(view.partial.value).toBe(true);
   const older = view.loadOlder();
-  expect(harness.requests[2]!.input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
-  harness.requests[2]!.resolve(round({ A: { status: 'transient' }, B: { status: 'transient' } }));
+  expect(harness.requests[2].input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
+  harness.requests[2].resolve(round({ A: { status: 'transient' }, B: { status: 'transient' } }));
   await older;
   expect(dates(view)).toEqual(['2026-10-12', '2026-10-01']);
   const again = view.retryFailed();
-  expect(harness.requests[3]!.input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
-  harness.requests[3]!.resolve(
+  expect(harness.requests[3].input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
+  harness.requests[3].resolve(
     round({ A: releasePage('A', [], null), B: releasePage('B', ['2026-09-01'], null) })
   );
   await again;
@@ -643,18 +659,60 @@ test('partial windows do not retract when a missing repository returns and retry
   expect(view.hasMore.value).toBe(false);
 });
 
+test('a refresh that finds every repository unavailable drops the previous cards', async () => {
+  const harness = createHarness();
+  harness.repositories.value = [{ id: 'A', owner: 'octo', name: 'A' }];
+  const { view } = harness.open();
+  harness.requests[0].resolve(round({ A: releasePage('A', ['2026-10-01'], 'A1') }));
+  await settle();
+  const refresh = view.fetchTimeline();
+  harness.requests[1].resolve({
+    groups: [],
+    unavailableIds: ['A'],
+    transientIds: [],
+    pages: { A: { status: 'unavailable' } },
+  });
+  await refresh;
+  expect(view.groups.value).toEqual([]);
+  expect(view.error.value).toBeNull();
+  expect(view.unavailableRepos.value.map((item) => item.id)).toEqual(['A']);
+  expect(view.canRetry.value).toBe(false);
+  expect(view.partial.value).toBe(false);
+  expect(view.hasMore.value).toBe(false);
+});
+
+test('an unavailable retry clears partial coverage when no older pages remain', async () => {
+  const harness = createHarness();
+  harness.repositories.value = [
+    { id: 'A', owner: 'octo', name: 'A' },
+    { id: 'B', owner: 'octo', name: 'B' },
+  ];
+  const { view } = harness.open();
+  harness.requests[0].resolve(
+    round({ A: releasePage('A', ['2026-10-01'], null), B: { status: 'transient' } })
+  );
+  await settle();
+  expect(view.partial.value).toBe(true);
+  const retry = view.retryFailed();
+  harness.requests[1].resolve(round({ B: { status: 'unavailable' } }));
+  await retry;
+  expect(view.partial.value).toBe(false);
+  expect(view.hasMore.value).toBe(false);
+  expect(view.error.value).toBeNull();
+  expect(view.unavailableRepos.value.map((item) => item.id)).toEqual(['B']);
+  expect(dates(view)).toEqual(['2026-10-01']);
+});
+
 test('empty displayable pages retain continuation without automatically fetching another page', async () => {
   const harness = createHarness();
   const { view } = harness.open();
-  harness.requests[0]!.resolve(round({ R_widgets: releasePage('R_widgets', [], 'next') }));
+  harness.requests[0].resolve(round({ R_widgets: releasePage('R_widgets', [], 'next') }));
   await settle();
   expect(view.groups.value).toEqual([]);
   expect(view.hasMore.value).toBe(true);
   expect(harness.requests).toHaveLength(1);
   const load = view.loadOlder();
-  harness.requests[1]!.resolve(
-    round({ R_widgets: releasePage('R_widgets', ['2026-09-01'], null) })
-  );
+  harness.requests[1].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-09-01'], null) }));
   await load;
   expect(dates(view)).toEqual(['2026-09-01']);
 });
@@ -670,7 +728,7 @@ test('hiding prereleases updates the loaded count while retaining manual continu
   const { view } = harness.open();
   const previewPage = releasePage('R_widgets', ['2026-10-15'], 'next');
   previewPage.releases[0]!.isPrerelease = true;
-  harness.requests[0]!.resolve({
+  harness.requests[0].resolve({
     ...round({ R_widgets: previewPage }),
     refresh: { previousBaseline: '2026-10-01T00:00:00Z', startedAt: '2026-10-16T00:00:00Z' },
   });
@@ -683,10 +741,8 @@ test('hiding prereleases updates the loaded count while retaining manual continu
   expect(view.hasMore.value).toBe(true);
   expect(harness.requests).toHaveLength(1);
   const load = view.loadOlder();
-  expect(harness.requests[1]!.input).toEqual({ cursors: { R_widgets: 'next' } });
-  harness.requests[1]!.resolve(
-    round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], null) })
-  );
+  expect(harness.requests[1].input).toEqual({ cursors: { R_widgets: 'next' } });
+  harness.requests[1].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], null) }));
   await load;
   expect(
     view.visibleGroups.value.flatMap((group) => group.items.map((item) => item.tagName))
@@ -721,7 +777,7 @@ test('the loaded new count follows repository, local-date and title filters with
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve({
+  app.requests[0].resolve({
     ...round({
       A: releasePage('A', ['2026-10-15', '2026-10-10'], 'A1'),
       B: releasePage('B', ['2026-10-12'], null),
@@ -744,7 +800,7 @@ test('the loaded new count follows repository, local-date and title filters with
   expect(view.visibleGroups.value).toEqual([]);
   expect(view.hasMore.value).toBe(true);
   const load = view.loadOlder();
-  app.requests[1]!.resolve(round({ A: releasePage('A', ['2026-10-13'], null) }));
+  app.requests[1].resolve(round({ A: releasePage('A', ['2026-10-13'], null) }));
   await load;
   expect(saved.map((item) => item.tagName)).toEqual(['2026-10-13']);
   expect(view.loadedNewCount.value).toBe(0);
@@ -767,12 +823,10 @@ test('a delayed merge snapshot cannot restore cleared history and a failed save 
     clear: async () => ({ baseline: null, records: [], revision: 3 }),
   });
   const first = app.open();
-  app.requests[0]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
+  app.requests[0].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
   await settle();
   const loading = first.view.loadOlder();
-  app.requests[1]!.resolve(
-    round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], 'second') })
-  );
+  app.requests[1].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], 'second') }));
   await settle();
   await first.view.clearRecovered();
   merge.resolve({
@@ -784,7 +838,7 @@ test('a delayed merge snapshot cannot restore cleared history and a failed save 
   expect(first.view.recoveredRecords.value).toEqual([]);
   fail = true;
   const next = first.view.loadOlder();
-  app.requests[2]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-14'], null) }));
+  app.requests[2].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-14'], null) }));
   await next;
   expect(first.view.persistenceError.value).toBe('Save failed');
   expect(dates(first.view)).toContain('2026-10-14');
@@ -812,7 +866,7 @@ test('clearing history completes across leaving and returning without hiding a f
     merge: async () => ({ baseline: null, revision: 1, records: [retained] }),
   });
   const first = app.open();
-  app.requests[0]!.resolve({
+  app.requests[0].resolve({
     ...round({ R_widgets: releasePage('R_widgets', [], null) }),
     persistenceError: 'Baseline save failed',
   });
@@ -832,11 +886,11 @@ test('clearing history completes across leaving and returning without hiding a f
 test('successful retry removes the retry action after a wholly failed refresh', async () => {
   const app = createHarness();
   const { view } = app.open();
-  app.requests[0]!.resolve(round({ R_widgets: { status: 'transient' } }));
+  app.requests[0].resolve(round({ R_widgets: { status: 'transient' } }));
   await settle();
   expect(view.canRetry.value).toBe(true);
   const retry = view.retryFailed();
-  app.requests[1]!.resolve(round({ R_widgets: releasePage('R_widgets', [], null) }));
+  app.requests[1].resolve(round({ R_widgets: releasePage('R_widgets', [], null) }));
   await retry;
   expect(view.canRetry.value).toBe(false);
 });
@@ -844,10 +898,10 @@ test('successful retry removes the retry action after a wholly failed refresh', 
 test('an incomplete page exposes its usable cards but retries the same cursor until the full page succeeds', async () => {
   const app = createHarness();
   const { view } = app.open();
-  app.requests[0]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
+  app.requests[0].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
   await settle();
   const next = view.loadOlder();
-  app.requests[1]!.resolve(
+  app.requests[1].resolve(
     round({
       R_widgets: {
         ...releasePage('R_widgets', ['2026-10-12'], 'second'),
@@ -859,8 +913,8 @@ test('an incomplete page exposes its usable cards but retries the same cursor un
   expect(dates(view)).toContain('2026-10-12');
   expect(view.canRetry.value).toBe(true);
   const retry = view.retryFailed();
-  expect(app.requests[2]!.input).toEqual({ cursors: { R_widgets: 'first' } });
-  app.requests[2]!.resolve(
+  expect(app.requests[2].input).toEqual({ cursors: { R_widgets: 'first' } });
+  app.requests[2].resolve(
     round({ R_widgets: releasePage('R_widgets', ['2026-10-12', '2026-09-01'], null) })
   );
   await retry;
@@ -876,10 +930,10 @@ test('account switching rejects a pending history mutation even when follows mat
     clear: async () => ({ baseline: null, revision: 1, records: [] }),
   });
   const { view } = app.open();
-  app.requests[0]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
+  app.requests[0].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'first') }));
   await settle();
   const loading = view.loadOlder();
-  app.requests[1]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], null) }));
+  app.requests[1].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-12'], null) }));
   await settle();
   const oldRecord = { ...view.groups.value[0]!.items[0]!, discoveredAt: '2026-10-15T00:00:00Z' };
   app.login.value = 'other';
@@ -887,7 +941,7 @@ test('account switching rejects a pending history mutation even when follows mat
   merge.resolve({ baseline: null, revision: 10, records: [oldRecord] });
   await loading;
   expect(view.recoveredRecords.value).toEqual([]);
-  app.requests[2]!.resolve(round({ R_widgets: releasePage('R_widgets', [], null) }));
+  app.requests[2].resolve(round({ R_widgets: releasePage('R_widgets', [], null) }));
   await settle();
   expect(view.recoveredRecords.value).toEqual([]);
 });
@@ -899,7 +953,7 @@ test('equal-time cards remain visible and the refresh marker is exposed only aft
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve({
+  app.requests[0].resolve({
     ...round({
       A: releasePage('A', ['2026-10-10'], 'A1'),
       B: releasePage('B', ['2026-10-10', '2026-09-01'], 'B1'),
@@ -911,7 +965,7 @@ test('equal-time cards remain visible and the refresh marker is exposed only aft
   expect(view.baselineExposed.value).toBe(false);
   expect(view.loadedNewCount.value).toBe(2);
   const older = view.loadOlder();
-  app.requests[1]!.resolve(round({ A: releasePage('A', [], null), B: releasePage('B', [], null) }));
+  app.requests[1].resolve(round({ A: releasePage('A', [], null), B: releasePage('B', [], null) }));
   await older;
   expect(view.baselineExposed.value).toBe(true);
 });
@@ -924,7 +978,7 @@ test('notes search preserves the loaded window until an explicit older round rev
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve({
+  app.requests[0].resolve({
     ...round({
       A: {
         ...searchPage('A', [
@@ -965,8 +1019,8 @@ test('notes search preserves the loaded window until an explicit older round rev
   await settle();
   expect(app.requests).toHaveLength(1);
   const older = view.loadOlder();
-  expect(app.requests[1]!.input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
-  app.requests[1]!.resolve(round({ A: releasePage('A', [], null), B: releasePage('B', [], null) }));
+  expect(app.requests[1].input).toEqual({ cursors: { A: 'A1', B: 'B1' } });
+  app.requests[1].resolve(round({ A: releasePage('A', [], null), B: releasePage('B', [], null) }));
   await older;
   expect(visibleKeys(view)).toEqual(['A:2']);
   expect(view.hasMore.value).toBe(false);
@@ -982,7 +1036,7 @@ test('notes matches remain isolated when repositories contain the same numeric r
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       A: searchPage('A', [{ id: 7, description: `${'intro '.repeat(120)}heliopause` }]),
       B: searchPage('B', [{ id: 7, description: `${'intro '.repeat(120)}magnetopause` }]),
@@ -1005,7 +1059,7 @@ test('an empty notes search retains partial coverage and allows explicit retry a
     { id: 'B', owner: 'octo', name: 'B' },
   ];
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       A: {
         ...searchPage('A', [{ id: 1, description: 'ordinary changes' }]),
@@ -1022,8 +1076,8 @@ test('an empty notes search retains partial coverage and allows explicit retry a
   expect(view.hasMore.value).toBe(true);
   expect(app.requests).toHaveLength(1);
   const retry = view.retryFailed();
-  expect(app.requests[1]!.input).toEqual({ cursors: { B: null } });
-  app.requests[1]!.resolve(
+  expect(app.requests[1].input).toEqual({ cursors: { B: null } });
+  app.requests[1].resolve(
     round({
       B: searchPage('B', [
         {
@@ -1044,8 +1098,8 @@ test('an empty notes search retains partial coverage and allows explicit retry a
   expect(view.hasMore.value).toBe(true);
   expect(app.requests).toHaveLength(2);
   const older = view.loadOlder();
-  expect(app.requests[2]!.input).toEqual({ cursors: { A: 'A1' } });
-  app.requests[2]!.resolve(
+  expect(app.requests[2].input).toEqual({ cursors: { A: 'A1' } });
+  app.requests[2].resolve(
     round({
       A: searchPage('A', [
         {
@@ -1070,7 +1124,7 @@ test('refresh replaces searchable notes when the repository and release ids stay
   });
   const app = createHarness(undefined, filter);
   const { view } = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         { id: 41, description: `${'intro '.repeat(120)}retiredtoken` },
@@ -1080,7 +1134,7 @@ test('refresh replaces searchable notes when the repository and release ids stay
   await settle();
   expect(visibleKeys(view)).toEqual(['R_widgets:41']);
   const refresh = view.fetchTimeline();
-  app.requests[1]!.resolve(
+  app.requests[1].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         { id: 41, description: `${'intro '.repeat(120)}replacementtoken` },
@@ -1102,7 +1156,7 @@ test('cached notes survive returning to the view and are discarded across accoun
   });
   const app = createHarness(undefined, filter);
   const first = app.open();
-  app.requests[0]!.resolve(
+  app.requests[0].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         { id: 41, description: `${'intro '.repeat(120)}firstaccount` },
@@ -1119,7 +1173,7 @@ test('cached notes survive returning to the view and are discarded across accoun
   app.login.value = 'other';
   await settle();
   expect(visibleKeys(view)).toEqual([]);
-  app.requests[1]!.resolve(
+  app.requests[1].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         { id: 41, description: `${'intro '.repeat(120)}secondaccount` },
@@ -1136,7 +1190,7 @@ test('cached notes survive returning to the view and are discarded across accoun
   app.login.value = 'other';
   await settle();
   expect(visibleKeys(view)).toEqual([]);
-  app.requests[2]!.resolve(
+  app.requests[2].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         { id: 41, description: `${'intro '.repeat(120)}newsession` },
@@ -1165,11 +1219,11 @@ test('notes search does not filter or suppress recovered release history', async
     filter
   );
   const { view } = app.open();
-  app.requests[0]!.resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'next') }));
+  app.requests[0].resolve(round({ R_widgets: releasePage('R_widgets', ['2026-10-10'], 'next') }));
   await settle();
   expect(visibleKeys(view)).toEqual([]);
   const older = view.loadOlder();
-  app.requests[1]!.resolve(
+  app.requests[1].resolve(
     round({
       R_widgets: searchPage('R_widgets', [
         {

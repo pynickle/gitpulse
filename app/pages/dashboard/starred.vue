@@ -7,6 +7,7 @@ import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverl
 import RepoItem from '~/components/dashboard/RepoItem.vue';
 import type { SegmentedOption } from '~/components/ui/FilterSegmentedControl.vue';
 import FilterSegmentedControl from '~/components/ui/FilterSegmentedControl.vue';
+import PageErrorState from '~/components/ui/PageErrorState.vue';
 import type { StarredDirection, StarredSort } from '~/composables/useStarredRepos';
 
 const { t } = useI18n();
@@ -139,8 +140,8 @@ watch(requestedUser, () => {
   >
     <div class="starred-page">
       <div class="starred-page__header">
-        <h1 class="title is-5 mb-0 is-flex is-align-items-center">
-          <StarIcon :size="18" class="mr-2" aria-hidden="true" />
+        <h1 class="starred-page__title">
+          <StarIcon :size="18" aria-hidden="true" />
           {{ pageTitle }}
         </h1>
 
@@ -163,12 +164,12 @@ watch(requestedUser, () => {
       </div>
 
       <div class="starred-page__body">
-        <div v-if="error" class="notification is-danger is-light starred-page__error">
-          <p class="mb-2">{{ t('starred.error') }}</p>
-          <button type="button" class="button is-small is-danger is-outlined" @click="handleRetry">
-            {{ t('starred.retry') }}
-          </button>
-        </div>
+        <PageErrorState
+          v-if="error"
+          :title="t('starred.error')"
+          :description="error"
+          @retry="handleRetry"
+        />
 
         <div v-else-if="loading" class="starred-page__empty" aria-busy="true">
           <LoaderCircleIcon :size="22" class="spin-animation" aria-hidden="true" />
@@ -210,16 +211,23 @@ watch(requestedUser, () => {
   margin-bottom: 1rem;
 }
 
+.starred-page__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+  color: var(--gitpulse-text-strong);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.125;
+}
+
 .starred-page__controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
   min-width: 0;
-}
-
-.starred-page__error {
-  margin-bottom: 1rem;
 }
 
 .starred-page__empty {
@@ -256,9 +264,9 @@ watch(requestedUser, () => {
 </style>
 
 <style lang="scss">
-/* The overlay frame's card-content has a 2rem bottom padding; strip it so the
+/* The overlay frame's content has a 2rem bottom padding; strip it so the
    sticky pagination bar sits flush with the bottom of the scrollport. */
-.card-content.starred-page-content {
+.detail-frame__content.starred-page-content {
   padding-bottom: 0;
 }
 </style>

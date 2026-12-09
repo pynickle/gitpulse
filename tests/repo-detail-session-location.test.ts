@@ -2,21 +2,12 @@ import { describe, expect, mock, test } from 'bun:test';
 
 import { reactive } from 'vue';
 
-const dashboardUrlNavigationUtils = await import('../app/utils/dashboardUrlNavigationUtils');
-const getQueryParamValue = await import('../app/utils/getQueryParamValue');
-const repoIssuePrSearchQuery = await import('../app/utils/repoIssuePrSearchQuery');
-
-mock.module('~/utils/dashboardUrlNavigationUtils', () => dashboardUrlNavigationUtils);
-mock.module('~/utils/getQueryParamValue', () => getQueryParamValue);
-mock.module('~/utils/repoIssuePrSearchQuery', () => repoIssuePrSearchQuery);
-
-const { createRepoDetailLocation } =
-  await import('../app/composables/repo-detail-session/location');
+import { createRepoDetailLocation } from '../app/composables/repo-detail-session/location';
 
 const createHarness = (query: Record<string, unknown> = {}) => {
   const route = reactive({
     path: '/dashboard',
-    query: { repo: 'octo/repo', ...query } as Record<string, unknown>,
+    query: { repo: 'octo/repo', ...query },
   });
   const replace = mock(async (location: { query?: Record<string, unknown> }) => {
     if (location.query) {
@@ -190,5 +181,59 @@ describe('repo detail session location', () => {
     expect(route.query.section).toBeUndefined();
     expect(route.query.repoPage).toBeUndefined();
     expect(route.query.repoState).toBeUndefined();
+    expect(route.query.repoSort).toBeUndefined();
+    expect(route.query.repoQuery).toBeUndefined();
+  });
+
+  test('restores and syncs repoSort and repoQuery for list panels', async () => {
+    const { route, location } = createHarness({
+      section: 'issues',
+      repoState: 'closed',
+      repoSort: 'reactions-desc',
+      repoQuery: 'label:bug',
+      repoPage: '2',
+    });
+
+    expect(location.listSort.value).toBe('reactions-desc');
+    expect(location.listQuery.value).toBe('label:bug');
+
+    await location.setListQuery('author:octocat');
+    expect(location.listQuery.value).toBe('author:octocat');
+    expect(location.resumeListPage.value).toBe(1);
+    expect(route.query.repoQuery).toBe('author:octocat');
+    expect(route.query.repoPage).toBeUndefined();
+
+    await location.selectListSort('created-asc');
+    expect(location.listSort.value).toBe('created-asc');
+    expect(route.query.repoSort).toBe('created-asc');
+
+    await location.selectListSort('updated-desc');
+    expect(route.query.repoSort).toBeUndefined();
+
+    await location.selectPanel('pulls');
+    expect(location.listQuery.value).toBe('');
+    expect(location.listSort.value).toBe('updated-desc');
+    expect(route.query.repoQuery).toBeUndefined();
+    expect(route.query.repoSort).toBeUndefined();
+  });
+
+  test('updates state or sort alongside a rewritten query in one URL replace', async () => {
+    const { route, replace, location } = createHarness({
+      section: 'issues',
+      repoQuery: 'label:bug is:closed sort:created-asc',
+    });
+
+    await location.selectListState('open', 'label:bug sort:created-asc');
+    expect(location.listState.value).toBe('open');
+    expect(location.listQuery.value).toBe('label:bug sort:created-asc');
+    expect(route.query.repoQuery).toBe('label:bug sort:created-asc');
+    expect(replace).toHaveBeenCalledTimes(1);
+
+    await location.selectListSort('comments-desc', 'label:bug');
+    expect(location.listSort.value).toBe('comments-desc');
+    expect(location.listQuery.value).toBe('label:bug');
+    expect(route.query.repoSort).toBe('comments-desc');
+    expect(route.query.repoQuery).toBe('label:bug');
+    expect(replace).toHaveBeenCalledTimes(2);
   });
 });

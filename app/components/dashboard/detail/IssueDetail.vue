@@ -5,10 +5,10 @@
     @scroll="onCompactHeaderScroll"
     media="(max-width: 1024px)"
   >
-    <div class="columns" :class="{ 'columns--detail-sidebar-hidden': detailSidebarHidden }">
+    <div class="detail-columns" :class="{ 'detail-columns--sidebar-hidden': detailSidebarHidden }">
       <ScrollArea
         @scroll-element="mainColumnRef = $event"
-        class="column detail-main-column"
+        class="detail-main-column"
         @scroll="onCompactHeaderScroll"
         media="(min-width: 1025px)"
       >
@@ -42,13 +42,14 @@
 
         <hr />
 
-        <div class="issue-detail__timeline mt-4">
+        <div class="issue-detail__timeline">
           <IssueTimelineEvents
             :timeline="timeline"
             :loading="loadingTimeline"
             :repo-owner="resolvedRepoOwner"
             :repo-name="resolvedRepoName"
             :issue-number="currentIssue.number"
+            :active-milestone="activeMilestone"
             :has-next-page="hasNextTimelinePage"
             :loading-more="loadingMoreTimeline"
             @switch-issue="switchToIssue"
@@ -59,11 +60,7 @@
         </div>
       </ScrollArea>
 
-      <ScrollArea
-        class="column detail-sidebar-column"
-        :inert="detailSidebarHidden || undefined"
-        media="(max-width: 1024px)"
-      >
+      <DetailSidebarColumn :hidden="detailSidebarHidden">
         <ScrollArea class="sidebar-scroll" media="(min-width: 1025px)">
           <IssueTypeCard
             :issue-type="currentIssue?.type"
@@ -89,6 +86,14 @@
             @update:assignees="updateAssignees"
           />
 
+          <DetailMilestone
+            :milestone="currentIssue?.milestone ?? null"
+            :can-edit-milestone="canEditMilestone"
+            :number="currentIssue?.number || null"
+            :repo-info="repoInfo"
+            @update:milestone="updateMilestone"
+          />
+
           <IssueActions
             :is-locked="isLocked"
             :can-lock-issue="canLockIssue"
@@ -105,7 +110,7 @@
             @add-timeline-event="addTimelineEvent"
           />
         </ScrollArea>
-      </ScrollArea>
+      </DetailSidebarColumn>
     </div>
   </ScrollArea>
 </template>
@@ -116,10 +121,14 @@ import { computed, ref, watch } from 'vue';
 import type { IssueAssigneeMutationResponse, IssueAssigneeUser } from '#shared/types/assignees';
 import type { IssueDetailPayload, IssueDuplicateTarget } from '#shared/types/issues';
 import type { RepositoryLabel } from '#shared/types/labels';
+import type { RepositoryMilestone } from '#shared/types/milestones';
 import type { DashboardNotification } from '#shared/types/notifications';
+import { resolveDetailSidebarMetadataCount } from '#shared/utils/detail-overlay-presentation';
 import { readSubIssueProgress, toSubIssueIdentity } from '#shared/utils/sub-issues';
 import DetailAssignees from '~/components/dashboard/detail/DetailAssignees.vue';
 import DetailLabels from '~/components/dashboard/detail/DetailLabels.vue';
+import DetailMilestone from '~/components/dashboard/detail/DetailMilestone.vue';
+import DetailSidebarColumn from '~/components/dashboard/detail/DetailSidebarColumn.vue';
 import IssueActions from '~/components/dashboard/issue/IssueActions.vue';
 import IssueHeader from '~/components/dashboard/issue/IssueHeader.vue';
 import IssueTimelineEvents from '~/components/dashboard/issue/IssueTimelineEvents.vue';
@@ -127,6 +136,7 @@ import IssueTypeCard from '~/components/dashboard/issue/IssueTypeCard.vue';
 import LinkedPullRequestList from '~/components/dashboard/issue/LinkedPullRequestList.vue';
 import SubIssueList from '~/components/dashboard/issue/SubIssueList.vue';
 import ScrollArea from '~/components/ui/ScrollArea.vue';
+import { useDetailOverlayChrome } from '~/composables/useDetailOverlayChrome';
 import type { IssueTimelineItem } from '~/composables/useIssueTimelineEvents';
 import { normalizeRepoPermissions } from '~/utils/createEmptyRepoPermissions';
 import { formatPageMetaDescription } from '~/utils/formatPageMetaDescription';
@@ -167,6 +177,7 @@ const hasNextTimelinePage = ref(false);
 const loadingMoreTimeline = ref(false);
 const apiFetch = useGitPulseApiFetch();
 const { user: sessionUser } = useUserSession();
+const detailOverlayChrome = useDetailOverlayChrome();
 const detailScrollRef = ref<HTMLElement | null>(null);
 const mainColumnRef = ref<HTMLElement | null>(null);
 const detailHeaderRef = ref<HTMLElement | null>(null);
@@ -234,6 +245,19 @@ const canEditAssignees = computed(() => {
   return repoPermissions.value.canEditAssignees;
 });
 
+const canEditMilestone = computed(() => {
+  return repoPermissions.value.canEditMilestone;
+});
+
+const activeMilestone = computed(() =>
+  currentIssue.value?.milestone
+    ? {
+        number: currentIssue.value.milestone.number,
+        title: currentIssue.value.milestone.title,
+      }
+    : null
+);
+
 const issueAssignees = computed<IssueAssigneeUser[]>(() => {
   if (Array.isArray(currentIssue.value?.assignees)) {
     return currentIssue.value.assignees;
@@ -262,6 +286,14 @@ const updateLabels = (labels: RepositoryLabel[]) => {
 
 const updateIssueType = (issueType: IssueDetailPayload['type']) => {
   currentIssue.value.type = issueType;
+};
+
+const updateMilestone = (milestone: RepositoryMilestone | null) => {
+  currentIssue.value = {
+    ...currentIssue.value,
+    milestone,
+  };
+  void fetchTimeline();
 };
 
 const updateAssignees = (assignees: IssueAssigneeUser[], issue?: IssueAssigneeMutationResponse) => {
@@ -443,6 +475,30 @@ watch(
 );
 
 watch(
+  () => ({
+    available: Boolean(
+      resolvedRepoOwner.value && resolvedRepoName.value && currentIssue.value?.number
+    ),
+    locked: isLocked.value,
+    metadataCount: resolveDetailSidebarMetadataCount({
+      kind: 'issue',
+      labelCount: currentIssue.value?.labels?.length ?? 0,
+      assigneeCount: issueAssignees.value.length,
+      hasIssueType: Boolean(currentIssue.value?.type),
+    }),
+  }),
+  (state) => {
+    if (!detailOverlayChrome) return;
+    detailOverlayChrome.setComposerAvailability({
+      available: state.available,
+      locked: state.locked,
+    });
+    detailOverlayChrome.setMetadataCount(state.metadataCount);
+  },
+  { immediate: true }
+);
+
+watch(
   () => issue,
   (newIssue) => {
     timelineRequestId.value += 1;
@@ -466,7 +522,7 @@ watch(
   overflow: hidden;
 }
 
-.detail-scroll :deep(.columns) {
+.detail-scroll :deep(.detail-columns) {
   height: 100%;
   min-height: 0;
   align-items: stretch;
@@ -498,7 +554,14 @@ watch(
 }
 
 .issue-detail__timeline {
+  margin-top: 1rem;
   padding-bottom: 5rem;
+}
+
+@media (max-width: 1024px) {
+  .issue-detail__timeline {
+    padding-bottom: 1.5rem;
+  }
 }
 
 @include detail-sidebar-stacking('.detail-scroll');

@@ -6,7 +6,7 @@ reference. Every version below was read from the package registries at that time
 selected pair is pinned in `flutter/pubspec.yaml` (Dart) and
 `flutter/tool/document_viewer/package.json` (the in-page renderer).
 
-This note records the comparison. [ADR 0028](../adr/0028-flutter-document-webview-boundary.md)
+This note records the comparison. [ADR 0028](../../flutter/docs/adr/0028-flutter-document-webview-boundary.md)
 records the decision that follows from it.
 
 ## What has to be decided

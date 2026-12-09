@@ -2,12 +2,17 @@ import { describe, expect, test } from 'bun:test';
 
 import { buildReleaseTimelineGridRows } from '../app/utils/buildReleaseTimelineGridRows';
 import {
+  resolveReleaseTimelineBackToTopDurationMs,
+  resolveReleaseTimelineBackToTopFrame,
+} from '../app/utils/resolveReleaseTimelineBackToTopFrame';
+import {
   resolveReleaseTimelineColumnCount,
   RELEASE_TIMELINE_PHONE_MEDIA,
   RELEASE_TIMELINE_TABLET_MEDIA,
   resolveReleaseTimelineColumnCountFromMedia,
 } from '../app/utils/resolveReleaseTimelineColumnCount';
 import { resolveReleaseTimelineVisibleRange } from '../app/utils/resolveReleaseTimelineVisibleRange';
+import { shouldShowReleaseTimelineBackToTop } from '../app/utils/shouldShowReleaseTimelineBackToTop';
 import type { ReleaseTimelineGroup, TimelineRelease } from '../shared/types/release-follows';
 
 const release = (id: number, overrides: Partial<TimelineRelease> = {}): TimelineRelease => ({
@@ -166,5 +171,58 @@ describe('resolveReleaseTimelineVisibleRange', () => {
         minVisibleRows: 1,
       })
     ).toEqual({ start: 0, end: 0 });
+  });
+});
+
+describe('release timeline back-to-top scrolling', () => {
+  test('shows the control only after scrolling one viewport with a known viewport height', () => {
+    expect(shouldShowReleaseTimelineBackToTop(0, 800)).toBe(false);
+    expect(shouldShowReleaseTimelineBackToTop(799, 800)).toBe(false);
+    expect(shouldShowReleaseTimelineBackToTop(800, 800)).toBe(true);
+    expect(shouldShowReleaseTimelineBackToTop(400, 0)).toBe(false);
+  });
+
+  test('jumps instantly under reduced motion and scales duration monotonically with distance up to a cap', () => {
+    expect(resolveReleaseTimelineBackToTopDurationMs(2400, true)).toBe(0);
+
+    const short = resolveReleaseTimelineBackToTopDurationMs(800, false);
+    const medium = resolveReleaseTimelineBackToTopDurationMs(2400, false);
+    const huge = resolveReleaseTimelineBackToTopDurationMs(40_000, false);
+    expect(short).toBeGreaterThan(0);
+    expect(medium).toBeGreaterThanOrEqual(short);
+    expect(huge).toBeGreaterThanOrEqual(medium);
+    expect(huge).toBe(resolveReleaseTimelineBackToTopDurationMs(100_000, false));
+  });
+
+  test('eases out toward the top and completes at the duration or immediately when duration is 0', () => {
+    expect(
+      resolveReleaseTimelineBackToTopFrame({
+        startScrollTop: 1600,
+        elapsedMs: 0,
+        durationMs: 0,
+      })
+    ).toEqual({ scrollTop: 0, done: true });
+
+    const start = resolveReleaseTimelineBackToTopFrame({
+      startScrollTop: 800,
+      elapsedMs: 0,
+      durationMs: 400,
+    });
+    const mid = resolveReleaseTimelineBackToTopFrame({
+      startScrollTop: 800,
+      elapsedMs: 200,
+      durationMs: 400,
+    });
+    const end = resolveReleaseTimelineBackToTopFrame({
+      startScrollTop: 800,
+      elapsedMs: 400,
+      durationMs: 400,
+    });
+
+    expect(start).toEqual({ scrollTop: 800, done: false });
+    expect(mid.done).toBe(false);
+    expect(mid.scrollTop).toBeGreaterThan(0);
+    expect(mid.scrollTop).toBeLessThan(400);
+    expect(end).toEqual({ scrollTop: 0, done: true });
   });
 });

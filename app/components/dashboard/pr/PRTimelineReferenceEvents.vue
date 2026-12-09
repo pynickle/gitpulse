@@ -1,10 +1,30 @@
 <template>
-  <template v-if="isSourceReferenceEvent">
+  <template v-if="item.eventType === 'connected' && item.source">
+    connected this PR to
+    <ReferenceSubject
+      :ref-subject="item.source"
+      :cross-repository="isOtherRepository(item.source)"
+      @switch-issue="handleSwitchIssue"
+      @switch-pull-request="handleSwitchPullRequest"
+    />
+  </template>
+
+  <template v-else-if="item.eventType === 'disconnected' && item.source">
+    disconnected this PR from
+    <ReferenceSubject
+      :ref-subject="item.source"
+      :cross-repository="isOtherRepository(item.source)"
+      @switch-issue="handleSwitchIssue"
+      @switch-pull-request="handleSwitchPullRequest"
+    />
+  </template>
+
+  <template v-else-if="isSourceReferenceEvent">
     <template v-if="!grouped">{{ sourceReferencePrefix }}</template>
     <a
       href="#"
       @click.prevent="switchToIssueOrPR(item.source)"
-      class="tag is-activity ml-1 is-info is-light"
+      class="gp-tag gp-tag--activity gp-tag--info"
     >
       {{ item.source?.title || '#' + item.source?.number }}
     </a>
@@ -17,11 +37,11 @@
       :href="item.commit.commitUrl"
       target="_blank"
       rel="noopener"
-      class="tag is-activity ml-1 is-light is-family-monospace"
+      class="gp-tag gp-tag--activity pr-timeline-ref__sha"
     >
       {{ item.commit?.oid?.slice(0, 7) || t('prReview.commitFallbackRef') }}
     </a>
-    <span v-else class="tag is-activity ml-1 is-light is-family-monospace">
+    <span v-else class="gp-tag gp-tag--activity pr-timeline-ref__sha">
       {{ item.commit?.oid?.slice(0, 7) || t('prReview.commitFallbackRef') }}
     </span>
   </template>
@@ -31,7 +51,7 @@
     <a
       href="#"
       @click.prevent="switchToIssueOrPR(item.duplicate)"
-      class="tag is-activity ml-1 is-info is-light"
+      class="gp-tag gp-tag--activity gp-tag--info"
     >
       {{ item.duplicate?.title }} #{{ item.duplicate?.number }}
     </a>
@@ -42,7 +62,7 @@
     <a
       href="#"
       @click.prevent="switchToIssueOrPR(item.duplicate)"
-      class="tag is-activity ml-1 is-info is-light"
+      class="gp-tag gp-tag--activity gp-tag--info"
     >
       {{ item.duplicate?.title }} #{{ item.duplicate?.number }}
     </a>
@@ -72,7 +92,7 @@
     <a
       href="#"
       @click.prevent="switchToIssueOrPR(item.parent)"
-      class="tag is-activity ml-1 is-info is-light"
+      class="gp-tag gp-tag--activity gp-tag--info"
     >
       {{ item.parent?.title }} #{{ item.parent?.number }}
     </a>
@@ -130,22 +150,21 @@ const handleSwitchIssue = (owner: string, repo: string, issueNumber: number) => 
   emit('switch-issue', owner, repo, issueNumber);
 };
 
-const sourceReferencePrefix = computed(() => {
-  switch (item.eventType) {
-    case 'connected':
-      return 'connected this PR to';
-    case 'disconnected':
-      return 'disconnected this PR from';
-    case 'cross-referenced':
-      return 'referenced this in';
-    default:
-      return 'referenced this PR in';
-  }
-});
+const handleSwitchPullRequest = (owner: string, repo: string, pullNumber: number) => {
+  emit('switch-pull-request', owner, repo, pullNumber);
+};
 
-const isSourceReferenceEvent = computed(() =>
-  ['connected', 'disconnected', 'cross-referenced'].includes(item.eventType ?? '')
+const isOtherRepository = (reference?: TimelineReference | null) => {
+  const nameWithOwner = reference?.repository?.nameWithOwner;
+  if (!nameWithOwner) return false;
+  return nameWithOwner.toLowerCase() !== repoFullName.toLowerCase();
+};
+
+const sourceReferencePrefix = computed(() =>
+  item.eventType === 'cross-referenced' ? 'referenced this in' : 'referenced this PR in'
 );
+
+const isSourceReferenceEvent = computed(() => item.eventType === 'cross-referenced');
 
 const switchToIssueOrPR = (reference?: TimelineReference) => {
   if (!reference?.number) return;
@@ -162,3 +181,13 @@ const switchToIssueOrPR = (reference?: TimelineReference) => {
   emit('switch-issue', parsed.owner, parsed.repo, reference.number);
 };
 </script>
+
+<style scoped lang="scss">
+.gp-tag--activity {
+  margin-left: 0.25rem;
+}
+
+.pr-timeline-ref__sha {
+  font-family: var(--gitpulse-code-font-family);
+}
+</style>

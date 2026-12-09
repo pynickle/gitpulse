@@ -1,14 +1,15 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
 
 import { useAutocompletePanel } from '../app/composables/useAutocompletePanel';
 import { useCompactCount } from '../app/composables/useCompactCount';
+import { useComposerPresentation } from '../app/composables/useComposerPresentation';
 import { useRefreshableView } from '../app/composables/useRefreshableView';
-import * as dashboardTargets from '../app/utils/dashboardUrlNavigationUtils';
-import { getQueryParamValue } from '../app/utils/getQueryParamValue';
-import { parseGitHubRepoPath } from '../app/utils/parseGitHubRepoPath';
-import { createSessionLruCache } from '../app/utils/sessionLruCache';
+import { useRepoFiles } from '../app/composables/useRepoFiles';
+import * as dashboardTargets from '../app/utils/dashboardUrlTarget';
+import * as repoFileContent from '../app/utils/repoFileContent';
+import * as repoFileTree from '../app/utils/repoFileTree';
 import { tokenizeCodeLine } from '../app/utils/tokenizeCodeLine';
 import * as composerPresentation from '../shared/utils/composer-presentation';
 import * as mentions from '../shared/utils/markdown-mentions';
@@ -18,14 +19,6 @@ import * as pointer from '../shared/utils/unified-diff-pointer';
 import { compileVue } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
 import { createVueDom } from './helpers/vue-dom';
-
-// Resolve Nuxt's alias to the real shared module for the production composable.
-mock.module('#shared/utils/composer-presentation', () => composerPresentation);
-const { useComposerPresentation } = await import('../app/composables/useComposerPresentation');
-mock.module('~/utils/getQueryParamValue', () => ({ getQueryParamValue }));
-mock.module('~/utils/parseGitHubRepoPath', () => ({ parseGitHubRepoPath }));
-mock.module('~/utils/sessionLruCache', () => ({ createSessionLruCache }));
-const { useRepoFiles } = await import('../app/composables/useRepoFiles');
 
 const empty = defineComponent({ setup: () => () => h('span') });
 const i18n = { useI18n: () => ({ t: (key: string) => key }) };
@@ -52,28 +45,50 @@ const Composer = await compileVue('app/components/dashboard/composer/MarkdownCom
   '~/components/ui/MarkdownRenderer.vue': { default: empty },
   '~/components/ui/ScrollArea.vue': { default: ScrollArea },
 });
-const FileView = await compileVue('app/components/dashboard/repo-files/RepoFileView.vue', {
-  '@lucide/vue': Object.fromEntries(
-    [
-      'ArrowLeftIcon',
-      'CheckIcon',
-      'ChevronRightIcon',
-      'CopyIcon',
-      'DownloadIcon',
-      'FileIcon',
-      'FolderIcon',
-      'HouseIcon',
-      'LoaderCircleIcon',
-      'PanelLeftCloseIcon',
-      'PanelLeftOpenIcon',
-      'TextWrapIcon',
-    ].map((name) => [name, empty])
-  ),
-  '~/components/dashboard/FloatingRefreshButton.vue': { default: empty },
-  '~/components/dashboard/repo-files/BranchSelector.vue': { default: empty },
-  '~/components/ui/ScrollArea.vue': { default: ScrollArea },
-  '../../../utils/dashboardUrlNavigationUtils': dashboardTargets,
-});
+const treeIcons = Object.fromEntries(
+  [
+    'ChevronRightIcon',
+    'FileIcon',
+    'FolderIcon',
+    'LoaderCircleIcon',
+    'PanelLeftCloseIcon',
+    'PanelLeftOpenIcon',
+  ].map((name) => [name, empty])
+);
+const TreeSidebar = await compileVue(
+  'app/components/dashboard/repo-files/RepoFileTreeSidebar.vue',
+  {
+    '@lucide/vue': treeIcons,
+    '~/components/ui/ScrollArea.vue': { default: ScrollArea },
+    '~/utils/repoFileTree': repoFileTree,
+  },
+  {
+    compactRepoFileTreeRows: '~/utils/repoFileTree',
+    isSingleChildDirectoryChain: '~/utils/repoFileTree',
+  }
+);
+const FileView = await compileVue(
+  'app/components/dashboard/repo-files/RepoFileView.vue',
+  {
+    '@lucide/vue': Object.fromEntries(
+      ['ArrowLeftIcon', 'FileIcon', 'FolderIcon', 'HouseIcon', 'LoaderCircleIcon'].map((name) => [
+        name,
+        empty,
+      ])
+    ),
+    '~/components/dashboard/FloatingRefreshButton.vue': { default: empty },
+    '~/components/dashboard/repo-files/BranchSelector.vue': { default: empty },
+    '~/components/dashboard/repo-files/RepoFileTreeSidebar.vue': { default: TreeSidebar },
+    '~/utils/repoFileContent': repoFileContent,
+    '../../../utils/dashboardUrlTarget': dashboardTargets,
+  },
+  {
+    decodeRepoFileBase64: '~/utils/repoFileContent',
+    decodeRepoFileText: '~/utils/repoFileContent',
+    formatRepoFileSize: '~/utils/repoFileContent',
+    isBinaryRepoFile: '~/utils/repoFileContent',
+  }
+);
 
 test('the production file tree saves its viewport position and restores it when reopened', async () => {
   const dom = createVueDom({
@@ -173,7 +188,9 @@ test('the production composer synchronizes the native writer with its managed pr
 
 test('the production Diff Viewer navigates and virtualizes against its viewport, and Unified Diff pans its own horizontal viewport', async () => {
   const frames = new Map<number, FrameRequestCallback>();
+  const timers = new Map<number, () => void>();
   let frameId = 0;
+  let timerId = 0;
   const dom = createVueDom({
     useI18n: i18n.useI18n,
     useCompactCount,
@@ -191,6 +208,14 @@ test('the production Diff Viewer navigates and virtualizes against its viewport,
   dom.window.cancelAnimationFrame = (id) => {
     frames.delete(id);
   };
+  dom.window.setTimeout = ((callback: () => void) => {
+    const id = ++timerId;
+    timers.set(id, callback);
+    return id;
+  }) as unknown as typeof dom.window.setTimeout;
+  dom.window.clearTimeout = ((id: number) => {
+    timers.delete(id);
+  }) as unknown as typeof dom.window.clearTimeout;
   const flush = async () => {
     for (let i = 0; i < 6; i++) {
       await nextTick();
@@ -284,7 +309,8 @@ test('the production Diff Viewer navigates and virtualizes against its viewport,
     await flush();
     expect(viewport.scrollTop).toBe(13040);
     expect(view.root.querySelector<HTMLElement>('.pr-review-diff-viewer__body')!.scrollTop).toBe(0);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    for (const callback of Array.from(timers.values())) callback();
+    timers.clear();
     viewport.scrollTop = 0;
     viewport.dispatchEvent(new dom.window.Event('scroll'));
     await flush();

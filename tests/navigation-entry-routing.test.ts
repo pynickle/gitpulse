@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { DashboardNavigationEntry } from '../app/utils/dashboardUrlNavigationUtils';
+import type { DashboardNavigationEntry } from '../app/utils/dashboardNavigationEntry';
 import {
   applyLogicalNavigationEvent,
   createLogicalNavigationState,
@@ -263,6 +263,54 @@ describe('routeToNavigationEntry', () => {
       repoPage: '3',
       repoState: 'closed',
     });
+
+    const searchedEntry = derive('/dashboard', {
+      tab: 'repos',
+      repo: 'octo/repo',
+      section: 'pulls',
+      repoState: 'closed',
+      repoSort: 'comments-desc',
+      repoQuery: 'author:alice',
+    });
+
+    expect(searchedEntry).toEqual({
+      type: 'repository',
+      data: {
+        owner: 'octo',
+        repo: 'repo',
+        branch: undefined,
+        tab: 'repos',
+        section: 'pulls',
+        repoPage: undefined,
+        repoState: 'closed',
+        repoSort: 'comments-desc',
+        repoQuery: 'author:alice',
+      },
+    });
+
+    expect(resolveNavigationEntryRoute(searchedEntry).query).toEqual({
+      tab: 'repos',
+      repo: 'octo/repo',
+      branch: undefined,
+      section: 'pulls',
+      repoPage: undefined,
+      repoState: 'closed',
+      repoSort: 'comments-desc',
+      repoQuery: 'author:alice',
+    });
+
+    expect(
+      isSameNavigationEntry(searchedEntry, {
+        ...searchedEntry!,
+        data: { ...searchedEntry!.data, repoQuery: 'author:bob' },
+      })
+    ).toBe(false);
+    expect(
+      isSameNavigationEntry(searchedEntry, {
+        ...searchedEntry!,
+        data: { ...searchedEntry!.data, repoSort: 'reactions-desc' },
+      })
+    ).toBe(false);
 
     expect(
       resolveNavigationEntryRoute({
@@ -542,7 +590,7 @@ describe('routeToNavigationEntry / resolveNavigationEntryRoute round trip', () =
     const failures = corpus
       .filter(({ entry }) => {
         const resolved = resolveNavigationEntryRoute(entry);
-        const reparsed = derive(resolved.path, resolved.query as Record<string, unknown>);
+        const reparsed = derive(resolved.path, resolved.query);
         return !isSameNavigationEntry(reparsed, expectedAfterRoundTrip(entry));
       })
       .map(({ label }) => label);
@@ -1170,5 +1218,173 @@ describe('applyLogicalNavigationEvent', () => {
       { type: 'profile', data: { user: 'octocat', tab: undefined } },
     ]);
     expect(result.snapshot.current?.type).toBe('issue');
+  });
+
+  test('derives and resolves milestones-list and milestone-detail with non-default state', () => {
+    expect(derive('/dashboard/milestones', { repo: 'octo/repo' })).toEqual({
+      type: 'milestones-list',
+      data: { owner: 'octo', repo: 'repo' },
+    });
+
+    expect(derive('/dashboard/milestones', { repo: 'octo/repo', state: 'open' })).toEqual({
+      type: 'milestones-list',
+      data: { owner: 'octo', repo: 'repo' },
+    });
+
+    expect(derive('/dashboard/milestones', { repo: 'octo/repo', state: 'closed' })).toEqual({
+      type: 'milestones-list',
+      data: { owner: 'octo', repo: 'repo', state: 'closed' },
+    });
+
+    expect(
+      derive('/dashboard/milestones', { repo: 'octo/repo', milestone: '7', state: 'all' })
+    ).toEqual({
+      type: 'milestone-detail',
+      data: { owner: 'octo', repo: 'repo', number: 7, state: 'all' },
+    });
+
+    expect(
+      resolveNavigationEntryRoute({
+        type: 'milestones-list',
+        data: { owner: 'octo', repo: 'repo', state: 'closed' },
+      })
+    ).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/repo', state: 'closed' },
+    });
+
+    expect(
+      resolveNavigationEntryRoute({
+        type: 'milestone-detail',
+        data: { owner: 'octo', repo: 'repo', number: 7, state: 'all' },
+      })
+    ).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/repo', milestone: '7', state: 'all' },
+    });
+  });
+
+  test('replaces state filter changes in place and pushes list <-> detail navigation', () => {
+    let result = applyRoute(
+      createLogicalNavigationState(),
+      '/dashboard/milestones',
+      { repo: 'octo/repo' },
+      0
+    );
+    result = applyRoute(
+      result.state,
+      '/dashboard/milestones',
+      { repo: 'octo/repo', state: 'closed' },
+      1
+    );
+
+    expect(result.snapshot.history).toEqual([]);
+    expect(result.snapshot.current).toEqual({
+      type: 'milestones-list',
+      data: { owner: 'octo', repo: 'repo', state: 'closed' },
+    });
+
+    result = applyRoute(
+      result.state,
+      '/dashboard/milestones',
+      { repo: 'octo/repo', milestone: '4' },
+      2
+    );
+
+    expect(result.snapshot.history).toEqual([
+      { type: 'milestones-list', data: { owner: 'octo', repo: 'repo', state: 'closed' } },
+    ]);
+    expect(result.snapshot.current).toEqual({
+      type: 'milestone-detail',
+      data: { owner: 'octo', repo: 'repo', number: 4 },
+    });
+
+    result = applyRoute(
+      result.state,
+      '/dashboard/milestones',
+      { repo: 'octo/repo', milestone: '4', state: 'all' },
+      3
+    );
+
+    expect(result.snapshot.history).toEqual([
+      { type: 'milestones-list', data: { owner: 'octo', repo: 'repo', state: 'closed' } },
+    ]);
+    expect(result.snapshot.current).toEqual({
+      type: 'milestone-detail',
+      data: { owner: 'octo', repo: 'repo', number: 4, state: 'all' },
+    });
+  });
+
+  test('empty-stack Back falls back from milestone-detail to milestones-list to repository', () => {
+    let result = applyRoute(
+      createLogicalNavigationState(),
+      '/dashboard/milestones',
+      { repo: 'octo/repo', milestone: '4' },
+      0
+    );
+    expect(result.snapshot.shouldShowHomeButton).toBe(true);
+
+    result = applyLogicalNavigationEvent(result.state, {
+      type: 'back',
+      route: { path: '/dashboard/milestones', query: { repo: 'octo/repo', milestone: '4' } },
+    });
+    expect(result.target).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/repo' },
+    });
+
+    let listColdStart = applyRoute(
+      createLogicalNavigationState(),
+      '/dashboard/milestones',
+      { repo: 'octo/repo' },
+      0
+    );
+    expect(listColdStart.snapshot.shouldShowHomeButton).toBe(true);
+
+    listColdStart = applyLogicalNavigationEvent(listColdStart.state, {
+      type: 'back',
+      route: { path: '/dashboard/milestones', query: { repo: 'octo/repo' } },
+    });
+    expect(listColdStart.target).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/repo',
+        branch: undefined,
+        section: undefined,
+        repoPage: undefined,
+        repoState: undefined,
+        repoSort: undefined,
+        repoQuery: undefined,
+      },
+    });
+  });
+
+  test('returning from milestone-detail to milestones-list (e.g. post-delete) collapses upward so Back skips the deleted detail', () => {
+    let result = applyRoute(
+      createLogicalNavigationState(),
+      '/dashboard',
+      { tab: 'repos', repo: 'octo/repo' },
+      0
+    );
+    result = applyRoute(result.state, '/dashboard/milestones', { repo: 'octo/repo' }, 1);
+    result = applyRoute(
+      result.state,
+      '/dashboard/milestones',
+      { repo: 'octo/repo', milestone: '4' },
+      2
+    );
+    expect(result.snapshot.history.map((entry) => entry.type)).toEqual([
+      'repository',
+      'milestones-list',
+    ]);
+
+    // Deleting the milestone navigates back to the list: detail must not be pushed onto history.
+    result = applyRoute(result.state, '/dashboard/milestones', { repo: 'octo/repo' }, 2);
+    expect(result.snapshot.current).toEqual({
+      type: 'milestones-list',
+      data: { owner: 'octo', repo: 'repo' },
+    });
+    expect(result.snapshot.history.map((entry) => entry.type)).toEqual(['repository']);
   });
 });

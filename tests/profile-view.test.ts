@@ -1,24 +1,28 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import * as icons from '@lucide/vue';
 import { defineComponent, h, nextTick, type PropType } from 'vue';
 
-import * as fetchError from '../app/utils/getFetchErrorMessage';
+import * as userProfile from '../app/composables/useUserProfile';
 import type { UserProfilePayload } from '../shared/types/users';
 import { compileVue } from './helpers/compile-vue';
 import { createVueDom } from './helpers/vue-dom';
-
-mock.module('~/utils/getFetchErrorMessage', () => fetchError);
-const userProfile = await import('../app/composables/useUserProfile');
 const empty = { default: defineComponent(() => () => h('div')) };
 const profileHeader = defineComponent({
   props: { profile: { type: Object as PropType<UserProfilePayload>, required: true } },
   setup: (props) => () => h('h1', props.profile.login),
 });
+const PageErrorState = await compileVue('app/components/ui/PageErrorState.vue', {
+  '@lucide/vue': icons,
+  'vue-i18n': {
+    useI18n: () => ({ t: (key: string) => (key === 'pageError.retry' ? 'Retry' : key) }),
+  },
+});
 const ProfileView = await compileVue(
   'app/components/dashboard/profile/ProfileView.vue',
   {
     '@lucide/vue': icons,
+    '~/components/ui/PageErrorState.vue': { default: PageErrorState },
     '~/components/dashboard/profile/ContributionGraph.vue': empty,
     '~/components/dashboard/profile/ProfileHeader.vue': { default: profileHeader },
     '~/components/dashboard/profile/ProfilePackageList.vue': empty,
@@ -52,17 +56,22 @@ test('a failed bot profile stays in the profile view and retries the same login'
     },
   });
 
+  const flush = async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+      await nextTick();
+    }
+  };
+
   try {
     const { root } = dom.mount(defineComponent(() => () => h(ProfileView, { username: login })));
-    await Bun.sleep(0);
-    await nextTick();
+    await flush();
     expect(root.textContent).toContain('Profile unavailable');
     expect(root.querySelector('h1')).toBeNull();
 
     unavailable = false;
     root.querySelector<HTMLButtonElement>('button')!.click();
-    await Bun.sleep(0);
-    await nextTick();
+    await flush();
 
     expect(root.querySelector('h1')?.textContent).toBe(login);
     expect(root.textContent).not.toContain('Profile unavailable');

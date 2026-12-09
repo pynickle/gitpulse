@@ -1,8 +1,8 @@
 # Flutter Release Timeline App
 
-> Partly superseded: [ADR 0029](adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document records the original brief.
+> Partly superseded: [ADR 0029](../flutter/docs/adr/0029-flutter-phone-only-client.md) removed every desktop target and all wide-screen layout. This document records the original brief.
 
-Status: interview synthesized and published as [GitHub issue #95](https://github.com/pynickle/gitpulse/issues/95), labelled ready-for-agent. The [published-spec local copy](flutter-release-timeline-issue-spec.md) is self-contained. The [implementation plan](flutter-release-timeline-plan.md) retains design rationale and explicitly proposed engineering defaults. No application implementation has started during specification publication.
+Status: the client has shipped. This file is the original brief, published as [GitHub issue #95](https://github.com/pynickle/gitpulse/issues/95). Where this brief and an ADR disagree, the ADR wins. The [published-spec local copy](flutter-release-timeline-issue-spec.md) and the [implementation plan](flutter-release-timeline-plan.md) are the same brief's companions.
 
 ## Explicit requirements
 
@@ -123,7 +123,7 @@ Read-only code investigation established the following constraints; these are fa
 
 ## Decision record
 
-Canonical terminology is recorded in `GLOSSARY.md`. [ADR 0015](adr/0015-flutter-release-timeline-client-boundary.md) records the application and backend boundary. [ADR 0016](adr/0016-flutter-timeline-cache-reconnection.md) records the accepted per-repository reconnection rule. Dependency findings are recorded separately in [the research notes](research/flutter-release-timeline-dependencies.md); that file distinguishes accepted packages from remaining candidates.
+Canonical terminology is recorded in `GLOSSARY.md`. [ADR 0015](adr/0015-flutter-release-timeline-client-boundary.md) records the application and backend boundary. [ADR 0016](../flutter/docs/adr/0016-flutter-timeline-cache-reconnection.md) records the accepted per-repository reconnection rule. Dependency findings are recorded separately in [the research notes](research/flutter-release-timeline-dependencies.md); that file distinguishes accepted packages from remaining candidates.
 
 Native authentication options and baseline side effects are investigated in [the authentication notes](research/flutter-native-auth.md). [ADR 0017](adr/0017-flutter-cookie-session-browser-handoff.md) records the chosen Cookie session and browser/poll handoff.
 

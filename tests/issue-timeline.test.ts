@@ -166,6 +166,7 @@ const IssueTimelineEvents = await compileVue(
     '~/components/dashboard/issue/IssueTimelineReferencedEventCard.vue': { default: empty },
     '~/components/dashboard/timeline/DeferredFloatingMarkdownEditor.vue': { default: empty },
     '~/components/dashboard/timeline/TimelineEventActorRow.vue': { default: TimelineEventActorRow },
+    '~/components/dashboard/timeline/TimelineRenamedTitleEvent.vue': { default: empty },
     '~/components/ui/LoadingIcon.vue': { default: empty },
     '~/composables/useIssueTimelineEvents': timelineEvents,
   }
@@ -261,10 +262,10 @@ test('a parent issue and a blocked-by issue render as links when the timeline in
     })
   );
 
-  const links = Array.from(view.root.querySelectorAll<HTMLAnchorElement>('a.tags'));
+  const links = Array.from(view.root.querySelectorAll<HTMLAnchorElement>('a.gp-tags'));
   expect(
     links.map((link) =>
-      Array.from(link.querySelectorAll('.tag'), (tag) =>
+      Array.from(link.querySelectorAll('.gp-tag'), (tag) =>
         tag.textContent?.replace(/\s+/g, ' ').trim()
       )
     )
@@ -345,7 +346,6 @@ test('a parent issue event without a target explains itself with the unavailable
         h(Unavailable, {
           eventType: 'parent_issue_added',
           reasonCode: 'parent',
-          scope: 'issue',
         }),
     })
   );
@@ -397,8 +397,8 @@ test('a grouped issue activity displays one actor and action before its individu
   const group = view.root.querySelector('.issue-timeline-events__list');
   expect(group?.querySelectorAll('.avatar-stub')).toHaveLength(1);
   expect(group?.querySelector('a')?.getAttribute('href')).toBe('/dashboard/profile?user=octocat');
-  const target = group?.querySelector<HTMLAnchorElement>('a.tags');
-  const tags = Array.from(target?.querySelectorAll('.tag') ?? [], (tag) =>
+  const target = group?.querySelector<HTMLAnchorElement>('a.gp-tags');
+  const tags = Array.from(target?.querySelectorAll('.gp-tag') ?? [], (tag) =>
     tag.textContent?.replace(/\s+/g, ' ').trim()
   );
   expect(tags).toEqual(['Issue #27', 'Build setup']);

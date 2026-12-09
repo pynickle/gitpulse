@@ -1,56 +1,33 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
 
-import * as githubGraphqlUtils from '../server/utils/github-graphql-utils';
-import * as linkedPullRequestTypes from '../shared/types/linked-pull-requests';
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-import * as prChecks from '../shared/utils/pr-checks';
-import * as pullRequestConflicts from '../shared/utils/pull-request-conflicts';
-import * as subIssues from '../shared/utils/sub-issues';
-
-mock.module('#server/utils/github-graphql-utils', () => githubGraphqlUtils);
-mock.module('#shared/types/linked-pull-requests', () => linkedPullRequestTypes);
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-mock.module('#shared/utils/pr-checks', () => prChecks);
-mock.module('#shared/utils/pull-request-conflicts', () => pullRequestConflicts);
-mock.module('#shared/utils/sub-issues', () => subIssues);
-
-const validationUtils = await import('../server/utils/notification-subject-state-validation-utils');
-const linkedPullRequestGraphql = await import('../server/utils/linked-pull-request-graphql-utils');
-const checkRollupGraphql = await import('../server/utils/pr-check-rollup-graphql-utils');
-const subIssueGraphql = await import('../server/utils/sub-issue-graphql-utils');
+import { patchGlobals } from './helpers/globals';
 
 let requestBody: unknown;
 let graphQLRequest: (query: string, variables: Record<string, unknown>) => Promise<unknown>;
 let routedError: unknown;
 
-(
-  globalThis as unknown as {
-    defineEventHandler: typeof defineEventHandler;
-  }
-).defineEventHandler = ((handler: unknown) => handler) as typeof defineEventHandler;
-(
-  globalThis as unknown as {
-    readBody: typeof readBody;
-  }
-).readBody = (async () => requestBody) as typeof readBody;
-(
-  globalThis as unknown as {
-    getGitHubClient: typeof getGitHubClient;
-  }
-).getGitHubClient = (async () => ({
-  graphql: (query: string, variables: Record<string, unknown>) => graphQLRequest(query, variables),
-})) as unknown as typeof getGitHubClient;
+const restoreGlobals = patchGlobals({
+  defineEventHandler: (handler: unknown) => handler,
+  readBody: async () => requestBody,
+  getGitHubClient: async () => ({
+    graphql: (query: string, variables: Record<string, unknown>) =>
+      graphQLRequest(query, variables),
+  }),
+});
 
-mock.module('#server/utils/notification-subject-state-validation-utils', () => validationUtils);
-mock.module('#server/utils/linked-pull-request-graphql-utils', () => linkedPullRequestGraphql);
-mock.module('#server/utils/pr-check-rollup-graphql-utils', () => checkRollupGraphql);
-mock.module('#server/utils/sub-issue-graphql-utils', () => subIssueGraphql);
-mock.module('#server/utils/github-auth-utils', () => ({
+const auth = await import('../server/utils/github-auth-utils');
+void mock.module('#server/utils/github-auth-utils', () => ({
+  ...auth,
   throwGitHubRouteError: (error: unknown) => {
     routedError = error;
     throw new Error('Notification Subject Enrichment route failed');
   },
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/github-auth-utils', () => auth);
+  restoreGlobals();
+});
 
 const handler = (await import('../server/api/notifications/subject-states.post')).default as (
   event: unknown

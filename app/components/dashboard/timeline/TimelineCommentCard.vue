@@ -4,9 +4,9 @@
       ><CommentActions :target="item.moderation"
     /></TimelineCardHeader>
     <CommentBody v-slot="{ body }" :target="item.moderation" :body="item.body">
-      <div class="comment-item__body content">
+      <div class="comment-item__body">
         <MarkdownRenderer v-if="body" :value="body" :repo-owner="repoOwner" :repo-name="repoName" />
-        <p v-else class="has-text-grey is-size-7">
+        <p v-else class="comment-item__empty">
           {{ emptyText ?? t('detailTimeline.noCommentBody') }}
         </p>
       </div>
@@ -19,6 +19,7 @@
       :repo="repoName || ''"
       :target-id="reactionTargetId"
       :initial-items="item.reactions"
+      :can-react="item.canReact"
       defer-viewer-state
     />
   </article>
@@ -48,6 +49,7 @@ interface TimelineCommentCardItem {
   body?: string;
   url?: string;
   reactions?: ReactionSummaryItem[];
+  canReact?: boolean;
 }
 
 const {
@@ -90,6 +92,11 @@ const canShowReactions = computed(
 
 .comment-item__body :deep(*:last-child) {
   margin-bottom: 0;
+}
+
+.comment-item__empty {
+  color: var(--gitpulse-text-muted);
+  font-size: 0.75rem;
 }
 
 .comment-item__reactions {

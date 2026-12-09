@@ -14,7 +14,8 @@ import DashboardPagination from '~/components/dashboard/DashboardPagination.vue'
 import DashboardOverlayFrame from '~/components/dashboard/overlay/DashboardOverlayFrame.vue';
 import ReleaseListItemCard from '~/components/dashboard/releases/ReleaseListItemCard.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
-import { serializeReleaseQuery } from '~/utils/dashboardUrlNavigationUtils';
+import PageErrorState from '~/components/ui/PageErrorState.vue';
+import { serializeReleaseQuery } from '~/utils/dashboardNavigationEntry';
 
 type ReleaseTypeFilter = 'all' | 'stable' | 'prerelease' | 'draft';
 
@@ -205,15 +206,15 @@ watch(repoFullName, () => {
     <div class="releases-page">
       <div class="releases-page__header">
         <div class="releases-page__heading">
-          <h1 class="title is-5 mb-0 is-flex is-align-items-center">
-            <TagIcon :size="18" class="mr-2" aria-hidden="true" />
+          <h1 class="releases-page__title">
+            <TagIcon :size="18" aria-hidden="true" />
             {{ t('releasesPage.heading') }}
           </h1>
 
           <button
             type="button"
             v-if="repoTarget"
-            class="releases-page__repo button is-ghost is-small"
+            class="releases-page__repo gp-btn gp-btn--ghost gp-btn--small"
             :title="t('releasesPage.openRepo')"
             @click="handleRepoClick"
           >
@@ -253,12 +254,12 @@ watch(repoFullName, () => {
           <p>{{ t('releasesPage.noRepo') }}</p>
         </div>
 
-        <div v-else-if="error" class="notification is-danger is-light releases-page__error">
-          <p class="mb-2">{{ t('releasesPage.error') }}</p>
-          <button type="button" class="button is-small is-danger is-outlined" @click="handleRetry">
-            {{ t('releasesPage.retry') }}
-          </button>
-        </div>
+        <PageErrorState
+          v-else-if="error"
+          :title="t('releasesPage.error')"
+          :description="error"
+          @retry="handleRetry"
+        />
 
         <div v-else-if="loading" class="releases-page__empty" aria-busy="true">
           <LoaderCircleIcon :size="22" class="spin-animation" aria-hidden="true" />
@@ -328,6 +329,17 @@ watch(repoFullName, () => {
   min-width: 0;
 }
 
+.releases-page__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+  color: var(--gitpulse-text-strong);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.125;
+}
+
 .releases-page__repo {
   display: inline-flex;
   align-items: center;
@@ -385,10 +397,6 @@ watch(repoFullName, () => {
   flex-shrink: 0;
 }
 
-.releases-page__error {
-  margin-bottom: 1rem;
-}
-
 .releases-page__empty {
   display: flex;
   align-items: center;
@@ -432,9 +440,9 @@ watch(repoFullName, () => {
 </style>
 
 <style lang="scss">
-/* The overlay frame's card-content has a 2rem bottom padding; strip it so the
+/* The overlay frame's content has a 2rem bottom padding; strip it so the
    sticky pagination bar sits flush with the bottom of the scrollport. */
-.card-content.releases-page-content {
+.detail-frame__content.releases-page-content {
   padding-bottom: 0;
 }
 </style>

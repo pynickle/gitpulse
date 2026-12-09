@@ -1,11 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-import * as linkedPullRequests from '../shared/utils/linked-pull-requests';
-
-mock.module('#shared/utils/linked-pull-requests', () => linkedPullRequests);
-
-const { getNotificationLinkedPullRequestListSummary } =
-  await import('../app/utils/getNotificationLinkedPullRequestListSummary');
+import { getNotificationLinkedPullRequestListSummary } from '../app/utils/getNotificationLinkedPullRequestListSummary';
 
 describe('Notification Linked Pull Request Count presentation', () => {
   test('hides Count while enrichment is pending, failed, or not an Issue', () => {

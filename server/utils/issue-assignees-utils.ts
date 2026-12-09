@@ -1,6 +1,6 @@
 import type { Octokit } from '@octokit/core';
 
-import { fetchPaginatedArray } from '#server/utils/github-timeline-utils';
+import { fetchPaginatedArray } from '#server/utils/github-pagination';
 import type { IssueAssigneeCandidate, IssueAssigneeCandidates } from '#shared/types/assignees';
 
 type GitHubClient = Octokit;

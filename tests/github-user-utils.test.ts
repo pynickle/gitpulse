@@ -1,6 +1,13 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 
 import type { H3Event } from 'h3';
+
+import {
+  extractUsername,
+  mapGitHubOrganizationToSummary,
+  mapGitHubRepositoryToSummary,
+} from '../server/utils/github-user-utils';
+import { patchGlobals } from './helpers/globals';
 
 type CreateErrorInput = {
   statusCode: number;
@@ -8,23 +15,13 @@ type CreateErrorInput = {
   data?: unknown;
 };
 
-(
-  globalThis as typeof globalThis & {
-    createError: (input: CreateErrorInput) => Error & CreateErrorInput;
-  }
-).createError = (input) => Object.assign(new Error(input.statusMessage), input);
+const restoreGlobals = patchGlobals({
+  createError: (input: CreateErrorInput) => Object.assign(new Error(input.statusMessage), input),
+});
 
-const githubPagination = await import('../server/utils/github-pagination');
-
-mock.module('#server/utils/github-auth-utils', () => ({
-  getGitHubClient: async () => {
-    throw new Error('getGitHubClient must not be called in this test');
-  },
-}));
-mock.module('#server/utils/github-pagination', () => githubPagination);
-
-const { extractUsername, mapGitHubOrganizationToSummary, mapGitHubRepositoryToSummary } =
-  await import('../server/utils/github-user-utils');
+afterAll(() => {
+  restoreGlobals();
+});
 
 describe('extractUsername', () => {
   const eventFor = (username: string) => ({ context: { params: { username } } }) as H3Event;

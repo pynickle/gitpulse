@@ -92,7 +92,9 @@ export function useRealtimeNotifications(options: UseRealtimeNotificationsOption
 
     if (generation !== startGeneration || isDisposed) return;
 
-    intervalId = setInterval(poll, intervalMs);
+    intervalId = setInterval(() => {
+      void poll();
+    }, intervalMs);
   };
 
   const stop = () => {

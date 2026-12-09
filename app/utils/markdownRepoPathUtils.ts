@@ -1,6 +1,7 @@
 import type { ComputedRef, InjectionKey } from 'vue';
 import type { LocationQueryRaw } from 'vue-router';
 
+import { decodePathSegments } from './githubPathParsing';
 import { isGitHubRawHost, isGitHubWebHost } from './githubUrlUtils';
 
 export interface MarkdownRepoContext {
@@ -26,18 +27,6 @@ const SAFE_RESOURCE_PROTOCOLS = new Set(['http:', 'https:']);
 export const markdownRepoContextKey: InjectionKey<ComputedRef<MarkdownRepoContext>> =
   Symbol('markdown-repo-context');
 
-function decodePathSegment(segment: string) {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-function getPathSegments(path?: string | null) {
-  return (path || '').split('/').filter(Boolean).map(decodePathSegment);
-}
-
 function normalizeSegments(segments: string[]) {
   const resolvedSegments: string[] = [];
 
@@ -58,7 +47,7 @@ function normalizeSegments(segments: string[]) {
 }
 
 function normalizePath(path?: string | null) {
-  return normalizeSegments(getPathSegments(path));
+  return normalizeSegments(decodePathSegments(path));
 }
 
 function normalizeBranch(branch?: string | null) {
@@ -84,8 +73,8 @@ function resolveRelativePath(path: string, basePath?: string) {
   }
 
   return normalizeSegments([
-    ...getPathSegments(getDirectoryPath(basePath)),
-    ...getPathSegments(path),
+    ...decodePathSegments(getDirectoryPath(basePath)),
+    ...decodePathSegments(path),
   ]);
 }
 
@@ -115,7 +104,7 @@ function getContextBranchMatch(
   repo: string,
   context: MarkdownRepoContext
 ) {
-  const contextBranchSegments = getPathSegments(context.branch);
+  const contextBranchSegments = decodePathSegments(context.branch);
 
   if (
     !context.owner ||
@@ -193,7 +182,7 @@ function parseGitHubWebPath(url: URL, context: MarkdownRepoContext): MarkdownRep
     return null;
   }
 
-  const segments = getPathSegments(url.pathname);
+  const segments = decodePathSegments(url.pathname);
   const [owner, repo, kind, ...refAndPathSegments] = segments;
 
   if (!owner || !repo || !kind || !GITHUB_FILE_KINDS.has(kind) || refAndPathSegments.length < 2) {
@@ -215,7 +204,7 @@ function parseGitHubRawPath(url: URL, context: MarkdownRepoContext): MarkdownRep
     return null;
   }
 
-  const segments = getPathSegments(url.pathname);
+  const segments = decodePathSegments(url.pathname);
   const [owner, repo, ...refAndPathSegments] = segments;
 
   if (!owner || !repo || refAndPathSegments.length < 2) {
@@ -238,7 +227,7 @@ function parseRelativeGitHubPath(
   hash: string | undefined,
   context: MarkdownRepoContext
 ): MarkdownRepoResource | null {
-  const segments = getPathSegments(path);
+  const segments = decodePathSegments(path);
   const kindIndex = segments.findIndex((segment) => GITHUB_FILE_KINDS.has(segment));
 
   if (kindIndex > 0) {

@@ -18,6 +18,8 @@ Pre-built Docker images are published to GitHub Container Registry and Docker Hu
 
 The running container needs `NUXT_SITE_URL`. The image build leaves it unset.
 
+Stack Rebase uses Git (2.40 or newer) on the server. The Docker images include it. For deployments that run GitPulse directly, install Git 2.40+ and make it available on the server's `PATH`.
+
 ---
 
 ## Configuration
@@ -37,6 +39,16 @@ Set `NUXT_SITE_URL` on the process that serves the app. A build does not bake it
 | `NUXT_SITE_URL`      | **Yes** in production | —       | This deployment's origin, for example `https://example.com` |
 
 `NUXT_PUBLIC_SITE_URL` is not read. Production also refuses to start when that name is set.
+
+### Git
+
+GitPulse probes for Git once at startup and keeps the answer for the life of the process. A deployment with Git offers Stack Rebase; one without keeps the action on screen, disabled, with the reason. Installing Git afterwards takes effect on the next restart.
+
+When `redis` or `upstash` storage is configured, per-stack rebase locks are shared across instances (with automatic TTL expiry and in-memory fallback if Redis is transiently unreachable), while each instance still enforces its own local concurrency limit.
+
+| Environment Variable        | Required | Default | Description                                                                       |
+| --------------------------- | -------- | ------- | --------------------------------------------------------------------------------- |
+| `NUXT_GITPULSE_GIT_ENABLED` | No       | `true`  | Set `false` to offer no Git-backed feature at all, and to skip the startup probe. |
 
 ### Non-personal Mode (multi-user)
 
@@ -97,3 +109,19 @@ NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER=upstash
 UPSTASH_REDIS_REST_URL=...
 UPSTASH_REDIS_REST_TOKEN=...
 ```
+
+### Auth Rate Limiting & Proxy Trust
+
+Anonymous authentication endpoints enforce built-in rate limits and return `429 Too Many Requests` with a `Retry-After` header when exceeded:
+
+- `POST /auth/unlock`: 5 failed passwords per 15 minutes per IP (cleared on successful password unlock) and 30 failures per 15 minutes globally. Empty-body remember-device probes (`400`) are not counted.
+- `POST /auth/native/create`: 10 requests per 10 minutes per IP and 120 requests per 10 minutes globally.
+- `POST /auth/pat`: 10 requests per 10 minutes per IP.
+
+When `redis` or `upstash` storage is configured, rate-limit counters are shared via Redis atomic counters with native TTL and fall back to a bounded in-memory store (10,000-key cap) if Redis is transiently unreachable. Under `fs` storage, counters live only in that bounded in-memory store and are never written to disk.
+
+| Environment Variable        | Required | Default | Description                                                                                                                                                              |
+| --------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NUXT_GITPULSE_TRUST_PROXY` | No       | `false` | Set `true` only behind a trusted reverse proxy (Nginx, Caddy, Cloudflare) so rate limiting reads `cf-connecting-ip`, `x-real-ip`, or the rightmost `x-forwarded-for` IP. |
+
+When `NUXT_GITPULSE_TRUST_PROXY` is `false`, client-supplied forwarding headers are ignored and the socket remote address is used directly. On Vercel (`VERCEL=1`), the platform-overwritten `x-vercel-forwarded-for` header is read automatically.

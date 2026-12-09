@@ -13,19 +13,15 @@ import { InfoIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-const { eventType, reasonCode, scope } = defineProps<{
+const { eventType, reasonCode } = defineProps<{
   eventType: string;
   reasonCode: string;
-  scope: 'issue' | 'pull';
 }>();
 
 const { t } = useI18n();
 
 const eventLabel = computed(() => {
-  const scopeSuffix = scope === 'pull' ? 'PR' : 'issue';
   switch (eventType) {
-    case 'mentioned':
-      return `mentioned this ${scopeSuffix}`;
     case 'blocking_added':
       return 'added a blocking relationship';
     case 'blocking_removed':
@@ -51,7 +47,7 @@ const reasonText = computed(() => t(`timeline.unavailableReason_${reasonCode}`))
 
 .timeline-unavailable {
   &__label {
-    color: var(--bulma-grey);
+    color: var(--gitpulse-text-muted);
   }
 
   &__icon {
@@ -60,12 +56,12 @@ const reasonText = computed(() => t(`timeline.unavailableReason_${reasonCode}`))
     align-items: center;
     margin-left: 0.25rem;
     cursor: help;
-    color: var(--bulma-grey-light);
+    color: var(--gitpulse-text-subtle);
     vertical-align: middle;
 
     @include hover-only {
       &:hover {
-        color: var(--bulma-grey);
+        color: var(--gitpulse-text-muted);
       }
     }
   }

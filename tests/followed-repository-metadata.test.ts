@@ -1,21 +1,13 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
+import {
+  followedRepositoriesFromMetadataBody,
+  loadFollowedRepositoryMetadata,
+} from '../server/utils/followed-repository-metadata';
 import type {
   FollowedRepository,
   FollowedRepositoryMetadataResult,
 } from '../shared/types/release-follows';
-import * as reactions from '../shared/utils/reactions';
-import * as follows from '../shared/utils/release-follows';
-import * as searchText from '../shared/utils/release-note-search-text';
-
-mock.module('#shared/utils/reactions', () => reactions);
-mock.module('#shared/utils/release-follows', () => follows);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
-
-const graphql = await import('../server/utils/release-timeline-graphql-utils');
-mock.module('#server/utils/release-timeline-graphql-utils', () => graphql);
-const { followedRepositoriesFromMetadataBody, loadFollowedRepositoryMetadata } =
-  await import('../server/utils/followed-repository-metadata');
 
 const stored: FollowedRepository[] = [
   { id: 'R_widgets', owner: 'octo', name: 'widgets' },
@@ -27,7 +19,7 @@ const stored: FollowedRepository[] = [
 function harness(followsInSettings = stored) {
   const calls: Array<{ query: string; ids: string[] }> = [];
   let response: unknown = { nodes: [] };
-  let failure: unknown = null;
+  let failure: Error | null = null;
   const renames: Array<Record<string, unknown>> = [];
   let failRename = false;
 
@@ -59,7 +51,7 @@ function harness(followsInSettings = stored) {
     setResponse: (value: unknown) => {
       response = value;
     },
-    fail: (error: unknown) => {
+    fail: (error: Error) => {
       failure = error;
     },
     failRename: () => {
@@ -211,21 +203,23 @@ test('keeps partial GraphQL failures retryable while preserving successful and m
     primaryLanguage: null,
     stargazerCount: 0,
   };
-  app.fail({
-    data: {
-      nodes: [
-        null,
-        { ...availableNode, nameWithOwner: 'octo/partial', description: null },
-        null,
-        availableNode,
+  app.fail(
+    Object.assign(new Error('INTERNAL'), {
+      data: {
+        nodes: [
+          null,
+          { ...availableNode, nameWithOwner: 'octo/partial', description: null },
+          null,
+          availableNode,
+        ],
+      },
+      errors: [
+        { type: 'INTERNAL', path: ['nodes', 0] },
+        { type: 'INTERNAL', path: ['nodes', 1, 'description'] },
+        { type: 'NOT_FOUND', path: ['nodes', 2] },
       ],
-    },
-    errors: [
-      { type: 'INTERNAL', path: ['nodes', 0] },
-      { type: 'INTERNAL', path: ['nodes', 1, 'description'] },
-      { type: 'NOT_FOUND', path: ['nodes', 2] },
-    ],
-  });
+    })
+  );
 
   const result = await app.load();
   expect(result.repositories).toEqual({
@@ -246,7 +240,12 @@ test('keeps partial GraphQL failures retryable while preserving successful and m
 
 test('treats a partial rate limit without a node path as transient', async () => {
   const app = harness([{ id: 'R_failed', owner: 'octo', name: 'failed' }]);
-  app.fail({ data: { nodes: [null] }, errors: [{ type: 'RATE_LIMITED' }] });
+  app.fail(
+    Object.assign(new Error('RATE_LIMITED'), {
+      data: { nodes: [null] },
+      errors: [{ type: 'RATE_LIMITED' }],
+    })
+  );
 
   expect((await app.load()).repositories).toEqual({ R_failed: { status: 'transient' } });
 });

@@ -1,4 +1,4 @@
-import { getCookie, setHeader, type H3Event } from 'h3';
+import { getCookie, type H3Event } from 'h3';
 
 import type { NativeLoginBrowserPage } from '#shared/types/native-login-browser';
 import { withAppBase } from '#shared/utils/auth-return-route';
@@ -10,8 +10,6 @@ export async function loadNativeLoginBrowserPage(
   query: unknown
 ): Promise<NativeLoginBrowserPage> {
   const browser = await readNativeLoginBrowser(event, query);
-  setHeader(event, 'X-Frame-Options', 'DENY');
-  setHeader(event, 'Content-Security-Policy', "frame-ancestors 'none'");
 
   const session = await getNativeLoginSession(event);
   const user = session?.user;

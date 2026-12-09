@@ -5,7 +5,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { open, mkdir, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createError, getRequestURL, setHeader, type H3Event } from 'h3';
@@ -20,15 +20,21 @@ import {
 
 import { MIN_APP_SECRET_LENGTH } from './app-secret-utils';
 import { resolveAuthProviderState } from './auth-providers';
+import { consumeNativeCreateRateLimit } from './auth-rate-limit-utils';
 import { parseNativeLoginGrant, type NativeLoginGrant } from './native-login-grant-utils';
 import {
+  getUserSettingsCollectionFsDir,
   getUserSettingsItemKey,
   getUserSettingsStorageAdapter,
 } from './user-settings-storage-utils';
 import { parseZodRequestBody } from './zod-validation-utils';
 
 const LIFETIME_MS = 10 * 60 * 1000;
+const TOMBSTONE_GRACE_MS = 5 * 60 * 1000;
+const RECORD_TTL_MS = LIFETIME_MS + TOMBSTONE_GRACE_MS;
+const FS_SWEEP_INTERVAL_MS = 60 * 1000;
 const COLLECTION = 'native-login-handoff';
+let lastFsSweepAt = Number.NEGATIVE_INFINITY;
 const secretSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const idSchema = z.strictObject({ id: secretSchema });
 const proofSchema = idSchema.extend({
@@ -121,6 +127,83 @@ async function unseal(value: string): Promise<NativeLoginGrant> {
   return grant;
 }
 
+function getFsStorageBaseDir(): string {
+  return process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE || DEFAULT_USER_SETTINGS_FS_BASE;
+}
+
+function remainingRecordTtlMs(transaction: Transaction, now = Date.now()): number {
+  return Math.max(1_000, transaction.expiresAt + TOMBSTONE_GRACE_MS - now);
+}
+
+async function sweepExpiredFilesystemTransactions(now = Date.now()): Promise<void> {
+  const driver = normalizeUserSettingsStorageDriver(
+    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER
+  );
+  if (driver !== 'fs') {
+    return;
+  }
+  if (now - lastFsSweepAt < FS_SWEEP_INTERVAL_MS) {
+    return;
+  }
+  lastFsSweepAt = now;
+
+  const usersDir = getUserSettingsCollectionFsDir(COLLECTION);
+  const locksDir = join(getFsStorageBaseDir(), '.native-login-locks');
+
+  try {
+    const entries = await readdir(usersDir);
+    for (const entry of entries) {
+      const filePath = join(usersDir, entry);
+      try {
+        const raw = await readFile(filePath, 'utf8');
+        const parsed = JSON.parse(raw) as Partial<Transaction> | null;
+        if (typeof parsed?.expiresAt === 'number') {
+          if (parsed.expiresAt + TOMBSTONE_GRACE_MS <= now) {
+            await unlink(filePath).catch(() => {});
+          }
+          continue;
+        }
+      } catch {
+        // Fall through to mtime check if unreadable or corrupt.
+      }
+      try {
+        const fileStat = await stat(filePath);
+        if (now - fileStat.mtimeMs >= RECORD_TTL_MS) {
+          await unlink(filePath).catch(() => {});
+        }
+      } catch {
+        // Ignore entries removed concurrently.
+      }
+    }
+  } catch {
+    // Directory may not exist yet.
+  }
+
+  try {
+    const locks = await readdir(locksDir);
+    for (const lockName of locks) {
+      if (!lockName.endsWith('.lock')) {
+        continue;
+      }
+      const lockPath = join(locksDir, lockName);
+      try {
+        const lockStat = await stat(lockPath);
+        if (now - lockStat.mtimeMs >= LIFETIME_MS) {
+          await unlink(lockPath).catch(() => {});
+        }
+      } catch {
+        // Ignore lock files released concurrently.
+      }
+    }
+  } catch {
+    // Lock directory may not exist yet.
+  }
+}
+
+export function clearNativeLoginSweepStateForTesting(): void {
+  lastFsSweepAt = Number.NEGATIVE_INFINITY;
+}
+
 // Redis adapters fence commits with a remote lock. The filesystem adapter also
 // needs an OS-visible lock so multiple Nitro workers cannot consume one grant.
 async function withTransactionLock<T>(id: string, action: () => Promise<T>): Promise<T> {
@@ -128,10 +211,7 @@ async function withTransactionLock<T>(id: string, action: () => Promise<T>): Pro
     process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_DRIVER
   );
   if (driver !== 'fs') return action();
-  const directory = join(
-    process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE || DEFAULT_USER_SETTINGS_FS_BASE,
-    '.native-login-locks'
-  );
+  const directory = join(getFsStorageBaseDir(), '.native-login-locks');
   await mkdir(directory, { recursive: true });
   // Storage canonicalizes identifiers. Every spelling of the same storage key
   // must also acquire the same lock on case-sensitive filesystems.
@@ -141,8 +221,12 @@ async function withTransactionLock<T>(id: string, action: () => Promise<T>): Pro
     try {
       lock = await open(path, 'wx');
     } catch (error) {
-      if (!(error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST'))
-        throw error;
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+      // `EEXIST` is the lock being held. On Windows the release window answers
+      // `EPERM` instead: the previous holder already unlinked the file, so the
+      // name is free while its handle is still closing.
+      const isBusy = code === 'EEXIST' || (process.platform === 'win32' && code === 'EPERM');
+      if (!isBusy) throw error;
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   }
@@ -151,8 +235,11 @@ async function withTransactionLock<T>(id: string, action: () => Promise<T>): Pro
   try {
     return await action();
   } finally {
-    await lock.close();
-    await unlink(path);
+    try {
+      await lock.close();
+    } finally {
+      await unlink(path).catch(() => {});
+    }
   }
 }
 
@@ -163,18 +250,22 @@ async function update<T>(
   return withTransactionLock(id, async () => {
     let result!: T;
     let expired = false;
-    await getUserSettingsStorageAdapter<Transaction>(COLLECTION).update(id, async (current) => {
-      if (!current)
-        throw createError({ statusCode: 404, statusMessage: 'Unknown sign-in attempt' });
-      if (current.expiresAt <= Date.now()) {
-        expired = true;
-        return { ...current, status: 'expired', grant: undefined };
-      }
-      // The action mutates `current` in place and may await; its result is
-      // returned to the caller, while `current` is what gets persisted.
-      result = await action(current);
-      return current;
-    });
+    await getUserSettingsStorageAdapter<Transaction>(COLLECTION).update(
+      id,
+      async (current) => {
+        if (!current)
+          throw createError({ statusCode: 404, statusMessage: 'Unknown sign-in attempt' });
+        if (current.expiresAt <= Date.now()) {
+          expired = true;
+          return { ...current, status: 'expired', grant: undefined };
+        }
+        // The action mutates `current` in place and may await; its result is
+        // returned to the caller, while `current` is what gets persisted.
+        result = await action(current);
+        return current;
+      },
+      { ttlMs: (next) => remainingRecordTtlMs(next) }
+    );
     if (expired) throw createError({ statusCode: 410, statusMessage: 'Sign-in attempt expired' });
     return result;
   });
@@ -194,6 +285,7 @@ function assertTransactionStatus(transaction: Transaction, expected: Status) {
 
 export async function createNativeLoginHandoff(event: H3Event, body: unknown) {
   assertNativeLoginHandoffAvailable(event);
+  await consumeNativeCreateRateLimit(event);
   const input = parseZodRequestBody(
     z.strictObject({ challenge: secretSchema, origin: z.string().url() }),
     body,
@@ -203,13 +295,18 @@ export async function createNativeLoginHandoff(event: H3Event, body: unknown) {
   const id = randomBytes(32).toString('base64url');
   const browserToken = randomBytes(32).toString('base64url');
   const expiresAt = Date.now() + LIFETIME_MS;
-  await getUserSettingsStorageAdapter<Transaction>(COLLECTION).write(id, {
-    origin: input.origin,
-    challenge: input.challenge,
-    browserHash: hash(browserToken),
-    expiresAt,
-    status: 'pending',
-  });
+  await getUserSettingsStorageAdapter<Transaction>(COLLECTION).write(
+    id,
+    {
+      origin: input.origin,
+      challenge: input.challenge,
+      browserHash: hash(browserToken),
+      expiresAt,
+      status: 'pending',
+    },
+    { ttlMs: RECORD_TTL_MS }
+  );
+  await sweepExpiredFilesystemTransactions();
   const browserUrl = new URL(
     withAppBase('/native-login', useRuntimeConfig(event).app.baseURL),
     input.origin
@@ -279,6 +376,20 @@ export async function approveNativeLoginHandoff(event: H3Event, body: unknown) {
   });
 }
 
+function assertAppProof(
+  event: H3Event,
+  transaction: Transaction,
+  proof: { origin: string; verifier: string }
+) {
+  requireOrigin(event, transaction.origin);
+  if (
+    transaction.origin !== proof.origin ||
+    !matches(transaction.challenge, hash(proof.verifier))
+  ) {
+    throw createError({ statusCode: 403, statusMessage: 'Invalid app sign-in proof' });
+  }
+}
+
 export async function useNativeLoginHandoff(
   event: H3Event,
   input: unknown,
@@ -287,14 +398,21 @@ export async function useNativeLoginHandoff(
   assertNativeLoginHandoffAvailable(event);
   const proof = parseZodRequestBody(proofSchema, input, 'Invalid app sign-in proof');
   requireOrigin(event, proof.origin);
-  return update(proof.id, async (transaction) => {
-    requireOrigin(event, transaction.origin);
-    if (
-      transaction.origin !== proof.origin ||
-      !matches(transaction.challenge, hash(proof.verifier))
-    ) {
-      throw createError({ statusCode: 403, statusMessage: 'Invalid app sign-in proof' });
+  if (action === 'status') {
+    const current = await getUserSettingsStorageAdapter<Transaction>(COLLECTION).read(proof.id);
+    if (!current) {
+      throw createError({ statusCode: 404, statusMessage: 'Unknown sign-in attempt' });
     }
+    assertAppProof(event, current, proof);
+    if (current.expiresAt > Date.now()) {
+      return { status: current.status };
+    }
+    if (current.status === 'expired' && current.grant === undefined) {
+      throw createError({ statusCode: 410, statusMessage: 'Sign-in attempt expired' });
+    }
+  }
+  return update(proof.id, async (transaction) => {
+    assertAppProof(event, transaction, proof);
     if (action === 'status') return { status: transaction.status };
     if (action === 'cancel') {
       if (transaction.status !== 'cancelled') {

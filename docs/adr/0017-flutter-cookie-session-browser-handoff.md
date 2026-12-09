@@ -1,7 +1,3 @@
----
-status: accepted
----
-
 # Keep Nitro Cookie sessions and hand browser authorization to the app by polling
 
 The Flutter client supports the connected server's personal password, PAT, and GitHub OAuth providers while reusing the existing Nitro Cookie-session authority and CSRF contract. Keep all session establishment through `establishGitHubSession()`. Use Dio with cookie_jar/dio_cookie_manager, and protect persisted sensitive session credentials with flutter_secure_storage; the selected cookie-manager plugin does not by itself make a file-based jar secure.

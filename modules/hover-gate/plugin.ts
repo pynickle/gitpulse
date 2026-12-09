@@ -51,7 +51,7 @@ function ancestorAtRule(rule: Rule, matches: (atRule: AtRule) => boolean): boole
   let node = rule.parent as Node | undefined;
   while (node) {
     if (node.type === 'atrule' && matches(node as AtRule)) return true;
-    node = node.parent as Node | undefined;
+    node = node.parent;
   }
   return false;
 }

@@ -6,7 +6,6 @@ import type {
   PullRequestCheckRollup,
 } from '../shared/types/pr-checks';
 import {
-  CHECK_OUTCOME_GROUP_ORDER,
   CHECK_ROLLUP_CONTEXT_LIMIT,
   readPullRequestCheckRollup,
   toPullRequestChecksView,
@@ -46,6 +45,10 @@ describe('Check Rollup presentation view', () => {
       tone: 'success',
       passedCount: null,
       failedCount: null,
+      pendingCount: null,
+      successCount: null,
+      neutralCount: null,
+      skippedCount: null,
       totalCount: 0,
       isTruncated: false,
       summaryKind: 'passed',
@@ -57,7 +60,7 @@ describe('Check Rollup presentation view', () => {
     expect(toPullRequestChecksView({ state: 'PENDING', contexts: null }).isVisible).toBe(false);
   });
 
-  test('counts success, neutral, and skipped as passed', () => {
+  test('counts success, neutral, and skipped as passed while exposing per-outcome breakdown counts', () => {
     // GitHub reports a skipped job as Success and does not block a merge on a
     // neutral conclusion, so all three count toward the passed numerator.
     const view = toPullRequestChecksView(
@@ -69,39 +72,65 @@ describe('Check Rollup presentation view', () => {
       ])
     );
 
-    expect(view).toMatchObject({ isVisible: true, tone: 'success', passedCount: 4, totalCount: 4 });
+    expect(view).toMatchObject({
+      isVisible: true,
+      tone: 'success',
+      passedCount: 4,
+      failedCount: 0,
+      pendingCount: 0,
+      successCount: 2,
+      neutralCount: 1,
+      skippedCount: 1,
+      totalCount: 4,
+    });
     expect(view.groups.map((group) => group.kind)).toEqual(['success', 'neutral', 'skipped']);
     expect(view.groups[0]?.checks).toEqual([
-      { key: 'build:0', name: 'build', appName: null, detailsUrl: null },
-      { key: 'lint:1', name: 'lint', appName: null, detailsUrl: null },
+      {
+        key: 'build:0',
+        name: 'build',
+        appName: null,
+        appLogoUrl: null,
+        detailsUrl: null,
+        status: 'COMPLETED',
+        conclusion: 'SUCCESS',
+        startedAt: null,
+        completedAt: null,
+        createdAt: null,
+        summary: null,
+        durationSeconds: null,
+      },
+      {
+        key: 'lint:1',
+        name: 'lint',
+        appName: null,
+        appLogoUrl: null,
+        detailsUrl: null,
+        status: 'COMPLETED',
+        conclusion: 'SUCCESS',
+        startedAt: null,
+        completedAt: null,
+        createdAt: null,
+        summary: null,
+        durationSeconds: null,
+      },
     ]);
   });
 
-  test('reads a neutral conclusion without breaking the green check', () => {
-    // 8 success + 1 neutral yields rollup state SUCCESS.
-    const nodes = [
-      ...Array.from({ length: 8 }, (_, index) => checkRun(`suite-${index}`, 'SUCCESS')),
-      checkRun('informational', 'NEUTRAL'),
-    ];
+  test('counts neutral and skipped jobs as passed next to successes without breaking green checks', () => {
+    const view = toPullRequestChecksView(
+      rollup('SUCCESS', [
+        checkRun('build', 'SUCCESS'),
+        checkRun('informational', 'NEUTRAL'),
+        checkRun('docs', 'SKIPPED'),
+      ])
+    );
 
-    const view = toPullRequestChecksView(rollup('SUCCESS', nodes));
-
-    expect(view.tone).toBe('success');
-    expect(view.passedCount).toBe(9);
-    expect(view.totalCount).toBe(9);
-  });
-
-  test('counts a skipped job as passed next to successes', () => {
-    // 99 success + 1 skipped yields SUCCESS.
-    const nodes = [
-      ...Array.from({ length: 99 }, (_, index) => checkRun(`job-${index}`, 'SUCCESS')),
-      checkRun('docs', 'SKIPPED'),
-    ];
-
-    const view = toPullRequestChecksView(rollup('SUCCESS', nodes));
-
-    expect(view.tone).toBe('success');
-    expect(view.passedCount).toBe(100);
+    expect(view).toMatchObject({
+      tone: 'success',
+      passedCount: 3,
+      failedCount: 0,
+      totalCount: 3,
+    });
   });
 
   test('reports danger when any check failed', () => {
@@ -121,14 +150,6 @@ describe('Check Rollup presentation view', () => {
       totalCount: 3,
     });
     expect(view.groups.map((group) => group.kind)).toEqual(['failure', 'success', 'skipped']);
-  });
-
-  test('counts neutral and skipped as passed but never as failures', () => {
-    const view = toPullRequestChecksView(
-      rollup('SUCCESS', [checkRun('info', 'NEUTRAL'), checkRun('docs', 'SKIPPED')])
-    );
-
-    expect(view).toMatchObject({ passedCount: 2, failedCount: 0, totalCount: 2 });
   });
 
   test('leaves the failed count null so a truncated rollup cannot under-report', () => {
@@ -240,14 +261,6 @@ describe('Check Rollup presentation view', () => {
   });
 
   test('orders groups failure, pending, success, neutral, skipped', () => {
-    expect(CHECK_OUTCOME_GROUP_ORDER).toEqual([
-      'failure',
-      'pending',
-      'success',
-      'neutral',
-      'skipped',
-    ]);
-
     const view = toPullRequestChecksView(
       rollup('FAILURE', [
         checkRun('skipped-job', 'SKIPPED'),
@@ -258,7 +271,13 @@ describe('Check Rollup presentation view', () => {
       ])
     );
 
-    expect(view.groups.map((group) => group.kind)).toEqual(CHECK_OUTCOME_GROUP_ORDER);
+    expect(view.groups.map((group) => group.kind)).toEqual([
+      'failure',
+      'pending',
+      'success',
+      'neutral',
+      'skipped',
+    ]);
     expect(view.groups.every((group) => group.checks.length > 0)).toBe(true);
   });
 
@@ -294,20 +313,32 @@ describe('Check Rollup presentation view', () => {
     ]);
   });
 
-  test('reads the app behind a check for links and legacy statuses', () => {
+  test('reads the app, avatar, duration, and summary behind a check for CheckRuns and legacy statuses', () => {
     const view = toPullRequestChecksView(
       rollup('FAILURE', [
-        checkRun(
-          'build',
-          'FAILURE',
-          'COMPLETED',
-          'GitHub Actions',
-          'https://github.com/acme/run/1'
-        ),
+        {
+          __typename: 'CheckRun',
+          name: 'build',
+          conclusion: 'FAILURE',
+          status: 'COMPLETED',
+          detailsUrl: 'https://github.com/acme/run/1',
+          startedAt: '2026-11-27T08:00:00Z',
+          completedAt: '2026-11-27T08:01:36Z',
+          title: 'Build failed on step 3',
+          checkSuite: {
+            app: {
+              name: 'GitHub Actions',
+              logoUrl: 'https://avatars.githubusercontent.com/in/15368',
+            },
+          },
+        },
         {
           __typename: 'StatusContext',
           name: 'legacy',
           conclusion: 'FAILURE',
+          description: 'Lint violations found',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/99',
+          createdAt: '2026-11-27T07:30:00Z',
           creator: { login: 'old-bot' },
         },
       ])
@@ -318,10 +349,58 @@ describe('Check Rollup presentation view', () => {
         key: 'build:0',
         name: 'build',
         appName: 'GitHub Actions',
+        appLogoUrl: 'https://avatars.githubusercontent.com/in/15368',
         detailsUrl: 'https://github.com/acme/run/1',
+        status: 'COMPLETED',
+        conclusion: 'FAILURE',
+        startedAt: '2026-11-27T08:00:00Z',
+        completedAt: '2026-11-27T08:01:36Z',
+        createdAt: null,
+        summary: 'Build failed on step 3',
+        durationSeconds: 96,
       },
-      { key: 'legacy:1', name: 'legacy', appName: 'old-bot', detailsUrl: null },
+      {
+        key: 'legacy:1',
+        name: 'legacy',
+        appName: 'old-bot',
+        appLogoUrl: 'https://avatars.githubusercontent.com/u/99',
+        detailsUrl: null,
+        status: null,
+        conclusion: 'FAILURE',
+        startedAt: null,
+        completedAt: null,
+        createdAt: '2026-11-27T07:30:00Z',
+        summary: 'Lint violations found',
+        durationSeconds: null,
+      },
     ]);
+  });
+
+  test('treats zero-length or invalid check timestamps as null duration', () => {
+    const view = toPullRequestChecksView(
+      rollup('SUCCESS', [
+        {
+          __typename: 'CheckRun',
+          name: 'Sourcery review',
+          conclusion: 'SKIPPED',
+          status: 'COMPLETED',
+          startedAt: '2026-11-27T08:00:00Z',
+          completedAt: '2026-11-27T08:00:00Z',
+          title: '⏭️ Auto re-review limit reached',
+          checkSuite: { app: { name: 'Sourcery', logoUrl: 'https://sourcery.ai/logo.png' } },
+        },
+      ])
+    );
+
+    expect(view.skippedCount).toBe(1);
+    expect(view.successCount).toBe(0);
+    expect(view.groups[0]?.checks[0]).toMatchObject({
+      name: 'Sourcery review',
+      appName: 'Sourcery',
+      appLogoUrl: 'https://sourcery.ai/logo.png',
+      summary: '⏭️ Auto re-review limit reached',
+      durationSeconds: null,
+    });
   });
 
   test('drops unnamed contexts instead of rendering a blank row', () => {

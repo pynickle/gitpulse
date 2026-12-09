@@ -1,10 +1,10 @@
 <template>
-  <span class="is-size-7">
+  <span class="issue-timeline-event-body">
     <GitHubProfileLink
       v-if="shouldRenderActorPrefix"
       :login="item.actor?.login"
       :github-href="item.actor?.url"
-      class="has-text-weight-medium has-text-link mr-1"
+      class="issue-timeline-event-body__actor"
     >
       {{ item.actor?.login }}
     </GitHubProfileLink>
@@ -24,13 +24,13 @@
       :item="item"
       :repo-owner="repoOwner"
       :repo-name="repoName"
+      :active-milestone="activeMilestone"
     />
 
     <TimelineUnavailableEvent
       v-else-if="item.kind === 'unavailable'"
       :event-type="item.eventType || ''"
       :reason-code="item.unavailableReasonCode || ''"
-      scope="issue"
     />
 
     <template v-else>
@@ -41,7 +41,7 @@
       }}
     </template>
 
-    <span class="ml-2 has-text-grey">
+    <span class="issue-timeline-event-body__time">
       {{ formatDurationFromNow(item.createdAt || '', localeCode, relativeTimeNow) }}
     </span>
   </span>
@@ -51,6 +51,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import IssueTimelineReferenceEvents from '~/components/dashboard/issue/IssueTimelineReferenceEvents.vue';
 import IssueTimelineStateEvents from '~/components/dashboard/issue/IssueTimelineStateEvents.vue';
 import TimelineUnavailableEvent from '~/components/dashboard/timeline/TimelineUnavailableEvent.vue';
@@ -58,10 +59,15 @@ import GitHubProfileLink from '~/components/ui/GitHubProfileLink.vue';
 import { type ProcessedIssueTimelineItem } from '~/composables/useIssueTimelineEvents';
 import { formatDurationFromNow } from '~/utils/formatDurationFromNow';
 
-const { item, grouped = false } = defineProps<{
+const {
+  item,
+  grouped = false,
+  activeMilestone = null,
+} = defineProps<{
   item: ProcessedIssueTimelineItem;
   repoOwner: string;
   repoName: string;
+  activeMilestone?: ActiveMilestoneRef | null;
   grouped?: boolean;
 }>();
 
@@ -115,7 +121,6 @@ const stateEventTypes = new Set([
   'issue_type_changed',
   'issue_type_removed',
   'project_v2_item_status_changed',
-  'renamed',
   'transferred',
   'user_blocked',
   'pinned',
@@ -160,4 +165,19 @@ const handleSwitchPullRequest = (owner: string, repo: string, pullNumber: number
 };
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.issue-timeline-event-body {
+  font-size: 0.75rem;
+}
+
+.issue-timeline-event-body__actor {
+  margin-right: 0.25rem;
+  color: var(--gitpulse-link);
+  font-weight: 500;
+}
+
+.issue-timeline-event-body__time {
+  margin-left: 0.5rem;
+  color: var(--gitpulse-text-muted);
+}
+</style>

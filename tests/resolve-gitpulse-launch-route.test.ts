@@ -1,17 +1,23 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { parseDashboardUrlTarget } from '../app/utils/dashboardUrlNavigationUtils';
+import { parseDashboardUrlTarget } from '../app/utils/dashboardUrlTarget';
 import { resolveNavigationEntryRoute } from '../app/utils/navigationEntryRouting';
+import { normalizeGitHubRepoIssuePrLaunchQuery } from '../app/utils/repoIssuePrSearchQuery';
 import { resolveGitPulseLaunchRoute } from '../app/utils/resolveGitPulseLaunchRoute';
+import { patchGlobals } from './helpers/globals';
 
-const globals = globalThis as unknown as Record<string, unknown>;
-const originals = {
-  parseDashboardUrlTarget: globals.parseDashboardUrlTarget,
-  resolveNavigationEntryRoute: globals.resolveNavigationEntryRoute,
-};
+let restoreGlobals: (() => void) | undefined;
 
-beforeAll(() => Object.assign(globals, { parseDashboardUrlTarget, resolveNavigationEntryRoute }));
-afterAll(() => Object.assign(globals, originals));
+beforeAll(() => {
+  restoreGlobals = patchGlobals({
+    parseDashboardUrlTarget,
+    resolveNavigationEntryRoute,
+    normalizeGitHubRepoIssuePrLaunchQuery,
+  });
+});
+afterAll(() => {
+  restoreGlobals?.();
+});
 
 describe('resolveGitPulseLaunchRoute', () => {
   test.each([
@@ -20,6 +26,8 @@ describe('resolveGitPulseLaunchRoute', () => {
     ['https://github.com/octo/widgets/commits/main', '/dashboard'],
     ['https://github.com/octo/widgets/branches', '/dashboard/branches'],
     ['https://github.com/octo/widgets/releases', '/dashboard/releases'],
+    ['https://github.com/octo/widgets/milestones', '/dashboard/milestones'],
+    ['https://github.com/octo/widgets/milestone/4', '/dashboard/milestones'],
     ['https://github.com/octo/widgets/graphs/contributors', '/dashboard/contributors'],
     ['https://github.com/octo/widgets/wiki/Setup', '/dashboard/wiki'],
     ['https://github.com/octo', '/dashboard/profile'],
@@ -27,6 +35,15 @@ describe('resolveGitPulseLaunchRoute', () => {
     ['https://github.com/users/octo/packages/container/widgets', '/dashboard/package'],
   ])('maps %s to %s', (githubUrl, path) => {
     expect(resolveGitPulseLaunchRoute(githubUrl)?.path).toBe(path);
+  });
+
+  test('maps redirect.github.com to the same route as github.com', () => {
+    expect(
+      resolveGitPulseLaunchRoute('https://redirect.github.com/octo/widgets/wiki/Setup')
+    ).toEqual(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/wiki/Setup'));
+    expect(
+      resolveGitPulseLaunchRoute('https://redirect.github.com/octo/widgets/issues/42#event-1')
+    ).toEqual(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/issues/42#event-1'));
   });
 
   test('maps issue and pull request detail URLs to dashboard queries', () => {
@@ -72,6 +89,93 @@ describe('resolveGitPulseLaunchRoute', () => {
       query: { user: 'octo', tab: 'packages' },
       hash: undefined,
     });
+
+    expect(
+      resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestones?state=closed')
+    ).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/widgets', state: 'closed' },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestones?state=all')
+    ).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/widgets', state: 'all' },
+      hash: undefined,
+    });
+
+    expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestone/12')).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/widgets', milestone: '12' },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestone/12?closed=1')
+    ).toEqual({
+      path: '/dashboard/milestones',
+      query: { repo: 'octo/widgets', milestone: '12', state: 'closed' },
+      hash: undefined,
+    });
+  });
+
+  test('normalizes GitHub ?q= search queries on repository issue and pull request URLs', () => {
+    expect(
+      resolveGitPulseLaunchRoute(
+        'https://github.com/octo/widgets/issues?q=is%3Aissue+state%3Aopen+label%3Abug'
+      )
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'issues',
+        repoPage: undefined,
+        repoState: undefined,
+        repoSort: undefined,
+        repoQuery: 'label:bug',
+      },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute(
+        'https://github.com/octo/widgets/pulls?q=is%3Apr+is%3Aclosed+sort%3Acomments-desc+author%3Aalice'
+      )
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'pulls',
+        repoPage: undefined,
+        repoState: 'closed',
+        repoSort: 'comments-desc',
+        repoQuery: 'author:alice',
+      },
+      hash: undefined,
+    });
+
+    expect(
+      resolveGitPulseLaunchRoute('https://github.com/octo/widgets/issues?q=memory+leak')
+    ).toEqual({
+      path: '/dashboard',
+      query: {
+        tab: 'repos',
+        repo: 'octo/widgets',
+        branch: undefined,
+        section: 'issues',
+        repoPage: undefined,
+        repoState: 'all',
+        repoSort: undefined,
+        repoQuery: 'memory leak',
+      },
+      hash: undefined,
+    });
   });
 
   test('keeps branch roots and package identity including encoded slashes', () => {
@@ -95,6 +199,9 @@ describe('resolveGitPulseLaunchRoute', () => {
     expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/commit/abc123')).toBeNull();
     expect(resolveGitPulseLaunchRoute('https://github.com/settings')).toBeNull();
     expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/tags')).toBeNull();
+    expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestone/0')).toBeNull();
+    expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestone/abc')).toBeNull();
+    expect(resolveGitPulseLaunchRoute('https://github.com/octo/widgets/milestones/new')).toBeNull();
     expect(
       resolveGitPulseLaunchRoute('https://github.com/octo/widgets/wiki/Setup/_edit')
     ).toBeNull();

@@ -1,17 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-mock.module(
-  '~/utils/groupAdjacentTimelineItems',
-  () => import('../app/utils/groupAdjacentTimelineItems')
-);
-mock.module('~/utils/parseGitHubMarkdownTarget', () => ({
-  parseGitHubMarkdownTarget: () => null,
-}));
-mock.module('~/utils/parseGitHubRepoPath', () => ({
-  parseGitHubRepoPath: () => null,
-}));
-
-const { normalizePRTimelineItems } = await import('../app/composables/usePRTimelineEvents');
+import { normalizePRTimelineItems } from '../app/composables/usePRTimelineEvents';
 
 describe('pull request timeline client normalization', () => {
   test('groups adjacent references and preserves each actor, target, and timestamp', () => {

@@ -1,6 +1,9 @@
 import type { LocationQueryRaw } from 'vue-router';
 
-const GITHUB_WEB_HOSTS = new Set(['github.com', 'www.github.com']);
+import { decodePathSegments } from './githubPathParsing';
+import { isGitHubWebHost } from './githubUrlUtils';
+import { parseMilestoneRouteState, parsePositiveMilestoneNumber } from './milestoneRouteQuery';
+
 const GITHUB_PACKAGE_TYPES = new Set(['npm', 'maven', 'rubygems', 'docker', 'nuget', 'container']);
 const GITHUB_WIKI_ACTIONS = new Set(['_new', '_edit', '_history', '_compare', '_pages']);
 const GITHUB_PROFILE_TABS = new Set([
@@ -55,18 +58,6 @@ export interface GitPulseLaunchRoute {
   path: string;
   query: LocationQueryRaw;
   hash?: string;
-}
-
-function decodeSegment(segment: string) {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-function getSegments(url: URL) {
-  return url.pathname.split('/').filter(Boolean).map(decodeSegment);
 }
 
 function parseProfileEntry(url: URL, segments: string[]): LaunchEntry {
@@ -134,17 +125,21 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
   if (route === 'issues' || route === 'pulls') {
     if (routeSegments.length > 0) return null;
 
-    const state = url.searchParams.get('state');
+    const normalized = normalizeGitHubRepoIssuePrLaunchQuery({
+      kind: route,
+      rawQuery: url.searchParams.get('q'),
+      rawState: url.searchParams.get('state'),
+    });
+
     return {
       type: 'repository',
       data: {
         owner,
         repo,
         section: route,
-        repoState:
-          state === 'closed' || state === 'all' || (route === 'pulls' && state === 'merged')
-            ? state
-            : undefined,
+        repoState: normalized.repoState,
+        repoSort: normalized.repoSort,
+        repoQuery: normalized.repoQuery,
       },
     };
   }
@@ -171,6 +166,25 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
 
   if (route === 'releases' && routeSegments.length === 0) {
     return { type: 'releases-list', data: { owner, repo } };
+  }
+
+  if (route === 'milestones' && routeSegments.length === 0) {
+    const state = parseMilestoneRouteState(url.searchParams.get('state'));
+    return {
+      type: 'milestones-list',
+      data: { owner, repo, ...(state ? { state } : {}) },
+    };
+  }
+
+  if (route === 'milestone' && routeSegments.length === 1) {
+    const number = parsePositiveMilestoneNumber(routeSegments[0]);
+    if (number === null) return null;
+
+    const state = url.searchParams.get('closed') === '1' ? 'closed' : undefined;
+    return {
+      type: 'milestone-detail',
+      data: { owner, repo, number, ...(state ? { state } : {}) },
+    };
   }
 
   if (route === 'graphs' && routeSegments.length === 1 && routeSegments[0] === 'contributors') {
@@ -203,9 +217,9 @@ function parseRepositoryEntry(url: URL, segments: string[]): LaunchEntry {
 }
 
 function parseGitHubPageEntry(url: URL): LaunchEntry {
-  if (!GITHUB_WEB_HOSTS.has(url.hostname.toLowerCase())) return null;
+  if (!isGitHubWebHost(url.hostname)) return null;
 
-  const segments = getSegments(url);
+  const segments = decodePathSegments(url.pathname);
   if (segments.length === 0) return null;
 
   const packageEntry = parsePackageEntry(segments);
@@ -261,8 +275,8 @@ export function resolveGitPulseLaunchRoute(
   }
 
   if (
-    GITHUB_WEB_HOSTS.has(url.hostname.toLowerCase()) &&
-    GITHUB_RESERVED_PATHS.has(getSegments(url)[0]?.toLowerCase() ?? '')
+    isGitHubWebHost(url.hostname) &&
+    GITHUB_RESERVED_PATHS.has(decodePathSegments(url.pathname)[0]?.toLowerCase() ?? '')
   ) {
     return null;
   }

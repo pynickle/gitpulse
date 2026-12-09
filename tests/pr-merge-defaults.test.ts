@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 /** The commit-message read the defaults fetch may or may not perform. */
 const commitRead = {
@@ -8,13 +8,19 @@ const commitRead = {
 };
 
 // Aliases the util's GitHub pagination dependency so a test can count the reads.
-mock.module('#server/utils/github-timeline-utils', () => ({
+const realPagination = await import('../server/utils/github-pagination');
+void mock.module('#server/utils/github-pagination', () => ({
+  ...realPagination,
   fetchPaginatedArray: async () => {
     commitRead.calls += 1;
     if (commitRead.fail) throw new Error('commits unavailable');
     return commitRead.messages;
   },
 }));
+
+afterAll(() => {
+  void mock.module('#server/utils/github-pagination', () => realPagination);
+});
 
 const { mapRepositoryMergeSettings, resolveAllowedMergeMethods } =
   await import('../server/utils/pr-merge-settings-utils');
@@ -75,6 +81,22 @@ describe('repository merge settings', () => {
 
   test('unreadable repository settings fall back to offering every method', () => {
     expect(resolveAllowedMergeMethods(null)).toEqual(['merge', 'squash', 'rebase']);
+  });
+
+  test('intersects repository allowed methods with target branch ruleset allowed_merge_methods in canonical order', () => {
+    expect(resolveAllowedMergeMethods(defaultSettings, ['squash'])).toEqual(['squash']);
+    expect(resolveAllowedMergeMethods(defaultSettings, ['rebase', 'merge'])).toEqual([
+      'merge',
+      'rebase',
+    ]);
+    expect(
+      resolveAllowedMergeMethods(mapRepositoryMergeSettings({ allow_merge_commit: false }), [
+        'merge',
+        'squash',
+      ])
+    ).toEqual(['squash']);
+    expect(resolveAllowedMergeMethods(null, ['squash'])).toEqual(['squash']);
+    expect(resolveAllowedMergeMethods(defaultSettings, [])).toEqual(['merge', 'squash', 'rebase']);
   });
 });
 

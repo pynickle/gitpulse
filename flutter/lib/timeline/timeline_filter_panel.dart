@@ -432,7 +432,7 @@ class _RepositoryRow extends StatelessWidget {
 /// The ink is clipped to the row's own rounded shape, so it stays inside the
 /// panel rather than spreading across whatever the row happens to measure. The
 /// row paints no colour of its own: the tint it shows while hovered or focused
-/// is the theme's (ADR 0023), and a press paints nothing at all — a per-surface
+/// is the theme's (ADR 0032), and a press paints nothing at all — a per-surface
 /// overlay would be a second answer to a question the theme already answers.
 class _TappableRow extends StatelessWidget {
   const _TappableRow({

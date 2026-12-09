@@ -1,6 +1,11 @@
 import type { H3Event } from 'h3';
 
 import { getGitpulseAuthConfig } from '../../utils/auth-providers';
+import {
+  assertPersonalUnlockRateLimit,
+  recordPersonalUnlockFailure,
+  resetPersonalUnlockRateLimit,
+} from '../../utils/auth-rate-limit-utils';
 import { parsePersonalUnlockBody } from '../../utils/auth-request-validation-utils';
 import { establishGitHubSession } from '../../utils/auth-session-utils';
 import { assertCsrfToken } from '../../utils/csrf-utils';
@@ -63,13 +68,17 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  await assertPersonalUnlockRateLimit(event);
+
   if (!verifyPersonalPassword(body.password, event)) {
+    await recordPersonalUnlockFailure(event);
     throw createError({
       statusCode: 401,
       statusMessage: 'Invalid password',
     });
   }
 
+  await resetPersonalUnlockRateLimit(event);
   await establishGitHubSession(event, 'pat', githubToken, identity);
 
   if (body.remember) {

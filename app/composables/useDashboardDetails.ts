@@ -8,14 +8,10 @@ import type { PullRequestDetailResponse, PullRequestDetailViewModel } from '#sha
 import type { ReleaseDetailPayload } from '#shared/types/releases';
 import type { RepositoryDetailPayload } from '#shared/types/repos';
 import { createPullRequestDetailViewModel } from '~/utils/createPullRequestDetailViewModel';
+import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
 import {
   DASHBOARD_DETAIL_QUERY_KEYS,
   clearDashboardDetailQuery,
-  createDashboardDiscussionTarget,
-  createDashboardIssueTarget,
-  createDashboardPullRequestReviewTarget,
-  createDashboardPullRequestTarget,
-  createDashboardReleaseTarget,
   parseDashboardDetailTarget,
   parseDashboardReleaseQuery,
   serializeDashboardDetailTarget,
@@ -25,7 +21,14 @@ import {
   type DashboardDetailTarget,
   type DashboardReleaseTarget,
   type ReleaseDashboardRef,
-} from '~/utils/dashboardUrlNavigationUtils';
+} from '~/utils/dashboardNavigationEntry';
+import {
+  createDashboardDiscussionTarget,
+  createDashboardIssueTarget,
+  createDashboardPullRequestReviewTarget,
+  createDashboardPullRequestTarget,
+  createDashboardReleaseTarget,
+} from '~/utils/dashboardUrlTarget';
 import { getQueryParamValue } from '~/utils/getQueryParamValue';
 import { parseGitHubRepoPath } from '~/utils/parseGitHubRepoPath';
 
@@ -33,6 +36,52 @@ interface DashboardDetailListItem {
   repository_url?: string | null;
   number?: number | null;
   [key: string]: unknown;
+}
+
+export interface DetailOverlayPaneState<TData> {
+  visible: Readonly<Ref<boolean>>;
+  data: Readonly<Ref<TData | null>>;
+  error: Readonly<Ref<string>>;
+  loading: Readonly<Ref<boolean>>;
+  key: Readonly<Ref<string>>;
+}
+
+export interface DetailOverlayHostPanes {
+  issue: DetailOverlayPaneState<IssueDetailPayload>;
+  pullRequest: DetailOverlayPaneState<PullRequestDetailViewModel>;
+  discussion: DetailOverlayPaneState<DiscussionDetailPayload>;
+  release: DetailOverlayPaneState<ReleaseDetailPayload>;
+  repository: DetailOverlayPaneState<RepositoryDetailPayload>;
+}
+
+export interface DetailOverlayHostActions {
+  back: () => void | Promise<void>;
+  home: () => void | Promise<void>;
+  retry: () => void | Promise<void>;
+  switchIssue: (
+    owner: string,
+    repo: string,
+    issueNumber: number,
+    openInOverlay?: boolean
+  ) => void | Promise<void>;
+  switchPullRequest: (
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    openReview?: boolean
+  ) => void | Promise<void>;
+  switchDiscussion: (owner: string, repo: string, discussionNumber: number) => void | Promise<void>;
+  openIssue: (item: DashboardIssuePrEntity) => void | Promise<void>;
+  openPullRequest: (item: DashboardIssuePrEntity) => void | Promise<void>;
+  openPullRequestReview: () => void | Promise<void>;
+  closePullRequestReview: () => void | Promise<void>;
+}
+
+export interface DetailOverlayHostModel {
+  panes: DetailOverlayHostPanes;
+  isPullRequestReviewRoute: Readonly<Ref<boolean>>;
+  sourceNotification: Readonly<Ref<DashboardNotification | null>>;
+  actions: DetailOverlayHostActions;
 }
 
 type DetailType = 'issue' | 'pull-request' | 'discussion';
@@ -325,6 +374,8 @@ export function useDashboardDetails(currentRouteTab: Ref<string>) {
           section: getQueryParamValue(route.query.section) || undefined,
           repoPage: getQueryParamValue(route.query.repoPage) || undefined,
           repoState: getQueryParamValue(route.query.repoState) || undefined,
+          repoSort: getQueryParamValue(route.query.repoSort) || undefined,
+          repoQuery: getQueryParamValue(route.query.repoQuery) || undefined,
         })
       );
       return true;
@@ -567,11 +618,29 @@ export function useDashboardDetails(currentRouteTab: Ref<string>) {
     await pushDetailRoute('issue', { owner, repo, number: issueNumber });
   };
 
-  const handleSwitchPR = async (owner: string, repo: string, pullNumber: number) => {
+  const handleSwitchPR = async (
+    owner: string,
+    repo: string,
+    pullNumber: number,
+    openReview = false
+  ) => {
     if (!owner || !repo || !pullNumber) return;
 
     if (opensGitHubLinks.value) {
-      openGitHubTarget(createDashboardPullRequestTarget(owner, repo, pullNumber));
+      openGitHubTarget(
+        openReview
+          ? createDashboardPullRequestReviewTarget(owner, repo, pullNumber)
+          : createDashboardPullRequestTarget(owner, repo, pullNumber)
+      );
+      return;
+    }
+
+    if (openReview) {
+      await pushDashboardQuery({
+        ...route.query,
+        pr: undefined,
+        prReview: serializeDashboardDetailTarget(owner, repo, pullNumber),
+      });
       return;
     }
 
@@ -820,17 +889,51 @@ export function useDashboardDetails(currentRouteTab: Ref<string>) {
     { immediate: true }
   );
 
+  const panes: DetailOverlayHostPanes = {
+    issue: {
+      visible: issuePanel.visible,
+      data: issuePanel.data,
+      error: issuePanel.error,
+      loading: issuePanel.loading,
+      key: issueDetailKey,
+    },
+    pullRequest: {
+      visible: prPanel.visible,
+      data: prPanel.data,
+      error: prPanel.error,
+      loading: prPanel.loading,
+      key: prDetailKey,
+    },
+    discussion: {
+      visible: discussionPanel.visible,
+      data: discussionPanel.data,
+      error: discussionPanel.error,
+      loading: discussionPanel.loading,
+      key: discussionDetailKey,
+    },
+    release: {
+      visible: releasePanel.visible,
+      data: releasePanel.data,
+      error: releasePanel.error,
+      loading: releasePanel.loading,
+      key: releaseDetailKey,
+    },
+    repository: {
+      visible: repoPanel.visible,
+      data: repoPanel.data,
+      error: repoPanel.error,
+      loading: repoPanel.loading,
+      key: repoDetailKey,
+    },
+  };
+
   return {
+    panes,
     currentIssue: issuePanel.data,
     currentPR: prPanel.data,
     currentDiscussion: discussionPanel.data,
     currentRelease: releasePanel.data,
     currentRepo: repoPanel.data,
-    issueError: issuePanel.error,
-    prError: prPanel.error,
-    discussionError: discussionPanel.error,
-    releaseError: releasePanel.error,
-    repoError: repoPanel.error,
     isIssueDetailVisible: issuePanel.visible,
     isPRDetailVisible: prPanel.visible,
     isDiscussionDetailVisible: discussionPanel.visible,

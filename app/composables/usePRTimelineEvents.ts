@@ -146,6 +146,7 @@ export interface PRTimelineItem {
   body?: string;
   url?: string;
   reactions?: ReactionSummaryItem[];
+  canReact?: boolean;
   state?: string;
   actor?: TimelineActor;
   author?: TimelineActor;
@@ -174,6 +175,7 @@ export interface PRTimelineItem {
   previousRefName?: string;
   oldBase?: string;
   newBase?: string;
+  stackNumber?: number;
   baseRefName?: string;
   discussion?: { title?: string };
   deployment?: { environment?: string };

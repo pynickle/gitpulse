@@ -58,7 +58,7 @@ export function definePrivateApiCoalescedEventHandler<T>(
     const pendingResponse = pendingPrivateApiResponses.get(cacheKey);
 
     if (pendingResponse) {
-      return pendingResponse.promise as Promise<T>;
+      return pendingResponse.promise;
     }
 
     const pendingMaxAgeMs = Math.max(

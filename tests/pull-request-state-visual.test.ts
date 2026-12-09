@@ -1,17 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  GitMergeIcon,
-  GitPullRequestClosedIcon,
-  GitPullRequestDraftIcon,
-  GitPullRequestIcon,
-} from '@lucide/vue';
-
-import {
-  getPullRequestStateVisual,
-  getPullRequestStateIcon,
-  resolvePullRequestDisplayState,
-} from '../app/utils/getPullRequestStateVisual';
+import { resolvePullRequestDisplayState } from '../app/utils/getPullRequestStateVisual';
 
 describe('resolvePullRequestDisplayState', () => {
   test('prefers merged over every other signal', () => {
@@ -62,27 +51,5 @@ describe('resolvePullRequestDisplayState', () => {
     expect(resolvePullRequestDisplayState(null)).toBe('closed');
     expect(resolvePullRequestDisplayState(undefined)).toBe('closed');
     expect(resolvePullRequestDisplayState({})).toBe('open');
-  });
-});
-
-describe('getPullRequestStateVisual', () => {
-  test('maps each state to the expected lucide icon', () => {
-    expect(getPullRequestStateIcon({ state: 'open' })).toBe(GitPullRequestIcon);
-    expect(getPullRequestStateIcon({ state: 'open', draft: true })).toBe(GitPullRequestDraftIcon);
-    expect(getPullRequestStateIcon({ merged: true })).toBe(GitMergeIcon);
-    expect(getPullRequestStateIcon({ state: 'closed' })).toBe(GitPullRequestClosedIcon);
-  });
-
-  test('returns icon + color together', () => {
-    expect(getPullRequestStateVisual({ state: 'open', draft: true })).toMatchObject({
-      state: 'draft',
-      icon: GitPullRequestDraftIcon,
-      color: 'var(--gitpulse-text-muted)',
-    });
-    expect(getPullRequestStateVisual({ state: 'closed' })).toMatchObject({
-      state: 'closed',
-      icon: GitPullRequestClosedIcon,
-      color: 'var(--gitpulse-danger)',
-    });
   });
 });

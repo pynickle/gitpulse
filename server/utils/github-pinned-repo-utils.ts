@@ -131,7 +131,7 @@ export function mapGraphQLRepositoryToSummary(
 const mapConnectionNodes = (
   connection: GraphQLRepositoryConnection | null | undefined
 ): UserRepositorySummary[] => {
-  return (Array.isArray(connection?.nodes) ? connection!.nodes! : [])
+  return (Array.isArray(connection?.nodes) ? connection.nodes : [])
     .map((node) => mapGraphQLRepositoryToSummary(node))
     .filter((repo): repo is UserRepositorySummary => repo !== null);
 };

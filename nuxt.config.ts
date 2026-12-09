@@ -7,15 +7,13 @@ import {
   publicSiteName,
 } from './shared/utils/app-locales';
 import { bundledFontFaces, bundledFontWeights } from './shared/utils/bundled-fonts';
+import { normalizeEnvBoolean } from './shared/utils/env-boolean';
 import {
   defaultUserSettingsStorageBase,
   normalizeOptionalString,
   normalizeUserSettingsStorageDriver,
   resolveOptionalUpstashRedisCredentials,
 } from './shared/utils/user-settings-storage-env';
-
-const ENABLED_VALUES = new Set(['1', 'true']);
-const DISABLED_VALUES = new Set(['0', 'false']);
 
 type UserSettingsStorageConfig = {
   driver: string;
@@ -50,16 +48,6 @@ const USER_SETTINGS_STORAGE_DRIVER = normalizeUserSettingsStorageDriver(
 const USER_SETTINGS_STORAGE_BASE =
   normalizeOptionalString(process.env.NUXT_GITPULSE_USER_SETTINGS_STORAGE_BASE) ||
   defaultUserSettingsStorageBase(USER_SETTINGS_STORAGE_DRIVER);
-
-function normalizeBoolean(value: string | undefined, defaultValue: boolean): boolean {
-  if (typeof value !== 'string') return defaultValue;
-
-  const normalized = value.trim().toLowerCase();
-  if (ENABLED_VALUES.has(normalized)) return true;
-  if (DISABLED_VALUES.has(normalized)) return false;
-
-  return defaultValue;
-}
 
 function createBaseScopedUserSettingsStorageConfig(context: UserSettingsStorageContext) {
   return {
@@ -100,13 +88,13 @@ function userSettingsStorageConfig() {
   return adapter.createConfig(context);
 }
 
-const tokenEnabled = normalizeBoolean(process.env.NUXT_AUTH_PAT_ENABLED, true);
-const oauthRequested = normalizeBoolean(process.env.NUXT_AUTH_GITHUB_OAUTH_ENABLED, true);
+const tokenEnabled = normalizeEnvBoolean(process.env.NUXT_AUTH_PAT_ENABLED, true);
+const oauthRequested = normalizeEnvBoolean(process.env.NUXT_AUTH_GITHUB_OAUTH_ENABLED, true);
 const oauthEnvReady = Boolean(
   process.env.NUXT_OAUTH_GITHUB_CLIENT_ID && process.env.NUXT_OAUTH_GITHUB_CLIENT_SECRET
 );
 const effectiveOAuthEnabled = oauthRequested && oauthEnvReady;
-const personalModeEnabled = normalizeBoolean(process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED, true);
+const personalModeEnabled = normalizeEnvBoolean(process.env.NUXT_AUTH_PERSONAL_MODE_ENABLED, true);
 
 function siteConfig() {
   return personalModeEnabled ? { indexable: false } : {};
@@ -125,6 +113,14 @@ function localeRouteRules<const T extends Record<string, unknown>>(
   return Object.fromEntries(localeVariants(path).map((variant) => [variant, { ...rule }]));
 }
 
+// Baseline headers only. A script-restricting CSP needs per-response Nuxt nonces.
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+};
+
 if (!personalModeEnabled && !tokenEnabled && !oauthRequested) {
   throw new Error(
     'GitPulse auth configuration is invalid: both token input and GitHub OAuth are disabled. Enable NUXT_AUTH_PAT_ENABLED or NUXT_AUTH_GITHUB_OAUTH_ENABLED before starting the app.'
@@ -140,10 +136,6 @@ if (!personalModeEnabled && oauthRequested && !oauthEnvReady) {
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-
-  skillHub: {
-    targets: ['claude-code', 'codex'],
-  },
 
   app: {
     head: {
@@ -186,9 +178,21 @@ export default defineNuxtConfig({
       personalPassword: '',
       personalCookieSecret: '',
     },
+    // Git is a capability of the server, not of one feature: `NUXT_GITPULSE_GIT_ENABLED`
+    // says this deployment offers it, and the startup probe says the host can run it.
+    gitpulse: {
+      gitEnabled: 'true',
+    },
   },
 
-  css: ['bulma/css/bulma.min.css', '~/assets/scss/main.scss'],
+  css: ['~/assets/scss/main.scss'],
+
+  build: {
+    // Nuxt 4.7 emits a synthetic ESM-only `vue` package in server output; packages
+    // with a CJS `main` and no `exports` map would otherwise `require('vue')` at
+    // runtime and fail with ERR_REQUIRE_ESM under Vercel's Node loader.
+    transpile: ['@lucide/vue', 'simplebar-vue'],
+  },
 
   nitro: {
     minify: true,
@@ -212,13 +216,11 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/**': { headers: SECURITY_HEADERS },
     ...localeRouteRules('/native-login', {
       prerender: false,
       headers: {
-        'Referrer-Policy': 'same-origin',
         'Cache-Control': 'no-store',
-        'X-Frame-Options': 'DENY',
-        'Content-Security-Policy': "frame-ancestors 'none'",
       },
     }),
     ...localeRouteRules('/dashboard', { appLayout: 'dashboard' }),
@@ -259,7 +261,6 @@ export default defineNuxtConfig({
     '@comark/vue',
     '@nuxtjs/color-mode',
     '@nuxt/fonts',
-    'nuxt-skill-hub',
     './modules/route-table',
     // The hover gate (ADR 0049): every `:hover` rule in the built CSS is moved
     // inside the hover-capable query, so a stylesheet cannot forget to.
@@ -314,8 +315,12 @@ export default defineNuxtConfig({
     strategy: 'prefix_except_default',
   },
 
+  // Pages and locale prefixes are fixed at build time. This builds the server
+  // matcher once and turns on early404. A root catch-all, `app/router.options`,
+  // or `router.addRoute()` would make it wrong. Unmatched paths stay 404s.
   experimental: {
     prefetchPreloadTags: true,
     routeTypedFetch: true,
+    staticRoutes: true,
   },
 });

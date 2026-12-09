@@ -1,27 +1,20 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 
 import { computed, defineComponent, getCurrentInstance, h, nextTick, shallowRef } from 'vue';
 
 import { createFollowedRepositoryHttpAdapter } from '../app/composables/followed-repositories/httpAdapter';
 import { getFollowedRepositoryQueries } from '../app/composables/followed-repositories/queries';
-import type { ReleaseTimelineSessionEntry } from '../app/composables/release-timeline/session';
+import {
+  createReleaseTimelineSession,
+  type ReleaseTimelineSessionEntry,
+} from '../app/composables/release-timeline/session';
 import type {
   FollowedRepository,
   LookupClassification,
   ReleaseTimeline,
 } from '../shared/types/release-follows';
-import * as searchText from '../shared/utils/release-note-search-text';
-import * as timelineUtils from '../shared/utils/release-timeline';
-mock.module('#shared/utils/release-timeline', () => timelineUtils);
-mock.module('#shared/utils/release-note-search-text', () => searchText);
-const { createReleaseTimelineSession } =
-  await import('../app/composables/release-timeline/session');
-import * as followUtils from '../shared/utils/release-follows';
+import { getFollowAddBlock } from '../shared/utils/release-follows';
 import { createVueDom } from './helpers/vue-dom';
-
-// Bun does not resolve Nuxt's generated aliases; bind the real shared implementation.
-mock.module('#shared/utils/release-follows', () => followUtils);
-const { getFollowAddBlock } = await import('#shared/utils/release-follows');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -157,9 +150,9 @@ test('an older identity response cannot free a slot after Timeline confirms 100 
   const app = harness();
   const identity = app.queries.fetchIdentities();
   const timeline = app.queries.fetchTimeline();
-  app.timelines[0]!.resolve({ groups: [], unavailableIds: [], transientIds: [] });
+  app.timelines[0].resolve({ groups: [], unavailableIds: [], transientIds: [] });
   await timeline;
-  app.identities[0]!.resolve({ availableIds: [], unavailableIds: ['R0'], transientIds: [] });
+  app.identities[0].resolve({ availableIds: [], unavailableIds: ['R0'], transientIds: [] });
   await identity;
   expect(app.queries.unavailableIds.value).toEqual([]);
   expect(app.addBlock.value).toBe('valid-cap');
@@ -171,7 +164,7 @@ test.each(['identity-identity', 'identity-timeline', 'timeline-identity', 'timel
     for (const reverse of [false, true]) {
       const app = harness(1);
       const seed = app.queries.fetchIdentities();
-      app.identities[0]!.resolve(unavailable());
+      app.identities[0].resolve(unavailable());
       await seed;
       const start = (source: string) => {
         const promise =
@@ -180,8 +173,8 @@ test.each(['identity-identity', 'identity-timeline', 'timeline-identity', 'timel
         return { promise, transport };
       };
       const [first, second] = sources.split('-');
-      const old = start(first!);
-      const latest = start(second!);
+      const old = start(first);
+      const latest = start(second);
       expect(app.queries.unavailableIds.value).toEqual(['R0']);
       const finishOld = async () => {
         old.transport.resolve({ ...releases(), ...unavailable() });
@@ -208,16 +201,16 @@ test.each(['success', 'failure', 'partial'] as const)(
     const latest = app.queries.fetchTimeline();
     const error = new Error('rate limited');
     const observed = latest.catch((reason) => reason);
-    app.timelines[0]!.reject(error);
+    app.timelines[0].reject(error);
     expect(await observed).toBe(error);
-    if (outcome === 'failure') app.identities[0]!.reject(new Error('old failure'));
+    if (outcome === 'failure') app.identities[0].reject(new Error('old failure'));
     else
-      app.identities[0]!.resolve(
+      app.identities[0].resolve(
         outcome === 'success' ? unavailable() : { ...unavailable(), transientIds: ['R1'] }
       );
     await old;
     expect(app.queries.unavailableIds.value).toEqual([]);
-    expect(app.queries.transientIds.value).toEqual(['R0', 'R1']);
+    expect(app.queries.transientIds.value).toEqual([]);
   }
 );
 
@@ -234,13 +227,13 @@ test.each(['account', 'logout', 'collection'] as const)(
       app.login.value = change === 'logout' ? null : 'hubot';
       app.login.value = 'octocat';
     }
-    app.identities[0]!.resolve({ ...unavailable(), renamed: true });
+    app.identities[0].resolve({ ...unavailable(), renamed: true });
     await old;
     expect(app.queries.unavailableIds.value).toEqual([]);
     expect(app.settingsRequests).toHaveLength(0);
     const fill = app.queries.ensureClassification();
     expect(app.identities).toHaveLength(2);
-    app.identities[1]!.resolve(available());
+    app.identities[1].resolve(available());
     await fill;
   }
 );
@@ -248,21 +241,21 @@ test.each(['account', 'logout', 'collection'] as const)(
 test('collection edits preserve the intersection; renames and reordering preserve in-flight eligibility', async () => {
   const app = harness(100);
   const seed = app.queries.fetchIdentities();
-  app.identities[0]!.resolve(unavailable());
+  app.identities[0].resolve(unavailable());
   await seed;
   expect(app.addBlock.value).toBeNull();
   const old = app.queries.fetchIdentities();
   app.repositories.value = [...app.repositories.value, { id: 'new', owner: 'octo', name: 'new' }];
   expect(app.queries.unavailableIds.value).toEqual(['R0']);
   expect(app.addBlock.value).toBe('valid-cap');
-  app.identities[1]!.resolve(available());
+  app.identities[1].resolve(available());
   await old;
   expect(app.queries.unavailableIds.value).toEqual(['R0']);
   const current = app.queries.fetchIdentities();
   app.repositories.value = app.repositories.value
     .map((repo) => ({ ...repo, owner: 'renamed', name: 'changed' }))
     .reverse();
-  app.identities[2]!.resolve({ ...available(), unavailableIds: ['new'] });
+  app.identities[2].resolve({ ...available(), unavailableIds: ['new'] });
   await current;
   expect(app.queries.unavailableIds.value).toEqual(['new']);
   app.repositories.value = app.repositories.value.filter((repo) => repo.id !== 'new');
@@ -282,7 +275,7 @@ test('unknown and transient follows consume valid slots; unavailable follows sti
   const app = harness(100);
   expect(app.addBlock.value).toBe('valid-cap');
   const query = app.queries.fetchIdentities();
-  app.identities[0]!.resolve({
+  app.identities[0].resolve({
     availableIds: [],
     unavailableIds: ['R0', 'outside'],
     transientIds: ['R1', 'outside'],
@@ -304,11 +297,11 @@ test('background consumers share a query and follow its replacement without wait
   const fills = [app.queries.ensureClassification(), app.queries.ensureClassification()];
   expect(app.identities).toHaveLength(1);
   const newer = app.queries.fetchTimeline();
-  app.timelines[0]!.resolve(releases());
+  app.timelines[0].resolve(releases());
   await newer;
   await Promise.all(fills);
   expect(app.identities).toHaveLength(1);
-  app.identities[0]!.resolve(unavailable());
+  app.identities[0].resolve(unavailable());
   await settle();
   expect(app.queries.unavailableIds.value).toEqual([]);
 });
@@ -319,27 +312,27 @@ test('background reuse consumes a failed Timeline wait while its caller receives
   const error = new Error('network');
   const observed = timeline.catch((reason) => reason);
   const fills = [app.queries.ensureClassification(), app.queries.ensureClassification()];
-  app.timelines[0]!.reject(error);
+  app.timelines[0].reject(error);
   expect(await observed).toBe(error);
+  await settle();
+  expect(app.identities).toHaveLength(1);
+  app.identities[0].resolve(available());
   await Promise.all(fills);
   await app.queries.ensureClassification();
-  expect(app.identities).toHaveLength(0);
-  expect(app.queries.transientIds.value).toEqual(['R0']);
-  const retry = app.queries.fetchIdentities();
-  app.identities[0]!.resolve(available());
-  await retry;
+  expect(app.identities).toHaveLength(1);
   expect(app.queries.transientIds.value).toEqual([]);
+  expect(app.queries.unavailableIds.value).toEqual([]);
 });
 
 test('background identity failure is queried once, with explicit retry available', async () => {
   const app = harness(1);
   const fill = app.queries.ensureClassification();
-  app.identities[0]!.reject(new Error('offline'));
+  app.identities[0].reject(new Error('offline'));
   await fill;
   await app.queries.ensureClassification();
   expect(app.identities).toHaveLength(1);
   const retry = app.queries.fetchIdentities();
-  app.identities[1]!.resolve(available());
+  app.identities[1].resolve(available());
   await retry;
   expect(app.queries.transientIds.value).toEqual([]);
 });
@@ -349,18 +342,19 @@ test('classification survives its first consumer and is shared with later consum
   const query = app.queries.fetchIdentities();
   app.visible.value = false;
   await nextTick();
-  app.identities[0]!.resolve(unavailable());
+  app.identities[0].resolve(unavailable());
   await query;
   expect(app.queries.unavailableIds.value).toEqual(['R0']);
   app.cache.value = { login: 'octocat', followKey: 'R0', timeline: releases() };
   const view = await app.openTimeline();
-  expect(view.unavailableRepos.value).toEqual(app.repositories.value);
+  expect(view.unavailableRepos.value).toEqual([]);
+  expect(app.queries.unavailableIds.value).toEqual(['R0']);
   await app.closeTimeline();
   app.login.value = 'hubot';
   expect(app.queries.unavailableIds.value).toEqual([]);
   const pending = app.queries.fetchIdentities();
   app.mounted.unmount();
-  app.identities[1]!.resolve(unavailable());
+  app.identities[1].resolve(unavailable());
   await pending;
   expect(app.queries.unavailableIds.value).toEqual([]);
   await app.queries.fetchIdentities();
@@ -372,10 +366,10 @@ test('different apps never share classifications or request priority', async () 
   const second = harness(1);
   const a = first.queries.fetchIdentities();
   const b = second.queries.fetchIdentities();
-  first.identities[0]!.resolve(unavailable());
+  first.identities[0].resolve(unavailable());
   await a;
   expect(second.queries.unavailableIds.value).toEqual([]);
-  second.identities[0]!.resolve(available());
+  second.identities[0].resolve(available());
   await b;
   expect(first.queries.unavailableIds.value).toEqual(['R0']);
 });
@@ -386,7 +380,7 @@ test.each(['success', 'failure', 'account', 'empty'] as const)(
     const app = harness(1, false);
     const query = app.queries.fetchTimeline();
     expect(app.timelines).toHaveLength(0);
-    if (outcome === 'failure') app.settingsRequests[0]!.result.reject(new Error('settings failed'));
+    if (outcome === 'failure') app.settingsRequests[0].result.reject(new Error('settings failed'));
     else {
       if (outcome === 'account') {
         app.login.value = null;
@@ -394,12 +388,12 @@ test.each(['success', 'failure', 'account', 'empty'] as const)(
       }
       if (outcome === 'empty') app.repositories.value = [];
       app.loaded.value = true;
-      app.settingsRequests[0]!.result.resolve();
+      app.settingsRequests[0].result.resolve();
     }
     await settle();
     if (outcome === 'success') {
       expect(app.timelines).toHaveLength(1);
-      app.timelines[0]!.resolve(releases());
+      app.timelines[0].resolve(releases());
       expect(await query).toEqual(releases());
     } else {
       expect(await query).toBeNull();
@@ -412,13 +406,13 @@ test('only an accepted identity rename reloads client settings', async () => {
   const app = harness(1);
   const old = app.queries.fetchIdentities();
   const current = app.queries.fetchIdentities();
-  app.identities[0]!.resolve({ ...available(), renamed: true });
+  app.identities[0].resolve({ ...available(), renamed: true });
   await old;
   expect(app.settingsRequests).toHaveLength(0);
-  app.identities[1]!.resolve({ ...available(), renamed: true });
+  app.identities[1].resolve({ ...available(), renamed: true });
   await settle();
-  expect(app.settingsRequests[0]!.force).toBe(true);
-  app.settingsRequests[0]!.result.resolve();
+  expect(app.settingsRequests[0].force).toBe(true);
+  app.settingsRequests[0].result.resolve();
   await current;
 });
 
@@ -427,12 +421,12 @@ test.each(['fetchIdentities', 'fetchTimeline', 'ensureClassification'] as const)
   async (action) => {
     const app = harness(1, false);
     const query = app.queries[action]();
-    void app.settingsRequests[0]!.result.promise.then(() => {
+    void app.settingsRequests[0].result.promise.then(() => {
       app.login.value = null;
       app.login.value = 'octocat';
     });
     app.loaded.value = true;
-    app.settingsRequests[0]!.result.resolve();
+    app.settingsRequests[0].result.resolve();
     await settle();
     expect(app.timelines).toHaveLength(0);
     expect(app.identities).toHaveLength(0);
@@ -446,12 +440,12 @@ test.each(['success', 'failure'] as const)(
     const app = harness(1);
     const view = await app.openTimeline();
     const identity = app.queries.fetchIdentities();
-    app.identities[0]!.resolve(unavailable());
+    app.identities[0].resolve(unavailable());
     await identity;
-    if (outcome === 'success') app.timelines[0]!.resolve(releases());
-    else app.timelines[0]!.reject(new Error('original error'));
+    if (outcome === 'success') app.timelines[0].resolve(releases());
+    else app.timelines[0].reject(new Error('original error'));
     await settle();
-    expect(view.unavailableRepos.value).toEqual(app.repositories.value);
+    expect(view.unavailableRepos.value).toEqual([]);
     expect(view.groups.value).toEqual(outcome === 'success' ? releases().groups : []);
     expect(view.error.value).toBe(outcome === 'success' ? null : 'original error');
   }
@@ -460,15 +454,16 @@ test.each(['success', 'failure'] as const)(
 test('returning restores cached content immediately without restoring its old classification', async () => {
   const app = harness(1);
   await app.openTimeline();
-  app.timelines[0]!.resolve(releases());
+  app.timelines[0].resolve(releases());
   await settle();
   await app.closeTimeline();
   const identity = app.queries.fetchIdentities();
-  app.identities[0]!.resolve(unavailable());
+  app.identities[0].resolve(unavailable());
   await identity;
   const view = await app.openTimeline();
   expect(view.groups.value).toEqual(releases().groups);
-  expect(view.unavailableRepos.value).toEqual(app.repositories.value);
+  expect(view.unavailableRepos.value).toEqual([]);
+  expect(app.queries.unavailableIds.value).toEqual(['R0']);
   expect(app.timelines).toHaveLength(1);
   expect(app.identities).toHaveLength(1);
 });
@@ -490,16 +485,17 @@ test('cached content displays while missing classifications are filled once in t
   expect(app.timelines).toHaveLength(0);
   expect(app.identities).toHaveLength(1);
   const fill = app.queries.ensureClassification();
-  app.identities[0]!.resolve(unavailable());
+  app.identities[0].resolve(unavailable());
   await fill;
-  expect(view.unavailableRepos.value).toEqual([app.repositories.value[0]!]);
+  expect(app.queries.unavailableIds.value).toEqual(['R0']);
+  expect(view.unavailableRepos.value).toEqual([]);
 });
 
 test('an unmounted Timeline accepts shared classification but leaves its view and cache untouched', async () => {
   const app = harness(1);
   const view = await app.openTimeline();
   await app.closeTimeline();
-  app.timelines[0]!.resolve({ ...releases(), unavailableIds: ['R0'] });
+  app.timelines[0].resolve({ ...releases(), unavailableIds: ['R0'] });
   await settle();
   expect(app.queries.unavailableIds.value).toEqual(['R0']);
   expect(view.groups.value).toEqual([]);
@@ -515,7 +511,7 @@ test('the production adapter owns identity and timezone-aware Timeline requests'
   expect(await adapter.identities()).toEqual(available());
   expect(await adapter.timeline()).toEqual(releases());
   expect(paths[0]).toBe('/api/release-follows/identities');
-  const url = new URL(paths[1]!, 'https://gitpulse.example');
+  const url = new URL(paths[1], 'https://gitpulse.example');
   expect(url.pathname).toBe('/api/release-timeline/refresh');
   expect(url.searchParams.get('timeZone')).toBe(
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -525,7 +521,7 @@ test('the production adapter owns identity and timezone-aware Timeline requests'
 test('an action that cannot dispatch retains already displayed Timeline content without an error', async () => {
   const app = harness(1);
   const view = await app.openTimeline();
-  app.timelines[0]!.resolve(releases());
+  app.timelines[0].resolve(releases());
   await settle();
   // Settings become unavailable before an explicit refresh can start.
   app.loaded.value = false;

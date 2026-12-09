@@ -60,7 +60,7 @@ function expectLandmark(root: ParentNode) {
   const mains = [...root.querySelectorAll('main')];
   expect(mains).toHaveLength(1);
 
-  const main = mains[0]!;
+  const main = mains[0];
   expect(main.id).not.toBe('');
   // The page the reader came for renders inside the landmark, not beside it.
   expect(main.querySelector('.stub-page')).toBeTruthy();

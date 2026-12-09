@@ -4,6 +4,7 @@
 
 import type { IssueAssigneeUser } from './assignees';
 import type { RepositoryLabel } from './labels';
+import type { RepositoryMilestone } from './milestones';
 import type { ReactionSummaryItem } from './reactions';
 import type { SubIssueProgress } from './sub-issues';
 
@@ -73,8 +74,10 @@ export interface IssueDetailPayload {
   assignees?: IssueAssigneeUser[];
 
   labels?: RepositoryLabel[];
+  milestone?: RepositoryMilestone | null;
   type?: GitHubIssueType | null;
   reactions?: ReactionSummaryItem[];
+  canReact?: boolean;
 
   [key: string]: unknown;
 }

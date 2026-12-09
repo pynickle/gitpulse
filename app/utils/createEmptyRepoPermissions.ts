@@ -9,6 +9,8 @@ export interface RepoPermissions {
   canLockIssue: boolean;
   canEditAssignees: boolean;
   canManageItemState: boolean;
+  canManageMilestones: boolean;
+  canEditMilestone: boolean;
 }
 
 type RepoPermissionsSource = Partial<Record<keyof RepoPermissions, unknown>> | null | undefined;
@@ -18,6 +20,8 @@ export function normalizeRepoPermissions(source: RepoPermissionsSource): RepoPer
   const maintain = Boolean(source?.maintain);
   const push = Boolean(source?.push);
   const triage = Boolean(source?.triage);
+  const canPush = admin || maintain || push;
+  const canTriage = canPush || triage;
 
   return {
     admin,
@@ -28,8 +32,10 @@ export function normalizeRepoPermissions(source: RepoPermissionsSource): RepoPer
     canEditLabels: Boolean(source?.canEditLabels),
     canEditIssueType: Boolean(source?.canEditIssueType),
     canLockIssue: Boolean(source?.canLockIssue),
-    canEditAssignees: Boolean(source?.canEditAssignees || admin || maintain || push),
-    canManageItemState: Boolean(source?.canManageItemState || admin || maintain || push || triage),
+    canEditAssignees: Boolean(source?.canEditAssignees || canTriage),
+    canManageItemState: Boolean(source?.canManageItemState || canTriage),
+    canManageMilestones: Boolean(source?.canManageMilestones || canPush),
+    canEditMilestone: Boolean(source?.canEditMilestone || canTriage),
   };
 }
 

@@ -1,10 +1,10 @@
 <template>
-  <span class="is-size-7">
+  <span class="pr-timeline-event-body">
     <GitHubProfileLink
       v-if="shouldRenderActorPrefix"
       :login="item.actor?.login"
       :github-href="item.actor?.url"
-      class="has-text-weight-medium has-text-link mr-1"
+      class="pr-timeline-event-body__actor"
     >
       {{ item.actor?.login }}
     </GitHubProfileLink>
@@ -21,13 +21,16 @@
     <PRTimelineStateEvents
       v-else-if="item.eventType && stateEventTypes.has(item.eventType)"
       :item="item"
+      :repo-owner="repoOwner"
+      :repo-name="repoName"
+      :active-milestone="activeMilestone"
+      @open-stack="emit('open-stack', $event)"
     />
 
     <TimelineUnavailableEvent
       v-else-if="item.kind === 'unavailable'"
       :event-type="item.eventType || ''"
       :reason-code="item.unavailableReasonCode || ''"
-      scope="pull"
     />
 
     <template v-else>
@@ -38,7 +41,7 @@
       }}
     </template>
 
-    <span class="ml-2 has-text-grey">
+    <span class="pr-timeline-event-body__time">
       {{ formatDurationFromNow(eventDate, localeCode, relativeTimeNow) }}
     </span>
   </span>
@@ -48,6 +51,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { ActiveMilestoneRef } from '#shared/types/milestones';
 import PRTimelineReferenceEvents from '~/components/dashboard/pr/PRTimelineReferenceEvents.vue';
 import PRTimelineStateEvents from '~/components/dashboard/pr/PRTimelineStateEvents.vue';
 import TimelineUnavailableEvent from '~/components/dashboard/timeline/TimelineUnavailableEvent.vue';
@@ -59,17 +63,20 @@ const {
   item,
   repoOwner,
   repoName,
+  activeMilestone = null,
   grouped = false,
 } = defineProps<{
   item: PRTimelineItem;
   repoOwner: string;
   repoName: string;
+  activeMilestone?: ActiveMilestoneRef | null;
   grouped?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'switch-issue', owner: string, repo: string, issueNumber: number): void;
   (e: 'switch-pull-request', owner: string, repo: string, pullNumber: number): void;
+  (e: 'open-stack', stackNumber: number): void;
 }>();
 
 const { locale } = useI18n();
@@ -77,8 +84,17 @@ const localeCode = computed(() => locale.value);
 const relativeTimeNow = useRelativeTimeNow();
 const repoFullName = computed(() => `${repoOwner}/${repoName}`);
 const eventDate = computed(() => item.createdAt || item.commit?.committedDate || '');
+const automaticBaseChangeTypes = new Set([
+  'automatic_base_change_failed',
+  'automatic_base_change_succeeded',
+]);
+
 const shouldRenderActorPrefix = computed(
-  () => !grouped && !item.hasMixedActors && !item.eventType?.startsWith('copilot_work_')
+  () =>
+    !grouped &&
+    !item.hasMixedActors &&
+    !item.eventType?.startsWith('copilot_work_') &&
+    !automaticBaseChangeTypes.has(item.eventType ?? '')
 );
 
 const referenceEventTypes = new Set([
@@ -98,8 +114,10 @@ const referenceEventTypes = new Set([
 
 const stateEventTypes = new Set([
   'added_to_merge_queue',
+  'added_to_stack',
   'added_to_project',
   'added_to_project_v2',
+  'archived',
   'assigned',
   'assignees_changed',
   'auto_merge_disabled',
@@ -145,15 +163,16 @@ const stateEventTypes = new Set([
   'ready_for_review',
   'referenced',
   'removed_from_merge_queue',
+  'removed_from_stack',
   'removed_from_project',
   'removed_from_project_v2',
-  'renamed',
   'reopened',
   'review_dismissed',
   'review_request_removed',
   'review_requested',
   'unassigned',
   'unlabeled',
+  'unarchived',
   'unlocked',
   'unpinned',
   'user_blocked',
@@ -197,3 +216,20 @@ const handleSwitchPullRequest = (owner: string, repo: string, pullNumber: number
   emit('switch-pull-request', owner, repo, pullNumber);
 };
 </script>
+
+<style scoped lang="scss">
+.pr-timeline-event-body {
+  font-size: 0.75rem;
+}
+
+.pr-timeline-event-body__actor {
+  margin-right: 0.25rem;
+  color: var(--gitpulse-link);
+  font-weight: 500;
+}
+
+.pr-timeline-event-body__time {
+  margin-left: 0.5rem;
+  color: var(--gitpulse-text-muted);
+}
+</style>

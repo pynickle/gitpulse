@@ -13,7 +13,7 @@ type RawRepoContentResponse = {
 // An SVG response is a document on this origin. Sandbox blocks its scripts and
 // gives the document an opaque origin, so it cannot use the reader's session.
 const SVG_DOCUMENT_CONTENT_SECURITY_POLICY =
-  "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+  "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'";
 
 function getContentType(path: string) {
   const extension = path.split('.').pop()?.toLowerCase();

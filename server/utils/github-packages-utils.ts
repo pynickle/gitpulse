@@ -113,7 +113,7 @@ export async function listAccountPackages(
         : await octokit.request('GET /users/{username}/packages', { username, ...params });
 
   return {
-    items: Array.isArray(response.data) ? (response.data as GitHubPackageResponse[]) : [],
+    items: Array.isArray(response.data) ? response.data : [],
     linkHeader: response.headers.link,
   };
 }
@@ -186,7 +186,7 @@ export async function getAccountPackage(
             ...params,
           });
 
-  return response.data as GitHubPackageResponse;
+  return response.data;
 }
 
 export async function listAccountPackageVersions(
@@ -218,7 +218,7 @@ export async function listAccountPackageVersions(
           );
 
   return {
-    items: Array.isArray(response.data) ? (response.data as GitHubPackageVersionResponse[]) : [],
+    items: Array.isArray(response.data) ? response.data : [],
     linkHeader: response.headers.link,
   };
 }

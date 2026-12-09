@@ -134,7 +134,7 @@
       @dismiss-error="clearStateError"
     />
 
-    <IssueOptionModal
+    <ConfirmModal
       v-if="repoInfo && issueNumber"
       :is-visible="showReopenModal"
       :title="t('issueDetail.reopenIssueConfirm')"
@@ -170,12 +170,12 @@ import { useI18n } from 'vue-i18n';
 
 import type { IssueCloseReason, IssueDuplicateTarget } from '#shared/types/issues';
 import type { DashboardNotification } from '#shared/types/notifications';
+import ConfirmModal from '~/components/dashboard/ConfirmModal.vue';
 import GitHubIcon from '~/components/ui/GitHubIcon.vue';
 import type { IssueTimelineItem } from '~/composables/useIssueTimelineEvents';
 import { getFetchErrorMessage } from '~/utils/getFetchErrorMessage';
 
 import IssueCloseModal from './IssueCloseModal.vue';
-import IssueOptionModal from './IssueOptionModal.vue';
 import LockReasonModal from './LockReasonModal.vue';
 
 const { canLockIssue, canManageState, issueState, repoInfo, issueNumber, sourceNotification } =
@@ -459,8 +459,8 @@ const formatDate = (dateString: string | undefined) => {
 </script>
 
 <style scoped lang="scss">
-@use '~/assets/scss/_variables' as *;
 @use '~/assets/scss/pointer' as *;
+@use '~/assets/scss/sidebar-github-link' as *;
 
 .detail-sidebar-panel {
   display: flex;
@@ -500,7 +500,7 @@ const formatDate = (dateString: string | undefined) => {
 
 .sidebar-section__icon {
   flex-shrink: 0;
-  color: $brand-primary;
+  color: var(--gitpulse-accent);
 }
 
 .sidebar-section__title {
@@ -516,7 +516,7 @@ const formatDate = (dateString: string | undefined) => {
   text-transform: none;
   letter-spacing: 0;
   font-size: 13px;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
 }
 
 .sidebar-section__body {
@@ -592,7 +592,7 @@ const formatDate = (dateString: string | undefined) => {
     &:hover:not(:disabled) {
       background: var(--gitpulse-surface-hover);
       border-color: var(--gitpulse-border-strong);
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+      color: var(--gitpulse-text-strong);
     }
   }
 
@@ -729,34 +729,7 @@ const formatDate = (dateString: string | undefined) => {
   }
 }
 
-// Profile-style escape hatch: quiet footer link, not another full-width button.
-.sidebar-github-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: fit-content;
-  margin-top: 0.15rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--gitpulse-border);
-  color: var(--gitpulse-text-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.3;
-  text-decoration: none;
-  transition: color 0.12s ease;
-
-  @include hover-only {
-    &:hover {
-      color: var(--gitpulse-accent);
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--gitpulse-focus-ring);
-    outline-offset: 2px;
-    border-radius: var(--gitpulse-radius-sm, 6px);
-  }
-}
+@include sidebar-github-link;
 
 .info-list {
   display: flex;
@@ -779,7 +752,7 @@ const formatDate = (dateString: string | undefined) => {
 
 .info-item__value {
   font-size: 12px;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
+  color: var(--gitpulse-text-strong);
   display: flex;
   align-items: center;
   gap: 6px;

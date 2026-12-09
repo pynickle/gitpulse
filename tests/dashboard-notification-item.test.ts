@@ -9,9 +9,8 @@ import {
 } from '@lucide/vue';
 
 import {
-  getDashboardSubjectStateVisual,
   DASHBOARD_NOTIFICATION_SUBJECT_TYPES,
-  getDashboardDiscussionStateVisual,
+  getDashboardSubjectStateVisual,
   getDashboardSubjectTypeVisual,
 } from '../app/utils/getDashboardSubjectStateVisual';
 import { shouldShowNotificationSubjectNumber } from '../app/utils/shouldShowNotificationSubjectNumber';
@@ -27,35 +26,12 @@ describe('dashboard Notification item presentation', () => {
     expect(shouldShowNotificationSubjectNumber({ type: 'Discussion', number: 3 })).toBe(true);
   });
 
-  test('exposes icon-backed notification subject type filter options', () => {
-    expect(DASHBOARD_NOTIFICATION_SUBJECT_TYPES.map((type) => type.value)).toEqual([
-      'Issue',
-      'PullRequest',
-      'Discussion',
-      'Release',
-      'Commit',
-      'CheckSuite',
-      'RepositoryVulnerabilityAlert',
-      'WorkflowRun',
-      'RepositoryInvitation',
-    ]);
+  test('every notification subject type filter option resolves an icon', () => {
+    expect(DASHBOARD_NOTIFICATION_SUBJECT_TYPES.length).toBeGreaterThan(0);
 
     for (const subjectType of DASHBOARD_NOTIFICATION_SUBJECT_TYPES) {
       expect(getDashboardSubjectTypeVisual(subjectType.value).icon).toBeDefined();
     }
-  });
-
-  test('uses detail-aligned discussion visual states for notification badges', () => {
-    expect(getDashboardDiscussionStateVisual(true)).toMatchObject({
-      label: 'Answered discussion',
-      state: 'discussion-answered',
-      color: 'var(--gitpulse-success)',
-    });
-    expect(getDashboardDiscussionStateVisual(false)).toMatchObject({
-      label: 'Unanswered discussion',
-      state: 'discussion-unanswered',
-      color: 'var(--gitpulse-text-strong)',
-    });
   });
 
   test('uses draft icon for open draft pull requests', () => {

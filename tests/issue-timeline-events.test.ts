@@ -1,6 +1,10 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { defineComponent, h, shallowRef } from 'vue';
 
 import { normalizeIssueTimelineItems } from '../app/composables/useIssueTimelineEvents';
+import { compileVue } from './helpers/compile-vue';
+import { createVueDom } from './helpers/vue-dom';
 
 const context = {
   repoOwner: 'gitpulse',
@@ -145,6 +149,61 @@ describe('issue timeline client normalization', () => {
     ]);
   });
 
+  test('names the other side of a connected event when REST sends only the subject', () => {
+    const [item] = normalizeIssueTimelineItems(
+      [
+        {
+          kind: 'event',
+          id: 'COE_1',
+          eventType: 'connected',
+          subject: {
+            resourceType: 'pull-request',
+            number: 3989,
+            title: 'chore(jij): 移除 JiJ',
+            repository: {
+              name: 'gitpulse',
+              nameWithOwner: 'gitpulse/gitpulse',
+              owner: { login: 'gitpulse' },
+            },
+          },
+        },
+      ],
+      context
+    );
+
+    expect(item?.otherTarget).toMatchObject({
+      resourceType: 'pull-request',
+      number: 3989,
+      title: 'chore(jij): 移除 JiJ',
+    });
+  });
+
+  test('keeps the other side when the current issue is named as the source', () => {
+    const [item] = normalizeIssueTimelineItems(
+      [
+        {
+          kind: 'event',
+          id: 'COE_2',
+          eventType: 'connected',
+          source: {
+            resourceType: 'issue',
+            number: 42,
+            repository: { name: 'gitpulse', owner: { login: 'gitpulse' } },
+          },
+          subject: {
+            resourceType: 'pull-request',
+            number: 7,
+            title: 'Fix the gate',
+            repository: { name: 'gitpulse', owner: { login: 'gitpulse' } },
+          },
+        },
+      ],
+      context
+    );
+
+    expect(item?.otherTarget).toMatchObject({ number: 7, title: 'Fix the gate' });
+  });
+
   test('keeps issue type events in the rendered timeline', () => {
     const items = normalizeIssueTimelineItems(
       [
@@ -174,4 +233,67 @@ describe('issue timeline client normalization', () => {
       },
     });
   });
+});
+
+const timelineLabels: Record<string, string> = {
+  'timeline.issueType': 'Issue',
+  'timeline.pullRequestType': 'PR',
+};
+
+const useI18n = () => ({
+  t: (key: string) => timelineLabels[key] ?? key,
+  locale: shallowRef('en'),
+});
+
+const ReferenceSubject = await compileVue(
+  'app/components/dashboard/timeline/ReferenceSubject.vue',
+  { 'vue-i18n': { useI18n } },
+  { computed: 'vue' }
+);
+
+const IssueReferenceEvents = await compileVue(
+  'app/components/dashboard/issue/IssueTimelineReferenceEvents.vue',
+  {
+    'vue-i18n': { useI18n },
+    '~/components/dashboard/timeline/ReferenceSubject.vue': { default: ReferenceSubject },
+  }
+);
+
+let dom: ReturnType<typeof createVueDom> | undefined;
+afterEach(async () => {
+  await dom?.cleanup();
+  dom = undefined;
+});
+
+test('a connected pull request uses the same type-and-title chip as a parent issue', () => {
+  dom = createVueDom({ useI18n });
+  const Harness = defineComponent({
+    setup: () => () =>
+      h(IssueReferenceEvents, {
+        item: {
+          kind: 'event',
+          eventType: 'connected',
+          renderKey: 'COE_1',
+          otherTarget: {
+            resourceType: 'pull-request',
+            number: 3989,
+            title: 'chore(jij): 移除 JiJ',
+            repository: {
+              name: 'PCL-CE',
+              nameWithOwner: 'PCL-Community/PCL-CE',
+              owner: { login: 'PCL-Community' },
+            },
+          },
+        },
+        repoOwner: 'PCL-Community',
+        repoName: 'PCL-CE',
+      }),
+  });
+  const root = dom.mount(Harness).root;
+
+  const text = root.textContent?.replace(/\s+/g, ' ').trim();
+  expect(text).toContain('connected this issue to');
+  expect(text).toContain('PR #3989');
+  expect(text).toContain('chore(jij): 移除 JiJ');
+  expect(text).not.toContain('PCL-Community/PCL-CE');
 });

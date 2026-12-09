@@ -1,11 +1,105 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["unicorn", "typescript", "oxc"],
+  "plugins": ["unicorn", "typescript", "oxc", "vue", "import", "promise"],
   "categories": {
     "correctness": "deny"
   },
   "env": {
     "builtin": true
   },
-  "ignorePatterns": ["extension/", "flutter/"]
+  "ignorePatterns": ["extension/", "flutter/"],
+  "rules": {
+    "typescript/no-misused-promises": "deny",
+    "typescript/switch-exhaustiveness-check": [
+      "deny",
+      {
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
+    "typescript/only-throw-error": "deny",
+    "typescript/prefer-promise-reject-errors": "deny",
+    "eslint/preserve-caught-error": "deny",
+    "typescript/no-unnecessary-type-assertion": [
+      "deny",
+      {
+        "typesToIgnore": [
+          "CustomTabSource",
+          "CustomTabSubtitleMode",
+          "GitHubSearchEndpoint",
+          "GitHubSearchItemType",
+          "PullRequestCheckRollup"
+        ]
+      }
+    ],
+    "no-restricted-imports": [
+      "deny",
+      {
+        "patterns": [
+          {
+            "group": ["bun", "bun:*"],
+            "message": "Server and app code also runs on Node; use a Node API instead of a Bun API."
+          },
+          {
+            "group": ["@octokit/*"],
+            "allowTypeImports": true,
+            "message": "Use getGitHubClient()/getGitHubSessionContext() from server/utils/github-auth-utils.ts."
+          }
+        ]
+      }
+    ],
+    "no-restricted-globals": [
+      "deny",
+      {
+        "globals": [
+          {
+            "name": "Bun",
+            "message": "Server and app code also runs on Node; use a Node API instead."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["app/utils/**", "server/utils/**"],
+      "rules": {
+        "import/no-default-export": "deny"
+      }
+    },
+    {
+      "files": ["server/utils/github-auth-utils.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "deny",
+          {
+            "patterns": [
+              {
+                "group": ["bun", "bun:*"],
+                "message": "Server and app code also runs on Node; use a Node API instead of a Bun API."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["tests/**"],
+      "rules": {
+        "typescript/await-thenable": "off",
+        "no-restricted-globals": "off",
+        "no-restricted-imports": [
+          "deny",
+          {
+            "patterns": [
+              {
+                "group": ["@octokit/*"],
+                "allowTypeImports": true,
+                "message": "Use getGitHubClient()/getGitHubSessionContext() from server/utils/github-auth-utils.ts."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

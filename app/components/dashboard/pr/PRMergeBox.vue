@@ -13,84 +13,82 @@
     <div v-else-if="showError" class="merge-box__note merge-box__note--danger" role="alert">
       <CircleExclamationPointIcon :size="14" />
       <span>{{ error }}</span>
+      <button
+        type="button"
+        class="merge-box__retry-btn"
+        :disabled="loading"
+        @click="retryFetchMergeStatus"
+      >
+        {{ t('prReview.mergeBox.retryStatus') }}
+      </button>
     </div>
 
     <template v-else-if="status">
-      <!-- Merged -->
-      <template v-if="status.merged">
-        <div
-          class="merge-box__panel merge-box__panel--merged"
-          :class="{ 'merge-box__panel--attached': showHeadBranchActions }"
+      <!-- A reread that failed keeps this status on screen; the same alert is shown
+      above it, because replacing the box would throw away data the reader can use. -->
+      <div v-if="error" class="merge-box__note merge-box__note--danger" role="alert">
+        <CircleExclamationPointIcon :size="14" />
+        <span>{{ error }}</span>
+        <button
+          type="button"
+          class="merge-box__retry-btn"
+          :disabled="loading"
+          @click="retryFetchMergeStatus"
         >
-          <span class="merge-box__state-icon merge-box__state-icon--merged">
-            <GitMergeIcon :size="16" />
+          {{ t('prReview.mergeBox.retryStatus') }}
+        </button>
+      </div>
+
+      <!-- Merged / Closed terminal panel + head branch delete/restore actions -->
+      <PRMergeBoxTerminalPanel
+        v-if="isTerminalStatus"
+        :owner="owner"
+        :repo="repo"
+        :pull-number="pullNumber"
+        :status="status"
+        :branch-action-error="branchActionError"
+        :delete-head-branch="deleteHeadBranch"
+        :restore-head-branch="restoreHeadBranch"
+        @head-branch-updated="emit('headBranchUpdated')"
+      />
+
+      <!-- Open: Two-Zone Merge Box (Status Checklist Zone + Dedicated Merge Footer) -->
+      <div v-else class="merge-box__open">
+        <!-- Row 1: Review -->
+        <div class="merge-box__row" :class="`merge-box__row--${checklist.reviewRow.tone}`">
+          <span class="merge-box__row-icon">
+            <component :is="rowIconComponent(checklist.reviewRow.icon)" :size="13" />
           </span>
-          <div class="merge-box__panel-body">
-            <p class="merge-box__headline">{{ t('prReview.mergeBox.merged') }}</p>
-            <p class="merge-box__subline">
-              <GitHubProfileLink
-                v-if="status.mergedBy"
-                :login="status.mergedBy.login"
-                :github-href="status.mergedBy.htmlUrl"
-                class="merge-box__merged-by"
-              >
-                <GitHubAvatar
-                  :src="status.mergedBy.avatarUrl"
-                  :alt="status.mergedBy.login"
-                  size="16"
-                  class="merge-box__merged-avatar"
-                />
-                <span>{{ status.mergedBy.login }}</span>
-              </GitHubProfileLink>
-              <span>{{ t('prReview.mergeBox.mergedTime', { time: mergedTimeLabel }) }}</span>
-              <code v-if="shortMergeSha" class="merge-box__sha">{{ shortMergeSha }}</code>
+          <div class="merge-box__row-body">
+            <p class="merge-box__row-title">{{ checklist.reviewRow.title }}</p>
+            <p
+              v-for="(detail, idx) in checklist.reviewRow.details"
+              :key="idx"
+              class="merge-box__row-detail"
+            >
+              {{ detail }}
             </p>
           </div>
         </div>
-      </template>
 
-      <!-- Closed without merging -->
-      <div
-        v-else-if="status.state === 'closed'"
-        class="merge-box__panel merge-box__panel--closed"
-        :class="{ 'merge-box__panel--attached': showHeadBranchActions }"
-      >
-        <span class="merge-box__state-icon merge-box__state-icon--closed">
-          <GitPullRequestClosedIcon :size="16" />
-        </span>
-        <div class="merge-box__panel-body">
-          <p class="merge-box__headline">{{ t('prReview.mergeBox.closedTitle') }}</p>
-          <p class="merge-box__subline">{{ t('prReview.mergeBox.closedDescription') }}</p>
-        </div>
-      </div>
-
-      <!-- Open -->
-      <div v-else class="merge-box__open">
-        <div class="merge-box__row" :class="`merge-box__row--${reviewRow.tone}`">
-          <span class="merge-box__row-icon">
-            <component :is="reviewRow.icon" :size="13" />
-          </span>
-          <div class="merge-box__row-body">
-            <p class="merge-box__row-title">{{ reviewRow.title }}</p>
-            <p v-if="reviewRow.detail" class="merge-box__row-detail">{{ reviewRow.detail }}</p>
-          </div>
-        </div>
-
-        <template v-if="checksRow">
+        <!-- Row 2: Checks -->
+        <template v-if="checklist.checksRow">
           <button
             type="button"
             class="merge-box__row merge-box__row--toggle"
-            :class="`merge-box__row--${checksRow.tone}`"
+            :class="`merge-box__row--${checklist.checksRow.tone}`"
             :aria-expanded="checksExpanded"
             :aria-label="t('prReview.mergeBox.toggleChecks')"
-            @click="checksExpanded = !checksExpanded"
+            @click="toggleChecks"
           >
             <span class="merge-box__row-icon">
-              <component :is="checksRow.icon" :size="13" />
+              <component :is="getCheckStatusToneIcon(checklist.checksRow.tone)" :size="13" />
             </span>
             <div class="merge-box__row-body">
-              <p class="merge-box__row-title">{{ checksRow.title }}</p>
-              <p v-if="checksRow.detail" class="merge-box__row-detail">{{ checksRow.detail }}</p>
+              <p class="merge-box__row-title">{{ checklist.checksRow.title }}</p>
+              <p v-if="checklist.checksRow.detail" class="merge-box__row-detail">
+                {{ checklist.checksRow.detail }}
+              </p>
             </div>
             <ChevronDownIcon
               :size="14"
@@ -99,173 +97,145 @@
             />
           </button>
           <Transition name="expand">
-            <ScrollArea v-if="checksExpanded" class="merge-box__check-list">
-              <!-- A truncated rollup already says so on the checks row itself. -->
-              <CheckListRows :groups="checksView.groups" />
-            </ScrollArea>
+            <div v-if="checksExpanded" class="merge-box__check-list" tabindex="0">
+              <CheckListRows :groups="checklist.checksView.groups" />
+            </div>
           </Transition>
         </template>
 
-        <div class="merge-box__row" :class="`merge-box__row--${mergeabilityRow.tone}`">
+        <!-- Row 3: Stack (whenever this PR is a Layer) -->
+        <template v-if="stack && checklist.stackRow">
+          <div
+            class="merge-box__row merge-box__stack-row"
+            :class="`merge-box__row--${checklist.stackRow.tone}`"
+          >
+            <button
+              type="button"
+              class="merge-box__stack-toggle"
+              :aria-expanded="stackExpanded"
+              :aria-label="t('prReview.mergeBox.stackToggle')"
+              @click="stackExpanded = !stackExpanded"
+            >
+              <span class="merge-box__row-icon">
+                <component :is="rowIconComponent(checklist.stackRow.icon)" :size="13" />
+              </span>
+              <span class="merge-box__row-body">
+                <span class="merge-box__row-title">{{ checklist.stackRow.title }}</span>
+                <span v-if="checklist.stackRow.detail" class="merge-box__row-detail">{{
+                  checklist.stackRow.detail
+                }}</span>
+              </span>
+              <ChevronDownIcon
+                v-if="stack.layers.length > 0"
+                :size="14"
+                class="merge-box__chevron"
+                :class="{ 'merge-box__chevron--open': stackExpanded }"
+              />
+            </button>
+
+            <div v-if="checklist.showStackRebase" class="merge-box__stack-action">
+              <button
+                type="button"
+                class="merge-box__secondary-btn merge-box__rebase-stack-btn"
+                :disabled="stackRebaseDisabled"
+                aria-haspopup="dialog"
+                @click="openStackRebase"
+              >
+                <GitBranchIcon :size="13" aria-hidden="true" />
+                <span>{{ t('prReview.stackRebase.title') }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="stackRebaseError"
+            class="merge-box__row-alert merge-box__note merge-box__note--danger"
+            role="alert"
+          >
+            <CircleExclamationPointIcon :size="14" />
+            <span>{{ stackRebaseError }}</span>
+          </div>
+
+          <Transition name="expand">
+            <div v-if="stackExpanded && stack.layers.length > 0" class="merge-box__stack-drawer">
+              <PRStackLayerList
+                :stack="stack"
+                :current-pull-number="pullNumber"
+                @select="emit('selectLayer', $event)"
+              />
+            </div>
+          </Transition>
+
+          <PRStackRebaseDialog
+            v-if="stackRebaseOpen"
+            :key="`${owner}/${repo}/${pullNumber}`"
+            :owner="owner"
+            :repo="repo"
+            :pull-number="pullNumber"
+            :stack="stack"
+            @close="stackRebaseOpen = false"
+            @settled="refreshAfterStackRebase"
+          />
+        </template>
+
+        <!-- Row 4: Branch Currency & Branch Update (non-Stack PRs and sole remaining active Layers only) -->
+        <PRMergeBoxBranchUpdateRow
+          v-if="!checklist.isMultiActiveStack"
+          :owner="owner"
+          :repo="repo"
+          :pull-number="pullNumber"
+          :currency-row="checklist.currencyRow"
+          :show-branch-update="checklist.showBranchUpdate"
+          :branch-mergeability-known="checklist.branchMergeabilityKnown"
+          :rebase-update-allowed="rebaseUpdateAllowed"
+          :head-sha="status.headSha"
+          :status-error="error"
+          :branch-update-error="branchUpdateError"
+          :reset-token="interactionResetToken"
+          :update-branch="performUpdateBranch"
+          @branch-updated="emit('branchUpdated')"
+        />
+
+        <!-- Row 5: Mergeability & Deduplicated Uncovered Blockers -->
+        <div class="merge-box__row" :class="`merge-box__row--${checklist.mergeabilityRow.tone}`">
           <span class="merge-box__row-icon">
-            <component :is="mergeabilityRow.icon" :size="13" />
+            <component :is="rowIconComponent(checklist.mergeabilityRow.icon)" :size="13" />
           </span>
           <div class="merge-box__row-body">
-            <p class="merge-box__row-title">{{ mergeabilityRow.title }}</p>
+            <p class="merge-box__row-title">{{ checklist.mergeabilityRow.title }}</p>
+            <ul v-if="checklist.uncoveredBlockerMessages.length" class="merge-box__blockers">
+              <li
+                v-for="(message, idx) in checklist.uncoveredBlockerMessages"
+                :key="idx"
+                class="merge-box__blocker"
+              >
+                {{ message }}
+              </li>
+            </ul>
           </div>
         </div>
 
-        <div v-if="status.viewerCanMerge && !status.draft" class="merge-box__actions">
-          <p class="is-sr-only" role="status" aria-live="polite">
-            {{ loadingCommitDefaults ? t('prReview.mergeBox.loadingCommitDefaults') : '' }}
-          </p>
-          <div v-if="mergeError" class="merge-box__note merge-box__note--danger" role="alert">
-            <CircleExclamationPointIcon :size="14" />
-            <span>{{ mergeError }}</span>
-          </div>
-          <div v-if="!showCommitForm" ref="mergeControlsRef" class="merge-box__merge-controls">
-            <button
-              type="button"
-              class="merge-box__merge-btn"
-              :class="{
-                'merge-box__merge-btn--confirm': confirming,
-                'merge-box__merge-btn--standalone': !confirming && !showMethodMenu,
-                'merge-box__merge-btn--busy': mergeButtonBusy,
-              }"
-              :disabled="mergeDisabled"
-              :aria-busy="mergeButtonBusy || undefined"
-              @click="onMergeClick"
-            >
-              <span v-if="mergeButtonBusy" class="merge-box__spinner" aria-hidden="true" />
-              <GitMergeIcon v-else :size="14" />
-              <span>{{ mergeButtonLabel }}</span>
-            </button>
-            <button
-              v-if="!confirming && showMethodMenu"
-              type="button"
-              class="merge-box__method-toggle"
-              :disabled="mergeDisabled"
-              :aria-label="t('prReview.mergeBox.selectMethod')"
-              :aria-expanded="dropdownOpen"
-              @click="dropdownOpen = !dropdownOpen"
-            >
-              <ChevronDownIcon :size="14" />
-            </button>
-            <button
-              v-else-if="confirming"
-              type="button"
-              class="merge-box__cancel-btn"
-              :disabled="merging"
-              @click="cancelConfirm"
-            >
-              {{ t('prReview.mergeBox.cancel') }}
-            </button>
-            <div v-if="dropdownOpen" class="merge-box__method-menu" role="menu">
-              <button
-                v-for="method in mergeMethods"
-                :key="method"
-                type="button"
-                class="merge-box__method-option"
-                role="menuitemradio"
-                :aria-checked="method === selectedMethod"
-                @click="selectMergeMethod(method)"
-              >
-                <CheckIcon
-                  :size="12"
-                  class="merge-box__method-check"
-                  :class="{ 'merge-box__method-check--hidden': method !== selectedMethod }"
-                />
-                <span>{{ methodLabel(method) }}</span>
-              </button>
-            </div>
-          </div>
-
-          <form
-            v-else
-            class="merge-box__commit-form"
-            @submit.prevent="performMerge"
-            @keydown.esc.stop.prevent="cancelConfirm"
-          >
-            <div class="merge-box__field">
-              <label class="merge-box__field-label" :for="commitTitleId">
-                {{ t('prReview.mergeBox.commitTitleLabel') }}
-              </label>
-              <input
-                :id="commitTitleId"
-                v-model="commitTitle"
-                class="input merge-box__commit-input"
-                type="text"
-                :disabled="merging"
-              />
-            </div>
-            <div class="merge-box__field">
-              <label class="merge-box__field-label" :for="commitMessageId">
-                {{ t('prReview.mergeBox.commitMessageLabel') }}
-              </label>
-              <textarea
-                :id="commitMessageId"
-                v-model="commitMessage"
-                class="textarea merge-box__commit-textarea"
-                rows="4"
-                :placeholder="t('prReview.mergeBox.commitMessagePlaceholder')"
-                :disabled="merging"
-              />
-            </div>
-            <div class="merge-box__form-actions">
-              <button
-                type="submit"
-                class="merge-box__merge-btn merge-box__merge-btn--confirm"
-                :disabled="merging"
-              >
-                <span v-if="merging" class="merge-box__spinner" aria-hidden="true" />
-                <GitMergeIcon v-else :size="14" />
-                <span>{{ merging ? t('prReview.mergeBox.merging') : confirmLabel }}</span>
-              </button>
-              <button
-                type="button"
-                class="merge-box__cancel-btn"
-                :disabled="merging"
-                @click="cancelConfirm"
-              >
-                {{ t('prReview.mergeBox.cancel') }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <div v-if="showHeadBranchActions" class="merge-box__branch-actions">
-        <div v-if="branchActionError" class="merge-box__note merge-box__note--danger" role="alert">
-          <CircleExclamationPointIcon :size="14" />
-          <span>{{ branchActionError }}</span>
-        </div>
-
-        <div class="merge-box__branch-row">
-          <span class="merge-box__branch-icon">
-            <GitBranchIcon :size="14" />
-          </span>
-          <code v-if="headBranchLabel" class="merge-box__branch-label">
-            {{ headBranchLabel }}
-          </code>
-
-          <button
-            v-if="headBranchActionMode"
-            type="button"
-            class="merge-box__branch-btn"
-            :class="`merge-box__branch-btn--${headBranchActionMode}`"
-            :disabled="branchActionInProgress"
-            @click="performHeadBranchAction"
-          >
-            <span
-              v-if="branchActionInProgress"
-              class="merge-box__spinner merge-box__spinner--branch"
-              aria-hidden="true"
-            />
-            <TrashIcon v-else-if="headBranchActionMode === 'delete'" :size="13" />
-            <RotateCcwIcon v-else :size="13" />
-            <span>{{ headBranchActionLabel }}</span>
-          </button>
-        </div>
+        <!-- Zone 2: Dedicated Merge Footer -->
+        <PRMergeBoxFooter
+          v-if="checklist.showMergeActions || checklist.automationBadgeLabel"
+          :owner="owner"
+          :repo="repo"
+          :pull-number="pullNumber"
+          :status="status"
+          :stack="stack"
+          :checklist="checklist"
+          :loading="loading"
+          :status-error="error"
+          :merge-error="mergeError"
+          :reset-token="interactionResetToken"
+          :fetch-commit-defaults="loadCommitDefaults"
+          :clear-commit-defaults="clearCommitDefaults"
+          :merge-pull-request="mergePullRequest"
+          :merge-stack="mergeStack"
+          :resume-stack-merge-poll="resumeStackMergePoll"
+          :set-merge-error="setMergeError"
+          @merged="emit('merged')"
+        />
       </div>
     </template>
   </section>
@@ -273,487 +243,210 @@
 
 <script setup lang="ts">
 import {
-  CircleExclamationPointIcon,
   CheckIcon,
   ChevronDownIcon,
-  GitBranchIcon,
+  CircleExclamationPointIcon,
   ClockIcon,
-  GitMergeIcon,
-  GitPullRequestClosedIcon,
-  RotateCcwIcon,
-  TrashIcon,
+  GitBranchIcon,
+  LayersIcon,
   XIcon,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { CHECK_ROLLUP_CONTEXT_LIMIT, toPullRequestChecksView } from '#shared/utils/pr-checks';
+import type { PRMergeStatus } from '#shared/types/pr-merge';
+import type { GitAvailability, PullRequestStack } from '#shared/types/pulls';
 import CheckListRows from '~/components/dashboard/pr/CheckListRows.vue';
-import GitHubAvatar from '~/components/ui/GitHubAvatar.vue';
-import GitHubProfileLink from '~/components/ui/GitHubProfileLink.vue';
-import ScrollArea from '~/components/ui/ScrollArea.vue';
-import type { PRMergeMethod, PRMergeStatus } from '~/composables/usePRMergeStatus';
+import PRMergeBoxBranchUpdateRow from '~/components/dashboard/pr/PRMergeBoxBranchUpdateRow.vue';
+import PRMergeBoxFooter from '~/components/dashboard/pr/PRMergeBoxFooter.vue';
+import PRMergeBoxTerminalPanel from '~/components/dashboard/pr/PRMergeBoxTerminalPanel.vue';
+import PRStackLayerList from '~/components/dashboard/pr/PRStackLayerList.vue';
+import PRStackRebaseDialog from '~/components/dashboard/pr/PRStackRebaseDialog.vue';
+import type { PRBranchUpdatePayload, PRMergeCommitDefaults } from '~/composables/usePRMergeStatus';
+import {
+  createPRMergeBoxChecklistViewModel,
+  type PRMergeBoxRowIcon,
+} from '~/utils/prMergeBoxViewModel';
 
-const { owner, repo, pullNumber, initialStatus } = defineProps<{
+const {
+  owner,
+  repo,
+  pullNumber,
+  initialStatus,
+  stack = null,
+  git = null,
+  refreshVersion = 0,
+} = defineProps<{
   owner: string;
   repo: string;
   pullNumber: number;
   initialStatus?: PRMergeStatus | null;
+  /** Present only when this pull request is a Layer. */
+  stack?: PullRequestStack | null;
+  /** Whether this deployment can run Git, which is what Stack Rebase needs. */
+  git?: GitAvailability | null;
+  refreshVersion?: number;
 }>();
 
 const emit = defineEmits<{
   merged: [];
   headBranchUpdated: [];
+  branchUpdated: [];
+  selectLayer: [pullNumber: number];
 }>();
 
-const { t, locale } = useI18n();
-const relativeTimeNow = useRelativeTimeNow();
+const { t } = useI18n();
 const {
   mergeStatus,
   loading,
   error,
   mergeError,
   branchActionError,
+  branchUpdateError,
   commitDefaults,
   setMergeStatus,
+  resetMergeStatus,
   fetchMergeStatus,
   fetchCommitDefaults,
   clearCommitDefaults,
   mergePullRequest,
+  mergeStack,
+  resumeStackMergePoll,
   deleteHeadBranch,
   restoreHeadBranch,
+  updatePullRequestBranch,
 } = usePRMergeStatus();
 
-const ALL_MERGE_METHODS: PRMergeMethod[] = ['merge', 'squash', 'rebase'];
-const selectedMethod = shallowRef<PRMergeMethod>('merge');
-const dropdownOpen = shallowRef(false);
-const confirming = shallowRef(false);
-const merging = shallowRef(false);
-/** The confirm step is open but its Default Commit Message is still being read. */
-const loadingCommitDefaults = shallowRef(false);
-const branchAction = shallowRef<'delete' | 'restore' | null>(null);
+let suppressMergeabilityPoll = false;
 const checksExpanded = shallowRef(false);
-const commitTitle = shallowRef('');
-const commitMessage = shallowRef('');
-const prefillTitle = shallowRef('');
-const prefillMessage = shallowRef('');
-const mergeControlsRef = ref<HTMLElement | null>(null);
-const commitTitleId = useId();
-const commitMessageId = useId();
+const checksUserToggled = shallowRef(false);
+const stackExpanded = shallowRef(false);
+const stackRebaseOpen = shallowRef(false);
+const stackRebaseError = shallowRef('');
+const refreshingAfterStackRebase = shallowRef(false);
+const interactionResetToken = shallowRef(0);
 
 const status = computed(() => mergeStatus.value);
 const showSkeleton = computed(() => loading.value && !status.value);
 const showError = computed(() => Boolean(error.value) && !status.value);
-
-/** The repository's own list, or every method when the settings could not be read. */
-const mergeMethods = computed<PRMergeMethod[]>(
-  () => status.value?.allowedMergeMethods ?? ALL_MERGE_METHODS
+const isTerminalStatus = computed(() =>
+  Boolean(status.value?.merged || status.value?.state === 'closed')
 );
 
-/** GitHub hides the method picker when there is nothing to choose between. */
-const showMethodMenu = computed(() => mergeMethods.value.length > 1);
-
-/** A method the repository disables can never stay selected. */
-watch(mergeMethods, (methods) => {
-  if (!methods.includes(selectedMethod.value)) {
-    selectedMethod.value = methods[0] ?? 'merge';
-  }
-});
-
-const mergedTimeLabel = computed(() => {
-  const mergedAt = status.value?.mergedAt;
-  return mergedAt ? formatDurationFromNow(mergedAt, locale.value, relativeTimeNow.value) : '';
-});
-
-const shortMergeSha = computed(() => status.value?.mergeCommitSha?.slice(0, 7) ?? '');
-
-const headBranch = computed(() => status.value?.headBranch ?? null);
-
-const isHeadBranchActionEligiblePr = computed(
-  () => Boolean(status.value?.merged) || status.value?.state === 'closed'
-);
-
-const headBranchActionMode = computed<'delete' | 'restore' | null>(() => {
-  if (headBranch.value?.can_delete) return 'delete';
-  if (headBranch.value?.can_restore) return 'restore';
-  return null;
-});
-
-const headBranchLabel = computed(() => headBranch.value?.label || headBranch.value?.ref || '');
-
-const showHeadBranchActions = computed(() =>
-  Boolean(
-    isHeadBranchActionEligiblePr.value && (headBranchActionMode.value || branchActionError.value)
+const checklist = computed(() =>
+  createPRMergeBoxChecklistViewModel(
+    {
+      status: status.value,
+      stack,
+      pullNumber,
+      git,
+    },
+    t
   )
 );
 
-const branchActionInProgress = computed(() => branchAction.value !== null);
+const rebaseUpdateAllowed = computed(() => checklist.value.allowedMergeMethods.includes('rebase'));
 
-const headBranchActionLabel = computed(() => {
-  if (branchAction.value === 'delete') return t('prReview.mergeBox.deletingBranch');
-  if (branchAction.value === 'restore') return t('prReview.mergeBox.restoringBranch');
-  if (headBranchActionMode.value === 'restore') return t('prReview.mergeBox.restoreBranch');
-  return t('prReview.mergeBox.deleteBranch');
-});
-
-type RowTone = 'success' | 'danger' | 'warning' | 'muted';
-
-interface MergeBoxRow {
-  tone: RowTone;
-  icon: typeof CheckIcon;
-  title: string;
-  detail?: string;
-}
-
-const reviewRow = computed<MergeBoxRow>(() => {
-  const current = status.value;
-  const approved = current?.reviewSummary.approved ?? 0;
-  const changesRequested = current?.reviewSummary.changesRequested ?? 0;
-
-  switch (current?.reviewDecision) {
-    case 'approved':
-      return {
-        tone: 'success',
-        icon: CheckIcon,
-        title: t('prReview.mergeBox.reviewApproved'),
-        detail: t('prReview.mergeBox.reviewApprovedCount', { count: approved }),
-      };
-    case 'changes_requested':
-      return {
-        tone: 'danger',
-        icon: XIcon,
-        title: t('prReview.mergeBox.reviewChangesRequested'),
-        detail: t('prReview.mergeBox.reviewChangesRequestedCount', { count: changesRequested }),
-      };
-    case 'review_required':
-      return {
-        tone: 'warning',
-        icon: ClockIcon,
-        title: t('prReview.mergeBox.reviewRequired'),
-      };
+const rowIconComponent = (icon: PRMergeBoxRowIcon) => {
+  switch (icon) {
+    case 'x':
+      return XIcon;
+    case 'clock':
+      return ClockIcon;
+    case 'alert':
+      return CircleExclamationPointIcon;
+    case 'layers':
+      return LayersIcon;
     default:
-      return {
-        tone: 'muted',
-        icon: CheckIcon,
-        title: t('prReview.mergeBox.reviewNone'),
-      };
-  }
-});
-
-/** The same Check Rollup view model the Check Status Chip reads. */
-const checksView = computed(() => toPullRequestChecksView(status.value?.checkRollup));
-
-const checksRow = computed<MergeBoxRow | null>(() => {
-  if (!checksView.value.isVisible) {
-    return null;
-  }
-
-  const { tone, passedCount, totalCount } = checksView.value;
-  const counts = {
-    passed: passedCount ?? 0,
-    failed: totalCount - (passedCount ?? 0),
-    total: totalCount,
-  };
-
-  if (tone === 'danger') {
-    return {
-      tone: 'danger',
-      icon: getCheckStatusToneIcon('danger'),
-      title: t('prReview.mergeBox.checksFailed'),
-      detail: checksView.value.isTruncated
-        ? t('dashboard.checks.overLimit', {
-            total: totalCount,
-            limit: CHECK_ROLLUP_CONTEXT_LIMIT,
-          })
-        : t('prReview.mergeBox.checksFailedCount', counts),
-    };
-  }
-
-  if (tone === 'warning') {
-    return {
-      tone: 'warning',
-      icon: getCheckStatusToneIcon('warning'),
-      title: t('prReview.mergeBox.checksPending'),
-      detail: checksView.value.isTruncated
-        ? t('dashboard.checks.overLimit', {
-            total: totalCount,
-            limit: CHECK_ROLLUP_CONTEXT_LIMIT,
-          })
-        : t('prReview.mergeBox.checksPendingCount', counts),
-    };
-  }
-
-  return {
-    tone: 'success',
-    icon: getCheckStatusToneIcon('success'),
-    title: t('prReview.mergeBox.checksPassed'),
-    detail: checksView.value.isTruncated
-      ? t('dashboard.checks.overLimit', {
-          total: totalCount,
-          limit: CHECK_ROLLUP_CONTEXT_LIMIT,
-        })
-      : t('prReview.mergeBox.checksPassedCount', counts),
-  };
-});
-
-const mergeabilityRow = computed<MergeBoxRow>(() => {
-  const current = status.value;
-
-  if (current?.draft) {
-    return {
-      tone: 'muted',
-      icon: ClockIcon,
-      title: t('prReview.mergeBox.mergeableDraft'),
-    };
-  }
-
-  switch (current?.mergeableState) {
-    case 'clean':
-      return {
-        tone: 'success',
-        icon: CheckIcon,
-        title: t('prReview.mergeBox.mergeableClean'),
-      };
-    case 'dirty':
-      return {
-        tone: 'danger',
-        icon: XIcon,
-        title: t('prReview.mergeBox.mergeableDirty'),
-      };
-    case 'behind':
-      return {
-        tone: 'warning',
-        icon: CircleExclamationPointIcon,
-        title: t('prReview.mergeBox.mergeableBehind'),
-      };
-    case 'blocked':
-      return {
-        tone: 'danger',
-        icon: CircleExclamationPointIcon,
-        title: t('prReview.mergeBox.mergeableBlocked'),
-      };
-    case 'unstable':
-    case 'has_hooks':
-      return {
-        tone: 'muted',
-        icon: CircleExclamationPointIcon,
-        title: t('prReview.mergeBox.mergeableUnstable'),
-      };
-    default:
-      return {
-        tone: 'muted',
-        icon: ClockIcon,
-        title: t('prReview.mergeBox.mergeableChecking'),
-      };
-  }
-});
-
-/** The button is working on the reader's own request: a merge, or the text its form opens on. */
-const mergeButtonBusy = computed(() => merging.value || loadingCommitDefaults.value);
-
-const mergeDisabled = computed(() => {
-  const current = status.value;
-  if (!current || mergeButtonBusy.value || loading.value) {
-    return true;
-  }
-
-  // Only enable once GitHub has positively confirmed mergeability:
-  // mergeable === null means the check is still running.
-  if (current.mergeable !== true) {
-    return true;
-  }
-
-  return current.mergeableState === 'dirty' || current.mergeableState === 'blocked';
-});
-
-const methodLabel = (method: PRMergeMethod) => {
-  switch (method) {
-    case 'squash':
-      return t('prReview.mergeBox.methodSquash');
-    case 'rebase':
-      return t('prReview.mergeBox.methodRebase');
-    default:
-      return t('prReview.mergeBox.methodMerge');
+      return CheckIcon;
   }
 };
 
-const mergeButtonLabel = computed(() => {
-  if (merging.value) {
-    return t('prReview.mergeBox.merging');
+const toggleChecks = () => {
+  checksUserToggled.value = true;
+  checksExpanded.value = !checksExpanded.value;
+};
+
+const syncChecksDefaultExpanded = () => {
+  if (!checksUserToggled.value) {
+    checksExpanded.value =
+      checklist.value.checksView.isVisible && checklist.value.checksView.tone === 'danger';
   }
+};
 
-  // The confirm form is not on screen yet, so the button still answers the request
-  // the reader made with it.
-  if (confirming.value && !loadingCommitDefaults.value) {
-    return confirmLabel.value;
-  }
-
-  return methodLabel(selectedMethod.value);
-});
-
-const confirmLabel = computed(() => {
-  switch (selectedMethod.value) {
-    case 'squash':
-      return t('prReview.mergeBox.confirmSquash');
-    case 'rebase':
-      return t('prReview.mergeBox.confirmRebase');
-    default:
-      return t('prReview.mergeBox.confirmMerge');
-  }
-});
-
-const showCommitForm = computed(
-  () => confirming.value && !loadingCommitDefaults.value && selectedMethod.value !== 'rebase'
+// Auto-expand Checks when failing; keep collapsed when passing/pending unless user toggled.
+watch(
+  () => [checklist.value.checksView.isVisible, checklist.value.checksView.tone] as const,
+  () => {
+    syncChecksDefaultExpanded();
+  },
+  { immediate: true }
 );
 
-/** The default text GitHub forms for a method. Rebase keeps every commit's own message. */
-const commitDefaultsFor = (method: PRMergeMethod) => {
-  if (method === 'merge') return commitDefaults.value?.merge ?? null;
-  if (method === 'squash') return commitDefaults.value?.squash ?? null;
-  return null;
-};
+const stackRebaseDisabled = computed(
+  () =>
+    checklist.value.showStackRebase && (refreshingAfterStackRebase.value || Boolean(error.value))
+);
 
-const resetCommitForm = () => {
-  commitTitle.value = '';
-  commitMessage.value = '';
-  prefillTitle.value = '';
-  prefillMessage.value = '';
-};
+const STACK_REBASE_REFRESH_TIMEOUT_MS = 5000;
+let stackRebaseRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Fills only the fields the reader has not typed into while the defaults were loading. */
-const applyCommitDefaults = () => {
-  const defaults = commitDefaultsFor(selectedMethod.value);
-  if (!defaults) return;
-
-  if (commitTitle.value === '') {
-    commitTitle.value = defaults.title;
-    prefillTitle.value = defaults.title;
-  }
-
-  if (commitMessage.value === '') {
-    commitMessage.value = defaults.message;
-    prefillMessage.value = defaults.message;
+const clearStackRebaseRefreshTimer = () => {
+  if (stackRebaseRefreshTimer !== null) {
+    clearTimeout(stackRebaseRefreshTimer);
+    stackRebaseRefreshTimer = null;
   }
 };
 
-const selectMergeMethod = (method: PRMergeMethod) => {
-  selectedMethod.value = method;
-  dropdownOpen.value = false;
-  confirming.value = false;
+const clearRefreshingAfterStackRebase = () => {
+  clearStackRebaseRefreshTimer();
+  refreshingAfterStackRebase.value = false;
 };
 
-const cancelConfirm = () => {
-  if (merging.value) {
-    return;
-  }
-
-  confirming.value = false;
+const openStackRebase = () => {
+  stackRebaseError.value = '';
+  stackRebaseOpen.value = true;
 };
 
-const performMerge = async () => {
-  if (merging.value) {
-    return;
+const refreshAfterStackRebase = (result: { ok: boolean; error?: string }) => {
+  if (result.ok) {
+    stackRebaseError.value = '';
+    clearStackRebaseRefreshTimer();
+    refreshingAfterStackRebase.value = true;
+    stackRebaseRefreshTimer = setTimeout(() => {
+      stackRebaseRefreshTimer = null;
+      refreshingAfterStackRebase.value = false;
+    }, STACK_REBASE_REFRESH_TIMEOUT_MS);
+  } else {
+    clearRefreshingAfterStackRebase();
+    stackRebaseError.value = result.error || t('prReview.stackRebase.failed');
   }
+  if (owner && repo && pullNumber) {
+    void fetchMergeStatus(owner, repo, pullNumber);
+  }
+  emit('branchUpdated');
+};
 
-  // Only a field the reader changed is sent. An untouched field keeps GitHub's own
-  // default, which is the text we would otherwise have to reproduce byte for byte.
-  const title =
-    showCommitForm.value && commitTitle.value !== prefillTitle.value
-      ? commitTitle.value.trim()
-      : '';
-  const message =
-    showCommitForm.value && commitMessage.value !== prefillMessage.value
-      ? commitMessage.value.trim()
-      : '';
-
-  merging.value = true;
-  try {
-    const succeeded = await mergePullRequest(owner, repo, pullNumber, {
-      method: selectedMethod.value,
-      ...(title ? { commitTitle: title } : {}),
-      ...(message ? { commitMessage: message } : {}),
-    });
-
-    if (succeeded) {
-      emit('merged');
-      confirming.value = false;
-    }
-  } finally {
-    merging.value = false;
+const retryFetchMergeStatus = () => {
+  if (owner && repo && pullNumber) {
+    void fetchMergeStatus(owner, repo, pullNumber);
   }
 };
 
-const performHeadBranchAction = async () => {
-  const action = headBranchActionMode.value;
-  if (!action || branchAction.value) {
-    return;
-  }
-
-  branchAction.value = action;
-  try {
-    const succeeded =
-      action === 'delete'
-        ? await deleteHeadBranch(owner, repo, pullNumber)
-        : await restoreHeadBranch(owner, repo, pullNumber);
-
-    if (succeeded) {
-      emit('headBranchUpdated');
-    }
-  } finally {
-    branchAction.value = null;
-  }
+const loadCommitDefaults = async (): Promise<PRMergeCommitDefaults | null> => {
+  await fetchCommitDefaults(owner, repo, pullNumber);
+  return commitDefaults.value;
 };
 
-const onMergeClick = async () => {
-  if (mergeDisabled.value) {
-    return;
-  }
-
-  if (confirming.value) {
-    await performMerge();
-    confirming.value = false;
-    return;
-  }
-
-  dropdownOpen.value = false;
-  resetCommitForm();
-  confirming.value = true;
-
-  // Rebase writes one commit per change, each keeping its own message: no form.
-  if (selectedMethod.value === 'rebase') {
-    return;
-  }
-
-  // Read on every open: the pull request's own text may have moved since the last
-  // one, and the answer is only shown, never sent unchanged. The form waits for it,
-  // so the button that asked for it carries the progress until the text is in hand.
-  const method = selectedMethod.value;
-  loadingCommitDefaults.value = true;
-  try {
-    await fetchCommitDefaults(owner, repo, pullNumber);
-  } finally {
-    loadingCommitDefaults.value = false;
-  }
-
-  // The reader may have cancelled or switched method while the request was in flight.
-  if (!confirming.value || selectedMethod.value !== method) {
-    return;
-  }
-
-  applyCommitDefaults();
+const performUpdateBranch = (payload: PRBranchUpdatePayload) => {
+  // The reread often comes back with mergeable still null. That status must
+  // not start the mergeability poll; this update settles after one reread.
+  suppressMergeabilityPoll = true;
+  return updatePullRequestBranch(owner, repo, pullNumber, payload);
 };
 
-const onDocumentClick = (event: MouseEvent) => {
-  if (!dropdownOpen.value) {
-    return;
-  }
-
-  const target = event.target;
-  if (target instanceof Node && mergeControlsRef.value?.contains(target)) {
-    return;
-  }
-
-  dropdownOpen.value = false;
+const setMergeError = (message: string) => {
+  mergeError.value = message;
 };
 
 // GitHub computes mergeability asynchronously; while `mergeable` is null,
@@ -775,6 +468,11 @@ watch(
   (current) => {
     stopMergeabilityPolling();
 
+    if (suppressMergeabilityPoll) {
+      suppressMergeabilityPoll = false;
+      return;
+    }
+
     const shouldPoll =
       current &&
       !current.merged &&
@@ -793,48 +491,110 @@ watch(
   }
 );
 
-onMounted(() => {
-  document.addEventListener('click', onDocumentClick);
-});
-
 onBeforeUnmount(() => {
-  document.removeEventListener('click', onDocumentClick);
   stopMergeabilityPolling();
+  clearStackRebaseRefreshTimer();
 });
 
-watch(
-  () => [owner, repo, pullNumber, initialStatus] as const,
-  ([owner, repo, pullNumber, initialStatus]) => {
-    dropdownOpen.value = false;
-    confirming.value = false;
-    loadingCommitDefaults.value = false;
-    checksExpanded.value = false;
-    resetCommitForm();
-    clearCommitDefaults();
-    branchAction.value = null;
-    stopMergeabilityPolling();
-    mergeabilityPollAttempts = 0;
+const resetInteractionState = () => {
+  interactionResetToken.value += 1;
+  clearCommitDefaults();
+};
 
+/** Every local control this box owns, back to the state a fresh pull request opens in. */
+const resetMergeBoxState = () => {
+  resetInteractionState();
+  stackRebaseOpen.value = false;
+  stackRebaseError.value = '';
+  clearRefreshingAfterStackRebase();
+  suppressMergeabilityPoll = false;
+  checksUserToggled.value = false;
+  checksExpanded.value = false;
+  stackExpanded.value = false;
+  stopMergeabilityPolling();
+  mergeabilityPollAttempts = 0;
+};
+
+// A different pull request is the only thing that may forget the status: the old
+// box's data must not sit under the new one's heading.
+watch(
+  () => [owner, repo, pullNumber] as const,
+  ([nextOwner, nextRepo, nextPullNumber]) => {
+    resetMergeBoxState();
+    resetMergeStatus();
+
+    // A terminal status comes from the detail payload, which already read it.
+    // Fetching anyway would race the answer the reader is about to be given.
     if (initialStatus) {
       setMergeStatus(initialStatus);
-    } else {
-      setMergeStatus(null);
-
-      if (owner && repo && pullNumber) {
-        fetchMergeStatus(owner, repo, pullNumber);
-      }
+      syncChecksDefaultExpanded();
+    } else if (nextOwner && nextRepo && nextPullNumber) {
+      void fetchMergeStatus(nextOwner, nextRepo, nextPullNumber);
     }
-
-    // Pick from the status already in hand, so the first paint names the method
-    // the repository actually offers.
-    selectedMethod.value = mergeMethods.value[0] ?? 'merge';
   },
   { immediate: true }
+);
+
+// The same pull request, re-read: a Stack Rebase finishing or the detail page
+// refreshing. The box keeps showing what it has while the answer is in flight,
+// so nothing the reader is reading is torn off the screen.
+watch(
+  () => [owner, repo, pullNumber, initialStatus, stack?.history, stack?.place, stack] as const,
+  (
+    [nextOwner, nextRepo, nextPullNumber, nextInitial, nextHistory, nextPlace, nextStack],
+    [prevOwner, prevRepo, prevPullNumber, prevInitial, prevHistory, prevPlace, prevStack]
+  ) => {
+    if (nextOwner !== prevOwner || nextRepo !== prevRepo || nextPullNumber !== prevPullNumber) {
+      return;
+    }
+
+    if (nextStack !== prevStack) {
+      clearRefreshingAfterStackRebase();
+    }
+    if (nextHistory === 'linear') {
+      stackRebaseError.value = '';
+    }
+
+    const stackMoved =
+      prevHistory !== undefined && (nextHistory !== prevHistory || nextPlace !== prevPlace);
+
+    if (stackMoved) {
+      // A Stack that turned linear or changed shape invalidates the open confirm
+      // step, but not the status the reader is looking at.
+      resetInteractionState();
+    }
+
+    // The detail payload may already carry a fresh status; otherwise re-read it
+    // while still showing the one on screen.
+    if (nextInitial) {
+      setMergeStatus(nextInitial);
+    } else if (prevInitial && !nextInitial) {
+      resetMergeStatus();
+      if (owner && repo && pullNumber) {
+        void fetchMergeStatus(owner, repo, pullNumber);
+      }
+    } else if (stackMoved && owner && repo && pullNumber) {
+      void fetchMergeStatus(owner, repo, pullNumber);
+    }
+  }
+);
+
+watch(
+  () => refreshVersion,
+  () => {
+    if (!initialStatus && owner && repo && pullNumber) {
+      void fetchMergeStatus(owner, repo, pullNumber);
+    }
+  }
 );
 </script>
 
 <style scoped lang="scss">
 @use '~/assets/scss/pointer' as *;
+@use './merge-box-shared' as *;
+
+@include merge-box-note;
+@include merge-box-row-base;
 
 .merge-box {
   border: 1px solid var(--gitpulse-border);
@@ -879,293 +639,98 @@ watch(
 }
 
 /* ── Notes ── */
-.merge-box__note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 16px;
-  font-size: 12px;
-  border-radius: 8px;
-
-  svg {
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  &--danger {
-    color: var(--gitpulse-danger-solid);
-    background: var(--gitpulse-danger-soft);
-  }
+.merge-box > .merge-box__note {
+  margin: 12px 16px;
 }
 
-/* ── Terminal panels (merged / closed) ── */
-.merge-box__panel {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 12px;
-
-  &--merged {
-    background: var(--gitpulse-purple-soft);
-    border-left: 3px solid var(--gitpulse-purple);
-  }
-
-  &--closed {
-    background: var(--gitpulse-surface-muted);
-    border-left: 3px solid var(--gitpulse-danger);
-  }
-
-  /* When a branch-action strip follows, flatten the bottom corners so the
-     panel + strip read as one continuous card. */
-  &--attached {
-    border-radius: 12px 12px 0 0;
-  }
+.merge-box > .merge-box__note:not(:last-child) {
+  margin-bottom: 0;
 }
 
-.merge-box__state-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  flex-shrink: 0;
-
-  &--merged {
-    background: var(--gitpulse-surface);
-    color: var(--gitpulse-purple);
-  }
-
-  &--closed {
-    background: var(--gitpulse-danger-soft);
-    color: var(--gitpulse-danger);
-  }
-}
-
-.merge-box__panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.merge-box__headline {
+.merge-box__row-alert {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-
-  .merge-box__panel--merged & {
-    color: var(--gitpulse-purple);
-  }
+  border-radius: 0;
+  border-bottom: 1px solid var(--gitpulse-border);
 }
 
-.merge-box__subline {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
-  color: var(--gitpulse-text-muted);
+.merge-box__retry-btn,
+.merge-box__secondary-btn {
+  @include merge-box-secondary-button;
 }
 
-.merge-box__merged-by {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 500;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-  text-decoration: none;
-  transition: color 0.2s ease;
-
-  @include hover-only {
-    &:hover {
-      color: var(--gitpulse-purple);
-    }
-  }
-}
-
-.merge-box__merged-avatar {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-}
-
-.merge-box__sha {
-  padding: 1px 6px;
-  font-family: var(--gitpulse-code-font-family);
-  font-size: 11px;
-  color: var(--gitpulse-purple);
-  background: var(--gitpulse-surface);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 6px;
-}
-
-.merge-box__branch-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px;
-  background: var(--gitpulse-surface-muted);
-  border-top: 1px solid var(--gitpulse-border);
-  border-radius: 0 0 12px 12px;
-}
-
-.merge-box__branch-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.merge-box__branch-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  color: var(--gitpulse-text-muted);
-}
-
-.merge-box__branch-label {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--gitpulse-code-font-family);
-  font-size: 12px;
-  color: var(--gitpulse-text-muted);
-  background: var(--gitpulse-surface);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 6px;
-}
-
-.merge-box__branch-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--gitpulse-text-muted);
-  background: var(--gitpulse-surface);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-
-  @include hover-only {
-    &:hover:not(:disabled) {
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-      background: var(--gitpulse-surface-hover);
-      border-color: var(--gitpulse-border-strong);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  @include hover-only {
-    &--delete:hover:not(:disabled) {
-      color: var(--gitpulse-danger-solid);
-      border-color: var(--gitpulse-danger);
-    }
-  }
-
-  @include hover-only {
-    &--restore:hover:not(:disabled) {
-      color: var(--gitpulse-success-solid);
-      border-color: var(--gitpulse-success);
-    }
-  }
-}
-
-/* ── Open state rows ── */
+/* ── Open state rows (Zone 1: Status Checklist) ── */
 .merge-box__open {
   display: flex;
   flex-direction: column;
 }
 
-.merge-box__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 20px;
-  border: 0;
-  border-bottom: 1px solid var(--gitpulse-border);
-  background: transparent;
-  text-align: left;
+.merge-box__row--toggle {
+  cursor: pointer;
+  font: inherit;
+  transition: background-color 0.15s ease;
 
-  &--toggle {
-    cursor: pointer;
-    font: inherit;
-    transition: background-color 0.2s ease;
-
-    @include hover-only {
-      &:hover {
-        background: var(--gitpulse-surface-hover);
-      }
+  @include hover-only {
+    &:hover {
+      background: var(--gitpulse-surface-hover);
     }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+    outline-offset: -2px;
   }
 }
 
-.merge-box__row-icon {
+.merge-box__stack-row {
+  padding: 0;
+  gap: 0;
+}
+
+.merge-box__stack-toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  @include hover-only {
+    &:hover {
+      background: var(--gitpulse-surface-hover);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+    outline-offset: -2px;
+  }
+}
+
+.merge-box__stack-action {
+  display: flex;
+  align-items: center;
   flex-shrink: 0;
+  padding: 8px 16px 8px 0;
+}
 
-  .merge-box__row--success & {
-    background: var(--gitpulse-success-soft);
-    color: var(--gitpulse-success);
-  }
-
-  .merge-box__row--danger & {
-    background: var(--gitpulse-danger-soft);
-    color: var(--gitpulse-danger);
-  }
-
-  .merge-box__row--warning & {
-    background: var(--gitpulse-warning-soft);
-    color: var(--gitpulse-warning);
-  }
-
-  .merge-box__row--muted & {
-    background: var(--gitpulse-surface-hover);
-    color: var(--gitpulse-text-muted);
-  }
+.merge-box__stack-drawer {
+  padding: 10px 16px 12px;
+  background: var(--gitpulse-surface-muted);
+  border-bottom: 1px solid var(--gitpulse-border);
 }
 
 .merge-box__row-body {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
-}
-
-.merge-box__row-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
 }
 
 .merge-box__row-detail {
@@ -1173,6 +738,22 @@ watch(
   font-size: 11px;
   line-height: 1.4;
   color: var(--gitpulse-text-muted);
+}
+
+.merge-box__blockers {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--gitpulse-text-muted);
+}
+
+.merge-box__blocker {
+  margin: 0;
 }
 
 .merge-box__chevron {
@@ -1185,324 +766,28 @@ watch(
   }
 }
 
-/* ── Checks list ── */
+/* ── Checks list (native vertical scroll container so max-height never clips) ── */
 .merge-box__check-list {
   margin: 0;
-  max-height: 240px;
-
-  padding: 0 20px 10px;
+  max-height: 320px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gitpulse-scrollbar-thumb) transparent;
+  padding: 2px 16px 10px;
   background: var(--gitpulse-surface-muted);
   border-bottom: 1px solid var(--gitpulse-border);
 
-  :deep(.check-list__row) {
-    gap: 12px;
-    font-size: 12px;
-  }
-
-  :deep(.check-list__name) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-  }
-
-  :deep(.check-list__name--link) {
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-
-  @include hover-only {
-    :deep(.check-list__name--link:hover) {
-      color: var(--gitpulse-accent);
-      text-decoration: underline;
-    }
-  }
-
-  :deep(.check-list__app) {
-    margin-left: auto;
-    flex-shrink: 0;
-    font-size: 11px;
-  }
-}
-
-/* ── Merge actions ── */
-.merge-box__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
-  background: var(--gitpulse-surface-muted);
-  border-radius: 0 0 12px 12px;
-}
-
-.merge-box__merge-controls {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-}
-
-.merge-box__merge-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: #ffffff;
-  background: var(--gitpulse-success-solid);
-  border: 1px solid var(--gitpulse-success-solid);
-  border-radius: 6px 0 0 6px;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-
-  @include hover-only {
-    &:hover:not(:disabled) {
-      background: var(--gitpulse-success-solid-hover);
-      border-color: var(--gitpulse-success-solid-hover);
-    }
-  }
-
-  &:focus-visible,
-  &:active:not(:disabled) {
-    background: var(--gitpulse-success-solid-hover);
-    border-color: var(--gitpulse-success-solid-hover);
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  /* A busy control keeps its own fill: the spinner is the progress, not a refusal. */
-  &--busy:disabled {
-    opacity: 1;
-    cursor: progress;
-  }
-
-  &--confirm {
-    border-radius: 6px;
-  }
-
-  /* No method picker beside it, so the split button's right edge rounds too. */
-  &--standalone {
-    border-radius: 6px;
-  }
-}
-
-.merge-box__method-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  padding: 0 7px;
-  color: #ffffff;
-  background: var(--gitpulse-success-solid);
-  border: 1px solid var(--gitpulse-success-solid);
-  border-left-color: color-mix(in srgb, #ffffff 28%, transparent);
-  border-radius: 0 6px 6px 0;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-
-  @include hover-only {
-    &:hover:not(:disabled) {
-      background: var(--gitpulse-success-solid-hover);
-    }
-  }
-
-  &:focus-visible,
-  &:active:not(:disabled) {
-    background: var(--gitpulse-success-solid-hover);
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  svg {
-    display: block;
-  }
-}
-
-.merge-box__cancel-btn {
-  margin-left: 8px;
-  height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--gitpulse-text-muted);
-  background: var(--gitpulse-surface);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease;
-
-  @include hover-only {
-    &:hover:not(:disabled) {
-      color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-      border-color: var(--gitpulse-border-strong);
-    }
-  }
-
   &:focus-visible {
-    color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-    border-color: var(--gitpulse-border-strong);
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-}
-
-.merge-box__method-menu {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  padding: 4px;
-  background: var(--gitpulse-surface-raised);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 10px;
-  box-shadow: var(--gitpulse-shadow-card);
-}
-
-.merge-box__method-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-
-  @include hover-only {
-    &:hover {
-      background: var(--gitpulse-surface-hover);
-    }
-  }
-}
-
-.merge-box__method-check {
-  flex-shrink: 0;
-  color: var(--gitpulse-success);
-
-  &--hidden {
-    visibility: hidden;
-  }
-}
-
-.merge-box__commit-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--gitpulse-surface);
-  border: 1px solid var(--gitpulse-border);
-  border-radius: 8px;
-}
-
-.merge-box__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.merge-box__field-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--gitpulse-text-muted);
-}
-
-.merge-box__commit-input,
-.merge-box__commit-textarea {
-  width: 100%;
-  padding: 7px 10px;
-  font-size: 12px;
-  font-family: inherit;
-  color: var(--bulma-text-strong, var(--gitpulse-text-strong));
-  background: var(--gitpulse-input-bg);
-  border: 1px solid var(--gitpulse-input-border);
-  border-radius: 8px;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-
-  &::placeholder {
-    color: var(--gitpulse-text-subtle);
-  }
-
-  &:focus {
-    outline: none;
-    border-color: var(--gitpulse-focus-ring);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gitpulse-focus-ring) 24%, transparent);
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-}
-
-.merge-box__commit-textarea {
-  font-family: var(--gitpulse-code-font-family);
-  line-height: 1.5;
-  resize: vertical;
-  min-height: 84px;
-}
-
-.merge-box__form-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-
-  .merge-box__cancel-btn {
-    margin-left: 0;
-  }
-}
-
-.merge-box__spinner {
-  width: 13px;
-  height: 13px;
-  border: 2px solid color-mix(in srgb, #ffffff 35%, transparent);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: merge-box-spin 0.7s linear infinite;
-
-  &--branch {
-    border-color: color-mix(in srgb, currentColor 25%, transparent);
-    border-top-color: currentColor;
-  }
-}
-
-@keyframes merge-box-spin {
-  to {
-    transform: rotate(360deg);
+    outline: 2px solid var(--gitpulse-focus-ring, var(--gitpulse-accent));
+    outline-offset: -2px;
   }
 }
 
 .expand-enter-active,
 .expand-leave-active {
-  max-height: 240px;
+  max-height: 320px;
   transition:
     opacity 0.15s ease,
     transform 0.2s ease,

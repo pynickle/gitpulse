@@ -1,11 +1,9 @@
 import type { Octokit } from '@octokit/core';
 import * as z from 'zod';
 
-import {
-  fetchPaginatedArray,
-  fetchPRReviewMetadata,
-  type TimelineReviewMetadata,
-} from '#server/utils/github-timeline-utils';
+import { fetchPaginatedArray } from '#server/utils/github-pagination';
+import { fetchPRReviewMetadata } from '#server/utils/github-pr-timeline-supplement-utils';
+import type { TimelineReviewMetadata } from '#server/utils/github-timeline-types';
 import { parseZodRequestBody } from '#server/utils/zod-validation-utils';
 import {
   isCopilotReviewer,
@@ -261,7 +259,7 @@ function trackReviewerSummaryRateLimit(telemetry: PRReviewerSummaryTelemetry, he
 }
 
 function isPaginatedReviewerSummaryRequest(args: Parameters<GitHubClient['request']>) {
-  const parameters = args[1] as Record<string, unknown> | undefined;
+  const parameters = args[1];
   return typeof parameters?.page === 'number';
 }
 
@@ -589,7 +587,7 @@ export async function requestPRReviewers(
         team_reviewers: body.teamReviewers,
       }
     );
-    pullRequest = data as Record<string, unknown>;
+    pullRequest = data;
   }
   if (requestsCopilot) {
     await octokit.request('POST /repos/{owner}/{repo}/pulls/{pull_number}/copilot-code-review', {

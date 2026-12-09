@@ -75,7 +75,7 @@ describe('PR review workspace summary', () => {
     try {
       const filesPill = workspace.view.root.querySelectorAll(
         '.pr-review-workspace__summary-pill'
-      )[0]!;
+      )[0];
 
       expect(filesPill.textContent?.trim()).toBe('prReview.filesCount 150');
     } finally {
