@@ -5,7 +5,7 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0
-  flutter: 3.50.2
+  flutter: 3.50.3
 
 dependencies:
   cookie_jar: ^4.0.9
