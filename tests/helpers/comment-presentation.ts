@@ -1,3 +1,4 @@
+import * as shikiPlugin from '@comark/plugin-shiki/core';
 import * as comarkVue from '@comark/vue';
 import * as icons from '@lucide/vue';
 import * as comark from 'comark';
@@ -9,6 +10,7 @@ import * as deferredElementLoad from '../../app/components/ui/deferredElementLoa
 import * as autolinks from '../../app/composables/useGitHubAutolinks';
 import * as settings from '../../app/composables/useUserSettings';
 import * as markdownContext from '../../app/utils/markdownRepoPathUtils';
+import * as shikiLanguage from '../../app/utils/shikiLanguage';
 import * as avatarUrl from '../../shared/utils/github-avatar-url';
 import * as colorModeMedia from '../../shared/utils/markdown-color-mode-source-media';
 import * as mermaidPreviewHeight from '../../shared/utils/mermaid-preview-height';
@@ -22,6 +24,12 @@ export async function commentPresentationModules() {
     '@lucide/vue': icons,
     '../../utils/markdownRepoPathUtils': markdownContext,
     './deferredElementLoad': deferredElementLoad,
+    '~/components/ui/MermaidBlock.vue': {
+      default: Vue.defineComponent({
+        props: { code: String },
+        setup: (props) => () => Vue.h('div', { class: 'diagram' }, props.code),
+      }),
+    },
     '#shared/utils/markdown-color-mode-source-media': colorModeMedia,
     '#shared/utils/mermaid-preview-height': mermaidPreviewHeight,
   };
@@ -40,6 +48,8 @@ export async function commentPresentationModules() {
           name === 'MarkdownDocument' ? comarkVue.MarkdownDocument : Vue.resolveComponent(name),
       },
       comark,
+      '@comark/plugin-shiki/core': shikiPlugin,
+      '~/utils/shikiLanguage': shikiLanguage,
       '@comark/vue': comarkVue,
       'comark/plugins/linkify': { default: linkify },
       'comark/plugins/security': { default: security },
@@ -50,7 +60,7 @@ export async function commentPresentationModules() {
       '~/composables/useUserSettings': settings,
       '../../utils/markdownRepoPathUtils': markdownContext,
     },
-    { watch: 'vue' }
+    { watch: 'vue', loadShikiLanguage: '~/utils/shikiLanguage' }
   );
   const Avatar = await compileVue('app/components/ui/GitHubAvatar.vue', {
     vue: {

@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 
+import { createHighlighter } from 'shiki';
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
 
+import { loadShikiTheme } from '../app/composables/user-settings/shiki-themes';
 import { useRefreshableView } from '../app/composables/useRefreshableView';
 import {
   useRepoFiles,
@@ -11,10 +13,11 @@ import {
 import * as dashboardTargets from '../app/utils/dashboardUrlTarget';
 import * as repoFileContent from '../app/utils/repoFileContent';
 import * as repoFileTree from '../app/utils/repoFileTree';
+import * as shikiLanguage from '../app/utils/shikiLanguage';
 import { compileVue } from './helpers/compile-vue';
 import { patchGlobals } from './helpers/globals';
 import { ScrollArea } from './helpers/scroll-area';
-import { createVueDom } from './helpers/vue-dom';
+import { createVueDom, waitForElement } from './helpers/vue-dom';
 
 const icon = defineComponent({
   setup(_, { attrs }) {
@@ -55,11 +58,13 @@ const DirectoryListing = await compileVue(
 const CodeViewer = await compileVue(
   'app/components/dashboard/repo-files/RepoFileCodeViewer.vue',
   {
+    shiki: { createHighlighter },
+    '~/utils/shikiLanguage': shikiLanguage,
     '@lucide/vue': icons,
     '~/components/ui/ScrollArea.vue': { default: ScrollArea },
     '~/utils/repoFileContent': repoFileContent,
   },
-  contentAutoImports
+  { ...contentAutoImports, loadShikiLanguage: '~/utils/shikiLanguage' }
 );
 const FileView = await compileVue(
   'app/components/dashboard/repo-files/RepoFileView.vue',
@@ -306,6 +311,21 @@ test('opens a nested directory and renders the file as plain text', async () => 
     expect(browser.root.textContent).toContain('28 B');
   } finally {
     await browser.cleanup();
+  }
+});
+
+test('highlights repository source with both themes and preserves line numbers', async () => {
+  const restore = patchGlobals({ loadShikiTheme });
+  const browser = await mountBrowser(browserTree(), 'src/lib/main.ts');
+  try {
+    const line = await waitForElement(browser.root, '.repo-file-view__code .line[data-line="1"]');
+    expect(line.textContent).toBe('export const ready = true;');
+    const style = line.querySelector('span')?.style;
+    expect(style?.color).toBeTruthy();
+    expect(style?.getPropertyValue('--shiki-dark')).toBeTruthy();
+  } finally {
+    await browser.cleanup();
+    restore();
   }
 });
 

@@ -8,7 +8,6 @@ import {
   TextWrapIcon,
 } from '@lucide/vue';
 import type { HighlighterCore, ThemeRegistration } from 'shiki';
-import type { BundledLanguage } from 'shiki/langs';
 import { computed, ref, shallowRef, watch } from 'vue';
 
 import type { ShikiDarkThemeId, ShikiLightThemeId } from '#shared/types/user-settings';
@@ -39,9 +38,6 @@ const loadedHighlighterLanguages = new Set<string>();
 const loadedHighlighterThemeKeys = new Set<string>();
 const highlighterThemePromises = new Map<string, Promise<RepoFileHighlighterThemes>>();
 const highlightRequestId = ref(0);
-let bundledLanguagesPromise: Promise<BundledLanguages> | null = null;
-
-type BundledLanguages = (typeof import('shiki/langs'))['bundledLanguages'];
 
 interface RepoFileThemeSelection {
   light: ShikiLightThemeId;
@@ -66,17 +62,6 @@ const currentThemeSelection = computed<RepoFileThemeSelection>(() => ({
   light: settings.value.appearance.shikiLightTheme,
   dark: settings.value.appearance.shikiDarkTheme,
 }));
-
-const loadBundledLanguages = (): Promise<BundledLanguages> => {
-  if (!bundledLanguagesPromise) {
-    bundledLanguagesPromise = import('shiki/langs').then((module) => module.bundledLanguages);
-    bundledLanguagesPromise.catch(() => {
-      bundledLanguagesPromise = null;
-    });
-  }
-
-  return bundledLanguagesPromise;
-};
 
 const getThemeSelectionKey = ({ light, dark }: RepoFileThemeSelection) => `${light}:${dark}`;
 
@@ -106,12 +91,8 @@ const loadHighlighterThemes = (
 const loadLanguageRegistration = async (language: string) => {
   if (language === 'text' || loadedHighlighterLanguages.has(language)) return;
 
-  const bundledLanguages = await loadBundledLanguages();
-  const loadLanguage = bundledLanguages[language as BundledLanguage];
-  if (!loadLanguage) return;
-
-  const module = await loadLanguage();
-  const registrations = [module.default ?? module].flat();
+  const registrations = await loadShikiLanguage(language);
+  if (!registrations.length) return;
   await highlighter.value?.loadLanguage(...registrations);
   loadedHighlighterLanguages.add(language);
 };

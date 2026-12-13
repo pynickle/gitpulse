@@ -12,6 +12,27 @@ function isValueHost(element: Element): element is HTMLInputElement & { value: s
   );
 }
 
+export async function waitForElement(root: HTMLElement, selector: string) {
+  const element = root.querySelector(selector);
+  if (element) return element;
+
+  return new Promise<Element>((resolve, reject) => {
+    const observer = new root.ownerDocument.defaultView!.MutationObserver(() => {
+      const match = root.querySelector(selector);
+      if (match) {
+        clearTimeout(timeout);
+        observer.disconnect();
+        resolve(match);
+      }
+    });
+    const timeout = setTimeout(() => {
+      observer.disconnect();
+      reject(new Error(`Timed out waiting for ${selector}`));
+    }, 5_000);
+    observer.observe(root, { childList: true, subtree: true });
+  });
+}
+
 export function createVueDom(extraGlobals: Record<string, unknown> = {}) {
   const window = new Window({ width: 390, height: 844 });
   const document = window.document as unknown as Document;

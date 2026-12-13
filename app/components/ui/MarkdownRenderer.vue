@@ -1,11 +1,14 @@
+<script lang="ts">
+// Comark shares a highlighter across all renderer instances.
+let highlightQueue: Promise<void> = Promise.resolve();
+</script>
+
 <script setup lang="ts">
 import { parseMarkdown } from 'comark';
 import type { MarkdownDocument, Node } from 'comark';
 import linkify from 'comark/plugins/linkify';
 import security from 'comark/plugins/security';
-import type { highlightCodeBlocks } from 'comark/plugins/shiki';
-import type { LanguageRegistration, ThemeRegistration } from 'shiki';
-import type { BundledLanguage } from 'shiki/langs';
+import type { ThemeRegistration } from 'shiki';
 import type { DefineComponent } from 'vue';
 import { computed, provide, shallowRef } from 'vue';
 
@@ -54,17 +57,9 @@ function createMarkdownPlugins() {
   ];
 }
 
-const languageRegistrationPromises = new Map<string, Promise<LanguageRegistration[]>>();
-let markdownHighlighterRuntimePromise: Promise<MarkdownHighlighterRuntime> | null = null;
-let highlightQueue: Promise<void> = Promise.resolve();
-
 interface MarkdownCodeBlockInfo {
   hasHighlightableCodeBlocks: boolean;
   languages: Set<string>;
-}
-
-interface MarkdownHighlighterRuntime {
-  highlightCodeBlocks: typeof highlightCodeBlocks;
 }
 
 interface MarkdownShikiThemeSelection {
@@ -77,50 +72,31 @@ interface MarkdownShikiThemes {
   dark: ThemeRegistration;
 }
 
-type BundledLanguages = (typeof import('shiki/langs'))['bundledLanguages'];
-
 async function highlightMarkdownCodeBlocks(
   tree: MarkdownDocument,
   languageNames: Set<string>,
   themeSelection: MarkdownShikiThemeSelection
 ): Promise<MarkdownDocument> {
-  const [languages, highlighterRuntime, themes] = await Promise.all([
-    loadMarkdownLanguages(languageNames),
-    loadMarkdownHighlighterRuntime(),
+  const [languages, { highlightCodeBlocks }, themes] = await Promise.all([
+    Promise.all([...languageNames].map(loadShikiLanguage)),
+    import('@comark/plugin-shiki/core'),
     loadMarkdownShikiThemes(themeSelection),
   ]);
 
   const highlightedTree = highlightQueue.then(() =>
-    highlighterRuntime.highlightCodeBlocks(tree, {
+    highlightCodeBlocks(tree, {
       themes,
-      registerDefaultLanguages: false,
-      registerDefaultThemes: false,
-      languages,
+      languages: languages.flat(),
       preStyles: true,
     })
   );
 
-  // Comark keeps a module-level highlighter; serialize registration so concurrent renders
-  // cannot tokenize before their language grammars are loaded.
   highlightQueue = highlightedTree.then(
     () => undefined,
     () => undefined
   );
 
   return highlightedTree;
-}
-
-function loadMarkdownHighlighterRuntime(): Promise<MarkdownHighlighterRuntime> {
-  if (!markdownHighlighterRuntimePromise) {
-    markdownHighlighterRuntimePromise = import('comark/plugins/shiki').then((shikiModule) => ({
-      highlightCodeBlocks: shikiModule.highlightCodeBlocks,
-    }));
-    markdownHighlighterRuntimePromise.catch(() => {
-      markdownHighlighterRuntimePromise = null;
-    });
-  }
-
-  return markdownHighlighterRuntimePromise;
 }
 
 function loadMarkdownShikiThemes({
@@ -133,19 +109,6 @@ function loadMarkdownShikiThemes({
       dark: darkTheme,
     })
   );
-}
-
-async function loadMarkdownLanguages(languages: Set<string>): Promise<LanguageRegistration[]> {
-  if (languages.size === 0) {
-    return [];
-  }
-
-  const { bundledLanguages } = await import('shiki/langs');
-  const modules = await Promise.all(
-    [...languages].map((language) => loadLanguage(language, bundledLanguages))
-  );
-
-  return modules.flat();
 }
 
 function inspectMarkdownCodeBlocks(tree: MarkdownDocument): MarkdownCodeBlockInfo {
@@ -183,29 +146,6 @@ function collectCodeBlockInfo(node: Node, codeBlockInfo: MarkdownCodeBlockInfo) 
 
 function normalizeLanguage(value: unknown): string | null {
   return typeof value === 'string' ? value.trim().toLowerCase() || null : null;
-}
-
-async function loadLanguage(
-  language: string,
-  bundledLanguages: BundledLanguages
-): Promise<LanguageRegistration[]> {
-  const loadBundledLanguage = bundledLanguages[language as BundledLanguage];
-  if (!loadBundledLanguage) {
-    return [];
-  }
-
-  let promise = languageRegistrationPromises.get(language);
-  if (!promise) {
-    promise = loadBundledLanguage()
-      .then((module) => [module.default ?? module].flat() as LanguageRegistration[])
-      .catch(() => {
-        languageRegistrationPromises.delete(language);
-        return [];
-      });
-    languageRegistrationPromises.set(language, promise);
-  }
-
-  return promise;
 }
 
 const rendererComponents: Record<string, string | DefineComponent<any, any, any>> = {
