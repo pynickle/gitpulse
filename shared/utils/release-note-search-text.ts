@@ -1,5 +1,5 @@
 import { Parser } from 'htmlparser2';
-import { createMarkdownExit } from 'markdown-exit';
+import { createMarkdownExit } from 'markdown-exit/core';
 
 const markdown = createMarkdownExit({ html: true });
 const taskMarker = /^\[[ xX]\][ \t]+/;

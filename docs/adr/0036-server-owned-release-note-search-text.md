@@ -1,4 +1,4 @@
-# The backend supplies release-note search text to Flutter
+# The backend supplies release-note search text to both clients
 
 Flutter documents render through the WebView renderer (ADR 0028), but Release Timeline Search still
 uses Dart's `markdown` and `html` packages to extract readable release-note text. Remove those Dart
@@ -12,8 +12,8 @@ assumed package-size or performance improvement.
   `notesSearchText` string on each release. Empty notes produce an empty string. Extraction runs on
   the complete notes, never the truncated card summary, and requires no additional GitHub requests
   or per-release client requests.
-- Extract the existing web search-text helper into a shared utility using the already installed
-  `markdown-exit` and `htmlparser2` packages. The web client and backend use that utility. Preserve
+- The backend extracts search text with `markdown-exit/core` and `htmlparser2`. The web client
+  indexes `notesSearchText` by repository and release ID without parsing Markdown again. Preserve
   prose, link labels, code and image alternative text; exclude link destinations, image source
   addresses, HTML tags and attributes, and script/style contents. Preserve block boundaries and
   image-alt boundaries, inline code within alternative text, and case/whitespace normalization so
@@ -41,8 +41,8 @@ timeline refresh; subsequent launches retain offline reading and full-note searc
 ## Consequences and verification
 
 Parsing moves to the backend and responses carry additional text. Flutter no longer needs Dart
-document parsers for searching. Sharing the web helper keeps the extraction rules in one place;
-neither a second parser maintained by the app nor a background WebView is introduced.
+document parsers for searching. Both clients use the same extraction rules without running a
+second parser or a background WebView.
 
 Behavior checks must cover text extraction, both timeline response paths, capability enforcement,
 required-field decoding, cache round trips with complete search text, old-history invalidation,

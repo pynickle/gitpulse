@@ -4,7 +4,6 @@ import type {
   RepositoryReleaseLookup,
   TimelineRelease,
 } from '#shared/types/release-follows';
-import { releaseNoteSearchText } from '#shared/utils/release-note-search-text';
 
 import type { DateRange } from './filterDateRange';
 
@@ -33,12 +32,12 @@ export function prepareReleaseTimelineSearch(
   groups: ReleaseTimelineGroup[],
   pages: Readonly<Record<string, RepositoryReleaseLookup>> = {}
 ): ReadonlyMap<TimelineRelease, SearchFields> {
-  const descriptions = new Map<string, Map<number, string>>();
+  const searchTexts = new Map<string, Map<number, string>>();
   for (const [repositoryId, page] of Object.entries(pages)) {
     if (page.status !== 'available') continue;
-    descriptions.set(
+    searchTexts.set(
       repositoryId,
-      new Map(page.releases.map((release) => [release.id, release.description ?? '']))
+      new Map(page.releases.map((release) => [release.id, release.notesSearchText]))
     );
   }
   return new Map(
@@ -51,7 +50,7 @@ export function prepareReleaseTimelineSearch(
             item.title,
             item.tagName,
           ].map(normalizeSearchText),
-          notes: releaseNoteSearchText(descriptions.get(item.repository.id)?.get(item.id) ?? ''),
+          notes: searchTexts.get(item.repository.id)?.get(item.id) ?? '',
         },
       ])
     )

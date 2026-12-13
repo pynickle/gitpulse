@@ -20,6 +20,7 @@ import type {
 import { getFollowedRepositoryQueries } from '../app/composables/followed-repositories/queries';
 import { createReleaseTimelineSession } from '../app/composables/release-timeline/session';
 import { filterReleaseTimelineGroups } from '../app/utils/filterReleaseTimelineGroups';
+import { releaseNoteSearchText } from '../shared/utils/release-note-search-text';
 import * as timelineUtils from '../shared/utils/release-timeline';
 import { createVueDom } from './helpers/vue-dom';
 
@@ -377,6 +378,7 @@ const searchPage = (
     releases: releases.map((release, index) => ({
       ...page.releases[0]!,
       id: index + 1,
+      notesSearchText: releaseNoteSearchText(release.description ?? ''),
       ...release,
     })),
   };
@@ -453,6 +455,26 @@ test('search handles literal terms, phrases and numeric version boundaries in th
     expect(visibleKeys(view), query).toEqual(expected);
   }
   expect(app.requests).toHaveLength(1);
+});
+
+test('note search uses the server text for each repository even when release IDs match', async () => {
+  const filter = shallowRef({ ...searchFilter(), query: 'indexed', includeReleaseNotes: true });
+  const app = createHarness(undefined, filter);
+  app.repositories.value = [
+    { id: 'R_one', owner: 'octo', name: 'one' },
+    { id: 'R_two', owner: 'octo', name: 'two' },
+  ];
+  const { view } = app.open();
+  app.requests[0].resolve(
+    round({
+      R_one: searchPage('R_one', [{ description: 'raw', notesSearchText: 'indexed' }]),
+      R_two: searchPage('R_two', [{ description: 'indexed', notesSearchText: '' }]),
+    })
+  );
+  await settle();
+  expect(visibleKeys(view)).toEqual(['R_one:1']);
+  filter.value = { ...filter.value, query: 'raw' };
+  expect(visibleKeys(view)).toEqual([]);
 });
 
 test('optional note search uses full readable Markdown and code while excluding invisible markup', async () => {
