@@ -261,6 +261,7 @@ const CheckListModal = defineAsyncComponent(loadCheckListModal);
 const RepoFileView = defineAsyncComponent(loadRepoFileView);
 
 const { loggedIn, ready: sessionReady, user } = useUserSession();
+const { logout } = useAuthSessionActions();
 const { t } = useI18n();
 const localePath = useLocalePath();
 const route = useRoute();
@@ -626,13 +627,7 @@ const handleTopBarRefresh = async () => {
 };
 
 const handleLogout = async () => {
-  await apiFetch('/auth/logout', {
-    method: 'POST',
-  });
-
-  const { clear } = useUserSession();
-  await clear();
-
+  await logout();
   await navigateTo(localePath('/'));
 };
 

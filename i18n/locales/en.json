@@ -81,6 +81,7 @@
     "tokenRequired": "Please enter a GitHub token.",
     "tokenInvalid": "That GitHub token is invalid or no longer usable.",
     "tokenLoginFailed": "Unable to sign in with this GitHub token right now.",
+    "sessionRefreshFailed": "Couldn’t confirm your sign-in. Refresh the page and try again.",
     "or": "Or",
     "oauthUnavailable": "GitHub OAuth is currently unavailable for this deployment.",
     "authFailed": "GitHub OAuth sign-in failed. Please try again or use a GitHub token.",

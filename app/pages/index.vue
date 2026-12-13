@@ -46,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { parseCanonicalOrigin } from '#shared/utils/canonical-origin';
 import AuthenticatedLandingCard from '~/components/auth/AuthenticatedLandingCard.vue';
@@ -55,9 +55,9 @@ import PersonalLockForm from '~/components/auth/PersonalLockForm.vue';
 import PublicAuthCard from '~/components/auth/PublicAuthCard.vue';
 import LoadingIcon from '~/components/ui/LoadingIcon.vue';
 
-const { user, loggedIn, fetch: fetchUserSession } = useUserSession();
+const { user, loggedIn } = useUserSession();
 const { t } = useI18n();
-const apiFetch = useGitPulseApiFetch();
+const { unlock, logout: handleLogout } = useAuthSessionActions();
 const localePath = useLocalePath();
 const requestUrl = useRequestURL();
 const runtimeConfig = useRuntimeConfig();
@@ -89,7 +89,6 @@ useHead(() => {
   };
 });
 const autoRestoreAttempted = ref(false);
-const autoRestorePending = ref(false);
 
 const {
   data: providersData,
@@ -119,49 +118,20 @@ if (import.meta.client) {
   watch(
     [isPersonalMode, loggedIn],
     async ([personalMode, isLoggedIn]) => {
-      if (!personalMode || isLoggedIn || autoRestoreAttempted.value || autoRestorePending.value) {
+      if (!personalMode || isLoggedIn || autoRestoreAttempted.value) {
         return;
       }
 
       autoRestoreAttempted.value = true;
-      autoRestorePending.value = true;
-
-      try {
-        try {
-          await apiFetch('/auth/unlock', {
-            method: 'POST',
-            body: {},
-          });
-        } catch {
-          // Ignore: missing/invalid remember cookie falls back to manual unlock.
-          return;
-        }
-
-        try {
-          await fetchUserSession();
-          await nextTick();
-
-          if (loggedIn.value) {
-            await continueToReturnTarget();
-          }
-        } catch (error) {
-          console.error('Auto-restore session refresh failed', error);
-        }
-      } finally {
-        autoRestorePending.value = false;
+      // A missing or expired remember cookie falls back to manual unlock.
+      const signedIn = await unlock().catch(() => false);
+      if (signedIn) {
+        await continueToReturnTarget();
       }
     },
     { immediate: true }
   );
 }
-
-const handleLogout = async () => {
-  await apiFetch('/auth/logout', {
-    method: 'POST',
-  });
-
-  await fetchUserSession();
-};
 </script>
 
 <style scoped lang="scss">

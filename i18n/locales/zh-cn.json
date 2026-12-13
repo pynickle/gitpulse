@@ -81,6 +81,7 @@
     "tokenRequired": "请输入 GitHub Token。",
     "tokenInvalid": "这个 GitHub Token 无效，或已经不可用。",
     "tokenLoginFailed": "当前无法使用这个 GitHub Token 登录。",
+    "sessionRefreshFailed": "暂时无法确认登录状态，请刷新页面后重试。",
     "or": "或",
     "oauthUnavailable": "当前部署暂时不可用 GitHub OAuth 登录。",
     "authFailed": "GitHub OAuth 登录失败，请重试或改用 GitHub Token。",

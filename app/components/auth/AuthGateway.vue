@@ -78,8 +78,7 @@ const { providers } = defineProps<{
 }>();
 
 const { t } = useI18n();
-const { fetch: fetchUserSession } = useUserSession();
-const apiFetch = useGitPulseApiFetch();
+const { signInWithPat } = useAuthSessionActions();
 const { continueToReturnTarget, oauthHref } = useAuthReturnNavigation();
 const token = ref('');
 const tokenError = ref('');
@@ -144,14 +143,10 @@ const handlePatSubmit = async () => {
   tokenError.value = '';
 
   try {
-    await apiFetch('/auth/pat', {
-      method: 'POST',
-      body: {
-        token: normalizedToken,
-      },
-    });
-
-    await fetchUserSession();
+    if (!(await signInWithPat(normalizedToken))) {
+      tokenError.value = t('auth.sessionRefreshFailed');
+      return;
+    }
     await continueToReturnTarget();
   } catch (error) {
     if (isRateLimitedError(error)) {

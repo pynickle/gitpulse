@@ -67,8 +67,7 @@ import Button from '~/components/ui/Button.vue';
 import LoadingIcon from '~/components/ui/LoadingIcon.vue';
 
 const { t } = useI18n();
-const { fetch: fetchUserSession } = useUserSession();
-const apiFetch = useGitPulseApiFetch();
+const { unlock } = useAuthSessionActions();
 const { continueToReturnTarget } = useAuthReturnNavigation();
 
 const password = ref('');
@@ -87,15 +86,11 @@ const handleUnlock = async () => {
   error.value = '';
 
   try {
-    await apiFetch('/auth/unlock', {
-      method: 'POST',
-      body: {
-        password: normalizedPassword,
-        remember: remember.value,
-      },
-    });
-
-    await fetchUserSession();
+    const signedIn = await unlock({ password: normalizedPassword, remember: remember.value });
+    if (!signedIn) {
+      error.value = t('auth.sessionRefreshFailed');
+      return;
+    }
     await continueToReturnTarget();
   } catch (unlockError) {
     error.value = isRateLimitedError(unlockError)
