@@ -291,6 +291,7 @@ export default defineNuxtConfig({
     dataValue: 'theme',
     storage: 'localStorage',
     storageKey: 'gitpulse-color-mode',
+    persistOnLoad: false,
     disableTransition: true,
   },
 

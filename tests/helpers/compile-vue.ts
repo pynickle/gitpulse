@@ -1,5 +1,5 @@
-import { compileScript, parse } from '@vue/compiler-sfc';
 import * as Vue from 'vue';
+import { compileScript, parse } from 'vue/compiler-sfc';
 
 // A child component the test does not steer still needs a binding. Rendering
 // nothing keeps the parent's own output intact, so adding a child to an SFC
