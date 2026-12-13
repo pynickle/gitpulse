@@ -314,6 +314,9 @@ export default defineNuxtConfig({
     })),
     defaultLocale: defaultLocaleCode,
     strategy: 'prefix_except_default',
+    experimental: {
+      preserveScrollOnLocaleSwitch: true,
+    },
   },
 
   // Pages and locale prefixes are fixed at build time. This builds the server
