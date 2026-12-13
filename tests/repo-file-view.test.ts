@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 
 import { createHighlighter } from 'shiki';
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
@@ -326,6 +326,41 @@ test('highlights repository source with both themes and preserves line numbers',
   } finally {
     await browser.cleanup();
     restore();
+  }
+});
+
+test('skips theme loading above 500,000 characters and clears highlights on file changes', async () => {
+  const loadTheme = mock(loadShikiTheme);
+  const dom = createVueDom({
+    loadShikiTheme: loadTheme,
+    useI18n: () => ({ t: (key: string) => key }),
+    useUserSettings: () => ({
+      settings: shallowRef({
+        appearance: { shikiLightTheme: 'github-light', shikiDarkTheme: 'github-dark' },
+      }),
+    }),
+  });
+  const limit = 'x'.repeat(500_000);
+  const large = blob('large.txt', limit + 'y');
+  const file = shallowRef(large);
+  try {
+    const { root } = dom.mount(
+      defineComponent({ setup: () => () => h(CodeViewer, { file: file.value, wordWrap: false }) })
+    );
+    expect(loadTheme).not.toHaveBeenCalled();
+    expect(root.querySelector('.repo-file-view__line-content')?.textContent).toBe(limit + 'y');
+
+    file.value = blob('boundary.txt', limit);
+    const code = await waitForElement(root, '.repo-file-view__code');
+    expect(code.textContent).toBe(limit);
+
+    file.value = large;
+    await nextTick();
+    expect(root.querySelector('.repo-file-view__code')).toBeNull();
+    expect(root.querySelector('.repo-file-view__highlight-loading')).toBeNull();
+    expect(root.querySelector('.repo-file-view__line-content')?.textContent).toBe(limit + 'y');
+  } finally {
+    await dom.cleanup();
   }
 });
 

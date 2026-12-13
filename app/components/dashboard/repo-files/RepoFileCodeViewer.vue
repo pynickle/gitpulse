@@ -127,7 +127,7 @@ const highlightCode = async () => {
   const requestId = highlightRequestId.value + 1;
   highlightRequestId.value = requestId;
 
-  if (isBinaryFile.value) {
+  if (isBinaryFile.value || decodedContent.value.length > 500_000) {
     highlightedHtml.value = '';
     highlightLoading.value = false;
     return;
@@ -139,19 +139,9 @@ const highlightCode = async () => {
     const language = resolveRepoFileLanguage(fileExtension.value);
     const themes = await loadHighlighterThemes(currentThemeSelection.value);
     await initHighlighter(language, themes);
-    if (!highlighter.value) return;
+    if (!highlighter.value || requestId !== highlightRequestId.value) return;
 
-    const code = decodedContent.value;
-
-    // Limit highlighting to prevent freezing on huge files
-    if (code.length > 500_000) {
-      if (requestId !== highlightRequestId.value) return;
-
-      highlightedHtml.value = '';
-      return;
-    }
-
-    const html = highlighter.value.codeToHtml(code, {
+    highlightedHtml.value = highlighter.value.codeToHtml(decodedContent.value, {
       lang: language,
       themes: {
         light: themes.light,
@@ -165,9 +155,6 @@ const highlightCode = async () => {
         },
       ],
     });
-    if (requestId !== highlightRequestId.value) return;
-
-    highlightedHtml.value = html;
   } catch {
     if (requestId !== highlightRequestId.value) return;
 
