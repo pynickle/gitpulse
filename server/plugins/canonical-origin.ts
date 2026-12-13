@@ -1,7 +1,8 @@
 import { applyCanonicalOrigin, resolveCanonicalOrigin } from '#shared/utils/canonical-origin';
 
 export default defineNitroPlugin((nitroApp) => {
-  if (import.meta.prerender) {
+  // Image builds can prerender without a deployment origin. Static exports can supply one.
+  if (import.meta.prerender && !process.env.NUXT_SITE_URL?.trim()) {
     return;
   }
 
