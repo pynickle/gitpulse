@@ -17,7 +17,6 @@ import {
   TagIcon,
 } from '@lucide/vue';
 import { computed, ref, watch, type Component } from 'vue';
-import type { LocationQueryRaw } from 'vue-router';
 
 import type { RepositoryDetailPayload } from '#shared/types/repos';
 import DashboardPagination from '~/components/dashboard/DashboardPagination.vue';
@@ -41,7 +40,6 @@ import ScrollArea from '~/components/ui/ScrollArea.vue';
 import { useDetailOverlayChrome } from '~/composables/useDetailOverlayChrome';
 import { useRepoDetailSession, type RepoDetailPanel } from '~/composables/useRepoDetailSession';
 import type { DashboardIssuePrEntity } from '~/utils/dashboardIssuePrCard';
-import { createDashboardFileTarget } from '~/utils/dashboardUrlTarget';
 import type { RepoIssuePrState } from '~/utils/repoIssuePrSearchQuery';
 
 interface RepoStateFilterOption {
@@ -93,8 +91,6 @@ const {
   clearListQuery,
   repoDefaultBranch,
   repoCurrentBranch,
-  canonicalBranch,
-  currentBranchQueryValue,
   branches,
   directoryContents,
   loadingFiles,
@@ -312,33 +308,21 @@ usePageMeta(
   }
 );
 
-const buildRepoFileQuery = (path: string): LocationQueryRaw => ({
-  repo: `${owner}/${repo}`,
-  path,
-  branch: currentBranchQueryValue.value,
-});
-
-const buildRepoFileTo = (path: string) => {
-  return localePath({
-    path: '/dashboard',
-    query: buildRepoFileQuery(path),
-  });
-};
-
 const buildRepoFileNavigation = (path: string) => {
-  const target = createDashboardFileTarget(owner, repo, path, {
-    branch: canonicalBranch.value,
+  const destination = resolveRepoFileDestination({
+    opensGitHubLinks: opensGitHubLinks.value,
+    owner,
+    repo,
+    path,
+    view: 'blob',
+    currentBranch: repoCurrentBranch.value,
+    defaultBranch: repoDefaultBranch.value,
   });
 
-  if (opensGitHubLinks.value) {
-    return {
-      href: getGitHubTargetUrl(target),
-    };
-  }
-
-  return {
-    to: buildRepoFileTo(path),
-  };
+  if (destination.kind === 'pending') return {};
+  return destination.kind === 'github'
+    ? { href: getGitHubTargetUrl(destination.target) }
+    : { to: localePath({ path: '/dashboard', query: destination.query }) };
 };
 
 const aboutItems = computed(() => {

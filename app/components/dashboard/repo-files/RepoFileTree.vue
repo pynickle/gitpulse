@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { FileIcon, FolderIcon, LoaderCircleIcon } from '@lucide/vue';
 import { computed } from 'vue';
-import type { LocationQueryRaw } from 'vue-router';
 
 import type { RepoContentItem } from '~/composables/useRepoFiles';
-import { createDashboardFileTarget } from '~/utils/dashboardUrlTarget';
 
 const { owner, repo, items, currentBranch, defaultBranch } = defineProps<{
   owner: string;
@@ -33,29 +31,22 @@ const sortedItems = computed(() => {
   return [...dirs, ...files];
 });
 
-const currentBranchQueryValue = computed(() => {
-  return currentBranch && currentBranch !== defaultBranch ? currentBranch : undefined;
-});
-const canonicalBranch = computed(() => currentBranch || defaultBranch || undefined);
-
 const navigateToItem = async (item: RepoContentItem) => {
-  if (opensGitHubLinks.value) {
-    openGitHubTarget(
-      createDashboardFileTarget(owner, repo, item.path, {
-        branch: canonicalBranch.value,
-        view: item.type === 'dir' ? 'tree' : undefined,
-      })
-    );
-    return;
-  }
-
-  const query: LocationQueryRaw = {
-    repo: `${owner}/${repo}`,
+  const destination = resolveRepoFileDestination({
+    opensGitHubLinks: opensGitHubLinks.value,
+    owner,
+    repo,
     path: item.path,
-    branch: currentBranchQueryValue.value,
-  };
+    view: item.type === 'dir' ? 'tree' : 'blob',
+    currentBranch,
+    defaultBranch,
+  });
 
-  await router.push({ path: localePath('/dashboard'), query });
+  if (destination.kind === 'gitpulse') {
+    await router.push({ path: localePath('/dashboard'), query: destination.query });
+  } else if (destination.kind === 'github') {
+    openGitHubTarget(destination.target);
+  }
 };
 </script>
 

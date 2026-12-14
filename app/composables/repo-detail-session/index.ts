@@ -90,7 +90,6 @@ export function useRepoDetailSession(options: UseRepoDetailSessionOptions) {
     () => files.defaultBranch.value || options.repository().default_branch || ''
   );
   const repoCurrentBranch = computed(() => files.currentBranch.value || repoDefaultBranch.value);
-  const canonicalBranch = computed(() => repoCurrentBranch.value || undefined);
   const currentBranchQueryValue = computed(() =>
     repoCurrentBranch.value && repoCurrentBranch.value !== repoDefaultBranch.value
       ? repoCurrentBranch.value
@@ -265,8 +264,6 @@ export function useRepoDetailSession(options: UseRepoDetailSessionOptions) {
     // Branch context
     repoDefaultBranch,
     repoCurrentBranch,
-    canonicalBranch,
-    currentBranchQueryValue,
 
     // Files panel
     branches: files.branches,

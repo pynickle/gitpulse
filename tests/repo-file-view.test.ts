@@ -12,6 +12,7 @@ import {
 } from '../app/composables/useRepoFiles';
 import * as dashboardTargets from '../app/utils/dashboardUrlTarget';
 import * as repoFileContent from '../app/utils/repoFileContent';
+import { resolveRepoFileDestination } from '../app/utils/repoFileDestination';
 import * as repoFileTree from '../app/utils/repoFileTree';
 import * as shikiLanguage from '../app/utils/shikiLanguage';
 import { compileVue } from './helpers/compile-vue';
@@ -76,9 +77,10 @@ const FileView = await compileVue(
     '~/components/dashboard/repo-files/RepoFileTreeSidebar.vue': { default: TreeSidebar },
     '~/components/dashboard/FloatingRefreshButton.vue': { default: icon },
     '~/utils/repoFileContent': repoFileContent,
+    '~/utils/repoFileDestination': { resolveRepoFileDestination },
     '../../../utils/dashboardUrlTarget': dashboardTargets,
   },
-  contentAutoImports
+  { ...contentAutoImports, resolveRepoFileDestination: '~/utils/repoFileDestination' }
 );
 
 const links = { self: '', git: '', html: '' };
@@ -115,7 +117,13 @@ const browserTree = (): Contents => ({
   'src/lib/main.ts': blob('src/lib/main.ts', 'export const ready = true;\n', 28),
 });
 
-const mountBrowser = async (contents: Contents, path = '') => {
+const mountBrowser = async (
+  contents: Contents,
+  path = '',
+  defaultBranch: string | Promise<string> = 'main'
+) => {
+  const opensGitHubLinks = shallowRef(false);
+  const githubUrls: string[] = [];
   const route = reactive<{ path: string; query: Record<string, string | undefined> }>({
     path: '/dashboard',
     query: { repo: 'octo/app', path },
@@ -157,8 +165,10 @@ const mountBrowser = async (contents: Contents, path = '') => {
       }),
     }),
     useGitHubLinkRouting: () => ({
-      opensGitHubLinks: shallowRef(false),
-      openGitHubTarget: async () => {},
+      opensGitHubLinks,
+      openGitHubTarget: (target: dashboardTargets.DashboardUrlTarget) => {
+        githubUrls.push(dashboardTargets.buildGitHubUrlFromDashboardTarget(target));
+      },
     }),
     useNavigationRouting: () => ({
       goBackToPreviousPage: async () => {},
@@ -169,7 +179,7 @@ const mountBrowser = async (contents: Contents, path = '') => {
     useGitPulseApiFetch: () => async (url: string) => {
       const parsed = new URL(url, 'https://gitpulse.test');
       if (parsed.pathname === '/api/repos/octo/app/default-branch') {
-        return { default_branch: 'main' };
+        return { default_branch: await defaultBranch };
       }
       if (parsed.pathname === '/api/repos/octo/app/branches') {
         return [{ name: 'main', sha: 'abc', protected: false }];
@@ -251,6 +261,9 @@ const mountBrowser = async (contents: Contents, path = '') => {
   return {
     clipboard,
     downloads,
+    opensGitHubLinks,
+    githubUrls,
+    route,
     names,
     treeLabels,
     root: view.root,
@@ -287,6 +300,29 @@ test('expands a lazy single-child folder chain without leaving the current direc
   }
 });
 
+test('directory entries never open the GitHub repository root while the default branch loads', async () => {
+  const branch = Promise.withResolvers<string>();
+  const browser = await mountBrowser(browserTree(), '', branch.promise);
+  try {
+    browser.opensGitHubLinks.value = true;
+    await browser.waitFor(() => browser.names().includes('src'));
+    browser.clickNamed('src');
+    browser.clickNamed('README.md');
+    expect(browser.githubUrls).toEqual([]);
+
+    branch.resolve('main');
+    await browser.waitFor(() => browser.treeLabels().includes('src'));
+    browser.clickNamed('src');
+    browser.clickNamed('README.md');
+    expect(browser.githubUrls).toEqual([
+      'https://github.com/octo/app/tree/main/src',
+      'https://github.com/octo/app/blob/main/README.md',
+    ]);
+  } finally {
+    await browser.cleanup();
+  }
+});
+
 test('opens a nested directory and renders the file as plain text', async () => {
   const browser = await mountBrowser(browserTree());
   try {
@@ -302,6 +338,8 @@ test('opens a nested directory and renders the file as plain text', async () => 
       () => browser.root.querySelector('.repo-file-view__line-content') !== null
     );
 
+    expect(browser.route.query).toMatchObject({ repo: 'octo/app', path: 'src/lib/main.ts' });
+    expect(browser.route.query.branch).toBeUndefined();
     expect(
       [...browser.root.querySelectorAll('.repo-file-view__line-content')].map(
         (node) => node.textContent

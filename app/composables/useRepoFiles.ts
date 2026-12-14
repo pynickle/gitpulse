@@ -507,11 +507,14 @@ export function useRepoFiles() {
     await loadRepoFiles(target, path, activeBranch.value || currentBranch.value);
   };
 
-  const navigateToPath = async (path: string) => {
+  const navigateToPath = async (
+    path: string,
+    branch = buildBranchQueryValue(currentBranch.value, defaultBranch.value)
+  ) => {
     await pushRepoFilesQuery({
       ...route.query,
       path: normalizePath(path),
-      branch: buildBranchQueryValue(currentBranch.value, defaultBranch.value),
+      branch,
       view: undefined,
     });
   };

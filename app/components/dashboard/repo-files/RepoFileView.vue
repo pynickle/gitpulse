@@ -11,7 +11,6 @@ import RepoFileTreeSidebar from '~/components/dashboard/repo-files/RepoFileTreeS
 import PageErrorState from '~/components/ui/PageErrorState.vue';
 
 import {
-  createDashboardFileTarget,
   createDashboardRepositoryTarget,
   type GitHubFileDashboardView,
 } from '../../../utils/dashboardUrlTarget';
@@ -133,22 +132,21 @@ const navigateToRepoDetail = async () => {
 };
 
 const openFilePath = async (path: string, view: GitHubFileDashboardView) => {
-  if (!opensGitHubLinks.value) {
-    await navigateToPath(path);
-    return;
-  }
+  const destination = resolveRepoFileDestination({
+    opensGitHubLinks: opensGitHubLinks.value,
+    owner,
+    repo,
+    path,
+    view,
+    currentBranch: currentBranch.value,
+    defaultBranch: defaultBranch.value,
+  });
 
-  if (!path) {
-    openRepoOnGitHub();
-    return;
+  if (destination.kind === 'gitpulse') {
+    await navigateToPath(path, destination.branch);
+  } else if (destination.kind === 'github') {
+    openGitHubTarget(destination.target);
   }
-
-  openGitHubTarget(
-    createDashboardFileTarget(owner, repo, path, {
-      branch: canonicalBranch.value,
-      view,
-    })
-  );
 };
 </script>
 

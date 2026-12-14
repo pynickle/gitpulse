@@ -11,6 +11,7 @@ import { getFetchErrorMessage } from '../app/utils/getFetchErrorMessage';
 import { handleRovingTablistKeydown } from '../app/utils/handleRovingTablistKeydown';
 import { getLanguageColor } from '../app/utils/languageColors';
 import { resolveNavigationEntryRoute } from '../app/utils/navigationEntryRouting';
+import { resolveRepoFileDestination } from '../app/utils/repoFileDestination';
 import type { RepositoryDetailPayload } from '../shared/types/repos';
 import { compileVue } from './helpers/compile-vue';
 import { ScrollArea } from './helpers/scroll-area';
@@ -174,9 +175,14 @@ const RepoIssuePrListStub = defineComponent({
   },
 });
 
-const RepoFileTreeStub = defineComponent({
-  setup: () => () => h('div', { class: 'repo-file-tree-stub' }),
-});
+const RepoFileTree = await compileVue(
+  'app/components/dashboard/repo-files/RepoFileTree.vue',
+  {
+    '@lucide/vue': icons,
+    '~/utils/repoFileDestination': { resolveRepoFileDestination },
+  },
+  { resolveRepoFileDestination: '~/utils/repoFileDestination' }
+);
 
 const baseRepository = (
   overrides: Partial<RepositoryDetailPayload> = {}
@@ -213,8 +219,6 @@ interface MockSessionState {
   selectPanel: ReturnType<typeof mock>;
   repoDefaultBranch: Ref<string>;
   repoCurrentBranch: Ref<string>;
-  canonicalBranch: Ref<string | undefined>;
-  currentBranchQueryValue: Ref<string | undefined>;
   licenseInfo: Ref<{ name: string; path: string | null } | null>;
   loadingLicense: Ref<boolean>;
   languageBytes: Ref<Record<string, number> | null>;
@@ -227,6 +231,8 @@ let openedRepositories: Array<{ owner: string; repo: string }> = [];
 let repoSummaries: Array<{ starCount: number; language?: string | null; languageColor?: string }> =
   [];
 let opensGitHubLinks: Ref<boolean>;
+let githubUrls: string[];
+let routes: string[];
 let session: MockSessionState;
 
 const createMockSession = (): MockSessionState => {
@@ -250,8 +256,6 @@ const createMockSession = (): MockSessionState => {
     selectPanel,
     repoDefaultBranch: ref('main'),
     repoCurrentBranch: ref('main'),
-    canonicalBranch: ref<string | undefined>('main'),
-    currentBranchQueryValue: ref<string | undefined>(undefined),
     licenseInfo: ref<{ name: string; path: string | null } | null>({
       name: 'MIT License',
       path: 'LICENSE',
@@ -291,6 +295,10 @@ const autoImports = {
     t: (key: string) => key,
   }),
   useLocalePath: () => formatRouteTarget,
+  useRouter: () => ({
+    push: (target: Parameters<typeof formatRouteTarget>[0]) =>
+      routes.push(formatRouteTarget(target)),
+  }),
   useGitPulseApiFetch: () => apiFetch,
   useDashboardRepositoryNavigation: () => ({
     openRepository: async (owner: string, repo: string) => {
@@ -299,8 +307,10 @@ const autoImports = {
   }),
   useGitHubLinkRouting: () => ({
     opensGitHubLinks,
-    getGitHubTargetUrl: (target: { owner: string; repo: string; path?: string; branch?: string }) =>
-      `https://github.com/${target.owner}/${target.repo}/blob/${target.branch ?? 'main'}/${target.path ?? ''}`,
+    getGitHubTargetUrl: dashboardUrlTarget.buildGitHubUrlFromDashboardTarget,
+    openGitHubTarget: (target: dashboardUrlTarget.DashboardUrlTarget) => {
+      githubUrls.push(dashboardUrlTarget.buildGitHubUrlFromDashboardTarget(target));
+    },
   }),
   useLinkedPullRequestListNavigation: () => ({
     pickerIssue: ref(null),
@@ -324,6 +334,7 @@ const autoImports = {
   getLanguageColor,
   handleRovingTablistKeydown,
   resolveNavigationEntryRoute,
+  resolveRepoFileDestination,
 };
 
 const RepoDetailHeader = await compileVue('app/components/dashboard/detail/RepoDetailHeader.vue', {
@@ -364,9 +375,10 @@ const RepoDetail = await compileVue(
     '~/components/dashboard/detail/RepoPanelNav.vue': { default: RepoPanelNavStub },
     '~/components/dashboard/detail/RepoStatsCard.vue': { default: RepoStatsCard },
     '~/components/dashboard/repo-files/BranchSelector.vue': { default: BranchSelectorStub },
-    '~/components/dashboard/repo-files/RepoFileTree.vue': { default: RepoFileTreeStub },
+    '~/components/dashboard/repo-files/RepoFileTree.vue': { default: RepoFileTree },
     '~/components/ui/GitHubIcon.vue': { default: iconStub },
     '~/components/ui/ScrollArea.vue': { default: ScrollArea },
+    '~/utils/repoFileDestination': { resolveRepoFileDestination },
     '~/composables/useDetailOverlayChrome': {
       useDetailOverlayChrome: () => ({
         setRepoSummary: (summary: {
@@ -386,7 +398,10 @@ const RepoDetail = await compileVue(
         submitListQuery: mock(async () => {}),
         clearListQuery: mock(async () => {}),
         branches: ref([]),
-        directoryContents: ref([]),
+        directoryContents: ref([
+          { type: 'dir', name: 'src', path: 'src' },
+          { type: 'file', name: 'LICENSE', path: 'LICENSE' },
+        ]),
         loadingFiles: ref(false),
         filesError: ref<string | null>(null),
         navigateToBranch: mock(async () => {}),
@@ -425,10 +440,10 @@ const RepoDetail = await compileVue(
         refreshLatestCommit: mock(async () => {}),
       }),
     },
-    '~/utils/dashboardUrlTarget': dashboardUrlTarget,
   },
   {
     NuxtLinkLocale: '#components',
+    resolveRepoFileDestination: '~/utils/repoFileDestination',
   }
 );
 
@@ -439,6 +454,8 @@ beforeEach(() => {
   openedRepositories = [];
   repoSummaries = [];
   opensGitHubLinks = ref(false);
+  githubUrls = [];
+  routes = [];
   session = createMockSession();
   apiHandler = async (call) => {
     if (call.url.endsWith('/star') && call.method === 'GET') {
@@ -730,6 +747,46 @@ describe('Repository Detail Overlay behavioral safety net', () => {
     expect(getStatValueByLabel(root, 'repoDetail.watchers')).toEqual({ text: '10', title: '10' });
   });
 
+  test('tree selections follow the link preference and preserve the branch and path', async () => {
+    session.repoCurrentBranch.value = '';
+    session.repoDefaultBranch.value = '';
+    opensGitHubLinks.value = true;
+    const { root } = await mountRepoDetail();
+    const [directory, file] = root.querySelectorAll<HTMLButtonElement>('.repo-file-tree__item');
+    directory.click();
+    expect(githubUrls).toEqual([]);
+
+    session.repoDefaultBranch.value = 'main';
+    session.repoCurrentBranch.value = 'release/v2';
+    await nextTick();
+    directory.click();
+    file.click();
+    opensGitHubLinks.value = false;
+    file.click();
+    expect(githubUrls).toEqual([
+      'https://github.com/acme/gitpulse/tree/release/v2/src',
+      'https://github.com/acme/gitpulse/blob/release/v2/LICENSE',
+    ]);
+    expect(routes).toEqual(['/dashboard?repo=acme%2Fgitpulse&path=LICENSE&branch=release%2Fv2']);
+  });
+
+  test('links the license on GitHub only once the selected branch is known', async () => {
+    opensGitHubLinks.value = true;
+    session.repoCurrentBranch.value = '';
+    session.repoDefaultBranch.value = '';
+    const { root } = await mountRepoDetail();
+    const license = Array.from(root.querySelectorAll('.repo-about__item')).find(
+      (item) => item.querySelector('.repo-about__item-label')?.textContent === 'repoDetail.license:'
+    )!;
+    expect(license.querySelector('a')?.getAttribute('href')).toBeUndefined();
+
+    session.repoCurrentBranch.value = 'release/v2';
+    await nextTick();
+    expect(license.querySelector('a')?.getAttribute('href')).toBe(
+      'https://github.com/acme/gitpulse/blob/release/v2/LICENSE'
+    );
+  });
+
   test('renders About links for homepage, license, releases, milestones, wiki, branches, and hides wiki for private repos', async () => {
     const mounted = await mountRepoDetail();
     const { root } = mounted;
@@ -919,7 +976,7 @@ describe('Repository Detail Overlay behavioral safety net', () => {
   test('switches panels via RepoPanelNav and View all commits trigger', async () => {
     const { root } = await mountRepoDetail();
 
-    expect(root.querySelector('.repo-file-tree-stub')).not.toBeNull();
+    expect(root.querySelector('.repo-file-tree')).not.toBeNull();
     expect(root.querySelector('.repo-commit-list-stub')).toBeNull();
 
     root.querySelector<HTMLButtonElement>('[data-view-all-commits="true"]')?.click();
@@ -927,7 +984,7 @@ describe('Repository Detail Overlay behavioral safety net', () => {
 
     expect(session.selectPanel).toHaveBeenCalledWith('commits');
     expect(root.querySelector('.repo-commit-list-stub')).not.toBeNull();
-    expect(root.querySelector('.repo-file-tree-stub')).toBeNull();
+    expect(root.querySelector('.repo-file-tree')).toBeNull();
 
     root.querySelector<HTMLButtonElement>('[data-panel-tab="pulls"]')?.click();
     await flushPromises();
