@@ -30,7 +30,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run prek
-        uses: j178/prek-action@v3.1.2
+        uses: j178/prek-action@v3.1.3
         with:
           prek-version: '0.6.x'
 
