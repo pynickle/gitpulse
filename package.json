@@ -22,7 +22,7 @@
     "fmt:check": "bunx oxfmt --check ./"
   },
   "dependencies": {
-    "@comark/plugin-shiki": "^0.10.1",
+    "@comark/plugin-shiki": "^0.11.0",
     "@comark/vue": "^0.10.1",
     "@lucide/vue": "^1.91.0",
     "@nuxt/fonts": "^1.2.2",
