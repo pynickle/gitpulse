@@ -10,7 +10,7 @@
   "dependencies": {
     "dompurify": "3.5.1",
     "highlight.js": "11.12.0",
-    "markdown-it": "15.0.3"
+    "markdown-it": "15.2.1"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"
