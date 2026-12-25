@@ -1,3 +1,7 @@
+<script lang="ts">
+let isMermaidInitialized = false;
+</script>
+
 <script setup lang="ts">
 import { MinusIcon, PlusIcon, XIcon } from '@lucide/vue';
 import {
@@ -37,7 +41,11 @@ const FIT_INSET_X = 40;
 const FIT_INSET_TOP = 64;
 const FIT_INSET_BOTTOM = 96;
 
-type RenderState = { kind: 'loading' } | { kind: 'success'; svg: string } | { kind: 'fallback' };
+type Size = { width: number; height: number };
+type RenderState =
+  | { kind: 'loading' }
+  | { kind: 'success'; svg: string; size: Size | null }
+  | { kind: 'fallback' };
 type Point = { x: number; y: number };
 type DragState = {
   pointerId: number;
@@ -129,17 +137,28 @@ function readSvgSize(svgElement: SVGSVGElement) {
 
 function measureDiagram() {
   const viewportElement = viewport.value;
-  const svgElement = diagram.value?.querySelector('svg');
+  const currentRender = renderState.value;
 
-  if (!viewportElement || !(svgElement instanceof SVGSVGElement)) {
+  if (!viewportElement || currentRender.kind !== 'success') {
     fitZoom.value = 1;
     diagramWidth.value = 0;
     diagramHeight.value = 0;
     return;
   }
 
+  let svgSize = currentRender.size;
+  if (!svgSize) {
+    const svgElement = diagram.value?.querySelector('svg');
+    if (!(svgElement instanceof SVGSVGElement)) {
+      fitZoom.value = 1;
+      diagramWidth.value = 0;
+      diagramHeight.value = 0;
+      return;
+    }
+    svgSize = readSvgSize(svgElement);
+  }
+
   const viewportRect = viewportElement.getBoundingClientRect();
-  const svgSize = readSvgSize(svgElement);
   const availableWidth = Math.max(viewportRect.width - FIT_INSET_X * 2, 1);
   const availableHeight = Math.max(viewportRect.height - FIT_INSET_TOP - FIT_INSET_BOTTOM, 1);
 
@@ -260,18 +279,26 @@ async function renderDiagram() {
 
   try {
     const mermaid = (await import('mermaid')).default;
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: colorMode.value === 'dark' ? 'dark' : 'default',
-    });
-    await mermaid.parse(code);
-
-    const renderId = `mermaid-overlay-${instanceId}-${renderCount.value}`;
-    const { svg } = await mermaid.render(renderId, code);
     if (currentRenderCount !== renderCount.value) return;
 
-    renderState.value = { kind: 'success', svg };
+    if (!isMermaidInitialized) {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+      });
+      isMermaidInitialized = true;
+    }
+
+    const renderId = `mermaid-overlay-${instanceId}-${currentRenderCount}`;
+    const theme = colorMode.value === 'dark' ? 'dark' : 'default';
+    const { svg, width, height } = await mermaid.render(renderId, code, { config: { theme } });
+    if (currentRenderCount !== renderCount.value) return;
+
+    const size =
+      Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0
+        ? { width, height }
+        : null;
+    renderState.value = { kind: 'success', svg, size };
     await resetViewportAfterRender();
   } catch {
     if (currentRenderCount !== renderCount.value) return;

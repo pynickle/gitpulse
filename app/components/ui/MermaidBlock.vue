@@ -1,3 +1,7 @@
+<script lang="ts">
+let isMermaidInitialized = false;
+</script>
+
 <script setup lang="ts">
 import { Maximize2Icon } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useId, watch } from 'vue';
@@ -48,16 +52,18 @@ async function render(code: string) {
 
   try {
     const mermaid = (await import('mermaid')).default;
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: colorMode.value === 'dark' ? 'dark' : 'default',
-    });
+    if (currentRender !== renderSequence) return;
 
-    // Strict parse — throws on invalid syntax.
-    await mermaid.parse(code);
+    if (!isMermaidInitialized) {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+      });
+      isMermaidInitialized = true;
+    }
 
-    const { svg } = await mermaid.render(renderId, code);
+    const theme = colorMode.value === 'dark' ? 'dark' : 'default';
+    const { svg } = await mermaid.render(renderId, code, { config: { theme } });
     if (currentRender !== renderSequence) return;
 
     state.value = { kind: 'success', svg };
