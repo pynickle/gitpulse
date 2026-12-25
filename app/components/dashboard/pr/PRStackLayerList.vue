@@ -119,8 +119,8 @@ const behindLabelFor = (count: number) =>
             <span class="pr-stack-detail__meta">
               <span class="pr-stack-detail__index">{{
                 t('prReview.stackDetail.layerIndex', { index: layer.index })
-              }}</span
-              >{{ ' ' }}<span class="pr-stack-detail__number">#{{ layer.number }}</span>{{ ' '
+              }}</span>{{ ' ' }}<span class="pr-stack-detail__number">#{{ layer.number }}</span
+              >{{ ' '
               }}<span class="pr-stack-detail__state" :data-state="layer.state">{{
                 t(`prReview.stackDetail.state.${layer.state}`)
               }}</span>

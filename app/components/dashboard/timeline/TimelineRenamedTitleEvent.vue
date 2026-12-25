@@ -15,8 +15,7 @@
         :login="actor?.login"
         :github-href="actor?.url"
         class="timeline-renamed__actor"
-        >{{ actor?.login }}</GitHubProfileLink
-      >{{ actorTail }}
+        >{{ actor?.login }}</GitHubProfileLink>{{ actorTail }}
       <span class="timeline-renamed__time">
         {{ formatDurationFromNow(createdAt, localeCode, relativeTimeNow) }}
       </span>

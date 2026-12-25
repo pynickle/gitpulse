@@ -212,10 +212,10 @@ watch(
   />
 </template>
 
-<style lang="scss" src="@primer/css/color-modes/themes/light.scss" />
-<style lang="scss" src="@primer/css/color-modes/themes/dark.scss" />
-<style lang="scss" src="@primer/css/primitives/index.scss" />
-<style lang="scss" src="@primer/css/markdown/index.scss" />
+<style src="@primer/primitives/dist/css/functional/themes/light.css" />
+<style src="@primer/primitives/dist/css/functional/themes/dark.css" />
+<style src="@primer/css/dist/primitives.css" />
+<style src="@primer/css/dist/markdown.css" />
 <style lang="scss">
 .markdown-body {
   font-size: 14px;

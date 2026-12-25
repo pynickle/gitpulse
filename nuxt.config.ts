@@ -204,17 +204,6 @@ export default defineNuxtConfig({
     },
   },
 
-  vite: {
-    css: {
-      preprocessorOptions: {
-        scss: {
-          quietDeps: true,
-          silenceDeprecations: ['if-function', 'global-builtin', 'import'],
-        },
-      },
-    },
-  },
-
   routeRules: {
     '/**': { headers: SECURITY_HEADERS },
     ...localeRouteRules('/native-login', {
