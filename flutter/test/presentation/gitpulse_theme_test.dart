@@ -216,6 +216,22 @@ void main() {
       expect(theme.textButtonTheme.style?.overlayColor, isNotNull);
     });
 
+    testWidgets('${brightness.name}: retained tooltips stay silent', (
+      tester,
+    ) async {
+      final theme = await pumpThemed(
+        tester,
+        const SizedBox.shrink(),
+        brightness: brightness,
+      );
+
+      // The retained date picker still mounts Material `Tooltip`s, so the theme
+      // suppresses press, hover and keyboard-focus triggers while leaving their
+      // words in the semantics tree (ADR 0032).
+      expect(theme.tooltipTheme.triggerMode, TooltipTriggerMode.manual);
+      expect(theme.tooltipTheme.showOnFocus, isFalse);
+    });
+
     testWidgets('${brightness.name}: the app’s toggles paint the one ink rule '
         'and the theme installs none of their own', (tester) async {
       final theme = await pumpThemed(

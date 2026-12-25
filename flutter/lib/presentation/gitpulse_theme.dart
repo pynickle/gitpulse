@@ -310,11 +310,12 @@ ThemeData gitPulseTheme(Brightness brightness) {
     // a Material overlay with a tone of its own.
     datePickerTheme: DatePickerThemeData(backgroundColor: tones.surface),
     // No hint is raised anywhere in the client, and the tooltips still mounted are Material's own
-    // inside the retained date picker. `manual` is the only trigger mode that draws nothing on a
-    // press or a hover, so the rule holds wherever the reader puts a finger — while the words still
-    // reach a screen reader from the node the tooltip wraps (ADR 0032).
+    // inside the retained date picker. `manual` together with `showOnFocus: false` draws nothing
+    // on a press, a hover or keyboard focus — while the words still reach a screen reader from
+    // the node the tooltip wraps (ADR 0032).
     tooltipTheme: const TooltipThemeData(
       triggerMode: TooltipTriggerMode.manual,
+      showOnFocus: false,
     ),
     extensions: <ThemeExtension<dynamic>>[
       GitPulseFoundation(preset: preset, palette: tones),

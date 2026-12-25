@@ -12,7 +12,7 @@ dependencies:
   crypto: ^3.0.8
   dio: ^5.11.1
   dio_cookie_manager: ^3.5.0
-  drift: ^2.35.3
+  drift: ^2.36.0
   drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
@@ -26,15 +26,16 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.4.3
   flutter_secure_storage: ^11.2.0
-  go_router: ^18.1.2
+  go_router: ^18.2.1
   intl: ^0.20.3
   json_annotation: ^4.12.0
-  marionette_flutter: ^0.7.0
-  material_ui: ^1.11.1
+  marionette_flutter: ^1.1.0
+  marionette_material: ^1.1.0
+  material_ui: ^1.14.0
   path: ^1.9.1
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   share_plus: ^13.3.1
-  sqlite3: ^3.8.0
+  sqlite3: ^3.9.4
   url_launcher: ^6.3.3
 
 dev_dependencies:
@@ -42,11 +43,11 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   path_provider_platform_interface: ^2.1.0
-  drift_dev: ^2.35.2
+  drift_dev: ^2.36.0
   json_serializable: ^6.15.2
-  build_runner: ^2.17.1
+  build_runner: ^2.17.2
   flutter_launcher_icons: 0.14.4
-  image: ^4.12.0
+  image: ^4.14.0
 flutter:
   generate: true
   uses-material-design: true
