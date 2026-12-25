@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 
-import { createHighlighter } from 'shiki';
+import { getHighlighter, resetHighlighter } from '@comark/plugin-shiki/core';
+import { codeToHtml } from 'shiki/core';
 import { defineComponent, h, nextTick, reactive, shallowRef } from 'vue';
 
 import { loadShikiTheme } from '../app/composables/user-settings/shiki-themes';
@@ -56,10 +57,12 @@ const DirectoryListing = await compileVue(
   },
   { formatRepoFileSize: '~/utils/repoFileContent' }
 );
+const getSharedHighlighter = mock(getHighlighter);
 const CodeViewer = await compileVue(
   'app/components/dashboard/repo-files/RepoFileCodeViewer.vue',
   {
-    shiki: { createHighlighter },
+    '@comark/plugin-shiki/core': { getHighlighter: getSharedHighlighter },
+    'shiki/core': { codeToHtml },
     '~/utils/shikiLanguage': shikiLanguage,
     '@lucide/vue': icons,
     '~/components/ui/ScrollArea.vue': { default: ScrollArea },
@@ -367,8 +370,9 @@ test('highlights repository source with both themes and preserves line numbers',
   }
 });
 
-test('skips theme loading above 500,000 characters and clears highlights on file changes', async () => {
+test('skips theme and highlighter loading above 500,000 characters and clears highlights on file changes', async () => {
   const loadTheme = mock(loadShikiTheme);
+  getSharedHighlighter.mockClear();
   const dom = createVueDom({
     loadShikiTheme: loadTheme,
     useI18n: () => ({ t: (key: string) => key }),
@@ -386,17 +390,71 @@ test('skips theme loading above 500,000 characters and clears highlights on file
       defineComponent({ setup: () => () => h(CodeViewer, { file: file.value, wordWrap: false }) })
     );
     expect(loadTheme).not.toHaveBeenCalled();
+    expect(getSharedHighlighter).not.toHaveBeenCalled();
     expect(root.querySelector('.repo-file-view__line-content')?.textContent).toBe(limit + 'y');
 
     file.value = blob('boundary.txt', limit);
-    const code = await waitForElement(root, '.repo-file-view__code');
-    expect(code.textContent).toBe(limit);
+    const line = await waitForElement(root, '.repo-file-view__code .line[data-line="1"]');
+    expect(line.textContent).toBe(limit);
+    expect(getSharedHighlighter).toHaveBeenCalled();
 
     file.value = large;
     await nextTick();
     expect(root.querySelector('.repo-file-view__code')).toBeNull();
     expect(root.querySelector('.repo-file-view__highlight-loading')).toBeNull();
     expect(root.querySelector('.repo-file-view__line-content')?.textContent).toBe(limit + 'y');
+  } finally {
+    await dom.cleanup();
+  }
+});
+
+test('highlights source when sharing an in-flight singleton highlighter initialization', async () => {
+  const [light, dark, python] = await Promise.all([
+    loadShikiTheme('github-light'),
+    loadShikiTheme('github-dark'),
+    shikiLanguage.loadShikiLanguage('python'),
+    loadShikiTheme('vitesse-light'),
+    loadShikiTheme('nord'),
+    shikiLanguage.loadShikiLanguage('typescript'),
+  ]);
+  resetHighlighter();
+
+  const initPromise = getHighlighter({
+    themes: { light, dark },
+    languages: [python],
+  });
+
+  const dom = createVueDom({
+    loadShikiTheme,
+    useI18n: () => ({ t: (key: string) => key }),
+    useUserSettings: () => ({
+      settings: shallowRef({
+        appearance: { shikiLightTheme: 'vitesse-light', shikiDarkTheme: 'nord' },
+      }),
+    }),
+  });
+  try {
+    const { root } = dom.mount(
+      defineComponent({
+        setup: () => () =>
+          h(CodeViewer, {
+            file: blob('src/lib/main.ts', 'export const ready = true;\n', 28),
+            wordWrap: false,
+          }),
+      })
+    );
+
+    const [highlighter, line] = await Promise.all([
+      initPromise,
+      waitForElement(root, '.repo-file-view__code .line[data-line="1"]'),
+    ]);
+    expect(line.textContent).toBe('export const ready = true;');
+    const style = line.querySelector('span')?.style;
+    expect(style?.color).toBeTruthy();
+    expect(style?.getPropertyValue('--shiki-dark')).toBeTruthy();
+    expect(highlighter.getLoadedLanguages()).toContain('typescript');
+    expect(highlighter.getLoadedThemes()).toContain('vitesse-light');
+    expect(highlighter.getLoadedThemes()).toContain('nord');
   } finally {
     await dom.cleanup();
   }

@@ -475,6 +475,10 @@ _Avoid_: watchers_count, Star Count
 **Language Share**:
 One language's percentage of a repository's bytes, as the repository Detail Sidebar lists it. A language whose share rounds to 0% is not listed; the listed shares still total 100%.
 
+**Repository File Browsing**:
+The view of a repository's files and directories for a selected branch, including the current path and selected file content.
+_Avoid_: repository file browser, code browser
+
 **Repository Milestone List**:
 The milestones that belong to one repository, filtered by open or closed state, showing completion progress, due dates, and management actions for permitted readers.
 _Avoid_: milestones tab, milestone board

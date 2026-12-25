@@ -7,8 +7,8 @@ import {
   LoaderCircleIcon,
   TextWrapIcon,
 } from '@lucide/vue';
-import type { HighlighterCore, ThemeRegistration } from 'shiki';
-import { computed, ref, shallowRef, watch } from 'vue';
+import type { ThemeRegistration } from 'shiki/core';
+import { computed, ref, watch } from 'vue';
 
 import type { ShikiDarkThemeId, ShikiLightThemeId } from '#shared/types/user-settings';
 import ScrollArea from '~/components/ui/ScrollArea.vue';
@@ -31,12 +31,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const { settings } = useUserSettings();
-const highlighter = shallowRef<HighlighterCore | null>(null);
 const highlightedHtml = ref('');
 const highlightLoading = ref(false);
-const loadedHighlighterLanguages = new Set<string>();
-const loadedHighlighterThemeKeys = new Set<string>();
-const highlighterThemePromises = new Map<string, Promise<RepoFileHighlighterThemes>>();
 const highlightRequestId = ref(0);
 
 interface RepoFileThemeSelection {
@@ -45,7 +41,6 @@ interface RepoFileThemeSelection {
 }
 
 interface RepoFileHighlighterThemes {
-  key: string;
   light: ThemeRegistration;
   dark: ThemeRegistration;
 }
@@ -63,65 +58,14 @@ const currentThemeSelection = computed<RepoFileThemeSelection>(() => ({
   dark: settings.value.appearance.shikiDarkTheme,
 }));
 
-const getThemeSelectionKey = ({ light, dark }: RepoFileThemeSelection) => `${light}:${dark}`;
-
-const loadHighlighterThemes = (
-  selection: RepoFileThemeSelection
-): Promise<RepoFileHighlighterThemes> => {
-  const key = getThemeSelectionKey(selection);
-  let themes = highlighterThemePromises.get(key);
-
-  if (!themes) {
-    themes = Promise.all([loadShikiTheme(selection.light), loadShikiTheme(selection.dark)])
-      .then(([light, dark]) => ({
-        key,
-        light,
-        dark,
-      }))
-      .catch((err) => {
-        highlighterThemePromises.delete(key);
-        throw err;
-      });
-    highlighterThemePromises.set(key, themes);
-  }
-
-  return themes;
-};
-
-const loadLanguageRegistration = async (language: string) => {
-  if (language === 'text' || loadedHighlighterLanguages.has(language)) return;
-
-  const registrations = await loadShikiLanguage(language);
-  if (!registrations.length) return;
-  await highlighter.value?.loadLanguage(...registrations);
-  loadedHighlighterLanguages.add(language);
-};
-
-const initHighlighter = async (language: string, themes: RepoFileHighlighterThemes) => {
-  if (highlighter.value) {
-    const themeRegistration = loadedHighlighterThemeKeys.has(themes.key)
-      ? Promise.resolve()
-      : highlighter.value.loadTheme(themes.light, themes.dark).then(() => {
-          loadedHighlighterThemeKeys.add(themes.key);
-        });
-
-    await Promise.all([themeRegistration, loadLanguageRegistration(language)]);
-    return;
-  }
-
-  try {
-    const { createHighlighter } = await import('shiki');
-
-    highlighter.value = await createHighlighter({
-      themes: [themes.light, themes.dark],
-      langs: [],
-    });
-    loadedHighlighterThemeKeys.add(themes.key);
-    await loadLanguageRegistration(language);
-  } catch (err) {
-    console.error('Failed to initialize highlighter:', err);
-  }
-};
+const loadHighlighterThemes = ({
+  light,
+  dark,
+}: RepoFileThemeSelection): Promise<RepoFileHighlighterThemes> =>
+  Promise.all([loadShikiTheme(light), loadShikiTheme(dark)]).then(([lightTheme, darkTheme]) => ({
+    light: lightTheme,
+    dark: darkTheme,
+  }));
 
 const highlightCode = async () => {
   const requestId = highlightRequestId.value + 1;
@@ -137,11 +81,35 @@ const highlightCode = async () => {
 
   try {
     const language = resolveRepoFileLanguage(fileExtension.value);
-    const themes = await loadHighlighterThemes(currentThemeSelection.value);
-    await initHighlighter(language, themes);
-    if (!highlighter.value || requestId !== highlightRequestId.value) return;
+    const [themes, registrations, { getHighlighter }, { codeToHtml }] = await Promise.all([
+      loadHighlighterThemes(currentThemeSelection.value),
+      language === 'text' ? [] : loadShikiLanguage(language),
+      import('@comark/plugin-shiki/core'),
+      import('shiki/core'),
+    ]);
+    if (requestId !== highlightRequestId.value) return;
 
-    highlightedHtml.value = highlighter.value.codeToHtml(decodedContent.value, {
+    const highlighterOptions = {
+      themes,
+      languages: registrations.length ? [registrations] : [],
+    };
+    const highlighter = await getHighlighter(highlighterOptions);
+    if (requestId !== highlightRequestId.value) return;
+
+    // `@comark/plugin-shiki` returns the in-flight init promise to concurrent callers without
+    // registering their requested themes or languages; re-run once the singleton is ready.
+    const loadedThemes = highlighter.getLoadedThemes();
+    const hasTheme = (theme: ThemeRegistration) => !theme.name || loadedThemes.includes(theme.name);
+    const needsRegistration =
+      (registrations.length > 0 && !highlighter.getLoadedLanguages().includes(language)) ||
+      !hasTheme(themes.light) ||
+      !hasTheme(themes.dark);
+    if (needsRegistration) {
+      await getHighlighter(highlighterOptions);
+      if (requestId !== highlightRequestId.value) return;
+    }
+
+    highlightedHtml.value = codeToHtml(highlighter, decodedContent.value, {
       lang: language,
       themes: {
         light: themes.light,
