@@ -390,5 +390,44 @@ await acheck('host palette overrides bundled light and dark defaults', async () 
     assert.equal(style.getPropertyValue('--gp-code-bg').trim(), '#f2f2f2');
   }
 });
+await acheck('linkifies fuzzy domains through the host bridge while keeping urlAuth off', async () => {
+  const seen = [];
+  window.flutter_inappwebview.callHandler = (name, payload) => {
+    if (name !== 'resolveDocumentUrls') return Promise.resolve(true);
+    seen.push(...payload.targets);
+    return Promise.resolve(resolveDocumentUrls(payload.targets));
+  };
+  await window.gitpulseDocument.render({
+    identity: 'linkify-fuzzy',
+    base: BASE,
+    source: 'Visit www.example.com and example.com/docs.',
+  });
+  assert.deepEqual(seen, [
+    { value: 'http://www.example.com', image: false },
+    { value: 'http://example.com/docs', image: false },
+  ]);
+  assert.deepEqual(
+    all('a').map((node) => ({ text: node.textContent, href: node.getAttribute('href') })),
+    [
+      { text: 'www.example.com', href: 'http://www.example.com' },
+      { text: 'example.com/docs', href: 'http://example.com/docs' },
+    ],
+  );
+  seen.length = 0;
+  await window.gitpulseDocument.render({
+    identity: 'linkify-no-auth',
+    base: BASE,
+    source: 'Credentials: user:pass@example.com and https://user:pass@example.com/secret.',
+  });
+  assert.equal(
+    all('a').some((node) => /pass@|example\.com/i.test(node.getAttribute('href') || '')),
+    false,
+  );
+  assert.equal(
+    seen.some((target) => /pass@|example\.com/i.test(target.value)),
+    false,
+  );
+  assert.equal(root.textContent.includes('user:pass@example.com'), true);
+});
 console.log(checks.join('\n'));
 window.close();

@@ -202,10 +202,15 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 });
 
 function createMarkdown() {
-  return new MarkdownIt({ html: true, linkify: true, breaks: false, typographer: false })
+  const md = new MarkdownIt({ html: true, linkify: true, breaks: false, typographer: false })
     .use(taskLists)
     .use(alerts)
     .use(headingAnchors);
+  // linkify-it 6 turns fuzzy matching off, which would stop `www.` links and bare
+  // domains from being linked. Keep fuzzy on; `urlAuth` stays off so `user:pass@`
+  // URLs are not linked.
+  md.linkify.set({ fuzzyLink: true });
+  return md;
 }
 
 function callBridge(name, payload) {
