@@ -7,7 +7,7 @@
       "dependencies": {
         "dompurify": "3.5.2",
         "highlight.js": "11.13.0",
-        "markdown-it": "15.2.1",
+        "markdown-it": "15.3.0",
       },
       "devDependencies": {
         "jsdom": "^31.3.0",
@@ -53,7 +53,7 @@
 
     "lru-cache": ["lru-cache@11.6.6", "", {}, "sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw=="],
 
-    "markdown-it": ["markdown-it@15.2.1", "", { "dependencies": { "argparse": "^3.0.4", "entities": "^8.1.0", "linkify-it": "^6.1.2", "mdurl": "^2.1.0", "punycode.js": "^2.3.1", "uc.micro": "^3.0.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ=="],
+    "markdown-it": ["markdown-it@15.3.0", "", { "dependencies": { "argparse": "^3.0.4", "entities": "^8.1.0", "linkify-it": "^6.1.2", "mdurl": "^2.1.0", "punycode.js": "^2.3.1", "uc.micro": "^3.0.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-phuQb7yf3trNLSuYOVjh21ELavvwouTD9jFqxvgY4VzYdWbcv0v2icOe4ewmcmTvl4phVxDFJorfIZBa7mMjlQ=="],
 
     "mdurl": ["mdurl@2.1.0", "", {}, "sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg=="],
 
