@@ -8,7 +8,7 @@
     "build": "bun run build.mjs"
   },
   "dependencies": {
-    "dompurify": "3.5.2",
+    "dompurify": "3.5.3",
     "highlight.js": "11.13.0",
     "markdown-it": "15.2.1"
   },
